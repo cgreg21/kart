@@ -103,6 +103,8 @@ extends Resource
 ## Part frontale de l'impact au-delà de laquelle le dérapage est annulé.
 @export_range(0.0, 1.0, 0.01) var wall_drift_cancel: float = 0.45
 @export_range(0.0, 1.0, 0.01, "suffix:s") var wall_slide_time: float = 0.18
+## [E] Contre un mur, gaz tenus, le kart braque comme s'il roulait à cette vitesse : il peut se dégager.
+@export_range(0.0, 15.0, 0.1, "suffix:m/s") var wall_escape_speed: float = 5.0
 
 
 ## Vitesse de lacet maximale (rad/s, signée comme la vitesse) en conduite normale.

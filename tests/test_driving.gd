@@ -171,3 +171,24 @@ func test_ordinary_wall_is_not_drivable() -> void:
 	var kart := add_kart(frame)
 	await seconds(1.0)
 	check(not kart.grounded and kart.global_position.y < -3.0, "le kart doit tomber")
+
+
+## Cas relevé en jeu : nez contre un mur, direction et gaz tenus, le kart restait coincé 4 s.
+func test_escapes_when_facing_a_wall() -> void:
+	add_floor()
+	add_wall(Vector3(0, 2, -2.0))
+	for side: float in [-1.0, 1.0]:
+		var kart := add_kart()
+		controls(kart).throttle = 1.0
+		await seconds(1.0)
+		check(kart.forward_speed < 2.0, "bloqué face au mur")
+		controls(kart).steer = side
+		var time := 0.0
+		while kart.velocity.length() < 8.0 and time < 6.0:
+			await ticks(1)
+			time += 1.0 / 120.0
+		print("       dégagement du mur : %.2f s" % time)
+		check(time < 2.0, "dégagement en %.2f s" % time)
+		check(signf(kart.velocity.x) == side, "dégagement du côté demandé")
+		kart.queue_free()
+		await ticks(2)

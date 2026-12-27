@@ -16,6 +16,8 @@ const LAYER_KARTS := 4
 const WALL_NORMAL_LIMIT := 0.6
 ## Un appui légèrement anticipé sur le bord d'un tremplin reste valable.
 const TRICK_BUFFER := 0.15
+## Le contact avec un mur reste vrai un court instant après le rebond.
+const WALL_CONTACT_TIME := 0.25
 
 @export var stats: KartStats
 @export var command_source: CommandSource
@@ -32,6 +34,7 @@ var yaw_rate: float = 0.0
 
 var _hop_lock: float = 0.0
 var _wall_slide: float = 0.0
+var _wall_contact: float = 0.0
 var _last_surface: TrackSurface = null
 var _can_trick: bool = false
 var _trick_pending: bool = false
@@ -56,6 +59,7 @@ func _physics_process(delta: float) -> void:
 		command_source.fill(command, delta)
 	var previous_speed := forward_speed
 	_wall_slide = maxf(_wall_slide - delta, 0.0)
+	_wall_contact = maxf(_wall_contact - delta, 0.0)
 	boost.step(delta)
 	_update_ground(delta)
 	_update_trick(delta)
@@ -78,6 +82,7 @@ func teleport(target: Transform3D) -> void:
 	yaw_rate = 0.0
 	_hop_lock = 0.0
 	_wall_slide = 0.0
+	_wall_contact = 0.0
 	_last_surface = null
 	_can_trick = false
 	_trick_pending = false
@@ -162,7 +167,10 @@ func _update_trick(delta: float) -> void:
 
 func _update_orientation(delta: float) -> void:
 	var previous_slip := drift.slip_angle
-	var normal_rate := stats.steer_rate(forward_speed) * command.steer
+	var steering_speed := forward_speed
+	if _wall_contact > 0.0 and command.throttle > 0.0:
+		steering_speed = maxf(forward_speed, stats.wall_escape_speed)
+	var normal_rate := stats.steer_rate(steering_speed) * command.steer
 	yaw_rate = drift.yaw_rate(command.steer, normal_rate)
 	if not grounded:
 		yaw_rate *= stats.air_steer_factor
@@ -234,6 +242,7 @@ func _hit_wall(normal: Vector3, delta: float) -> void:
 	var impact := -velocity.dot(normal)
 	if impact <= 0.0:
 		return
+	_wall_contact = WALL_CONTACT_TIME
 	var frontal := impact / maxf(velocity.length(), 0.01)
 	velocity += normal * impact
 	if impact > 2.0 and _wall_slide <= 0.0:
