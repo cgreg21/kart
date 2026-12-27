@@ -1,0 +1,37 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://gameplay/kart/kart_controller.gd" id="1"]
+[ext_resource type="Script" path="res://gameplay/kart/kart_ground_probe.gd" id="2"]
+[ext_resource type="Script" path="res://gameplay/kart/drift_controller.gd" id="3"]
+[ext_resource type="Script" path="res://gameplay/boost/boost_controller.gd" id="4"]
+[ext_resource type="Script" path="res://gameplay/physics/gravity_controller.gd" id="5"]
+[ext_resource type="Script" path="res://gameplay/kart/kart_visuals.gd" id="6"]
+[ext_resource type="Resource" path="res://resources/kart_stats/default.tres" id="7"]
+
+[sub_resource type="SphereShape3D" id="shape"]
+radius = 0.6
+
+[node name="Kart" type="CharacterBody3D"]
+collision_layer = 4
+collision_mask = 3
+script = ExtResource("1")
+stats = ExtResource("7")
+
+[node name="Collision" type="CollisionShape3D" parent="."]
+position = Vector3(0, 0.85, 0)
+shape = SubResource("shape")
+
+[node name="GroundProbe" type="Node3D" parent="."]
+script = ExtResource("2")
+
+[node name="Drift" type="Node" parent="."]
+script = ExtResource("3")
+
+[node name="Boost" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="Gravity" type="Node" parent="."]
+script = ExtResource("5")
+
+[node name="Visuals" type="Node3D" parent="."]
+script = ExtResource("6")

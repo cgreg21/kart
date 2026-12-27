@@ -1,0 +1,263 @@
+class_name KartController
+extends CharacterBody3D
+## Contrôleur arcade. Le corps est orienté selon la trajectoire voulue (« course ») ;
+## l'angle de glisse du châssis est porté par DriftController et appliqué par KartVisuals.
+## La sphère de collision flotte au-dessus du sol : seuls les rayons gèrent le contact.
+
+signal landed(impact_speed: float)
+signal wall_hit(impact_speed: float)
+signal trick_performed
+signal teleported
+
+const LAYER_TRACK := 1
+const LAYER_WALLS := 2
+const LAYER_KARTS := 4
+## Au-dessus de cette valeur, une collision est un sol et non un mur.
+const WALL_NORMAL_LIMIT := 0.6
+## Un appui légèrement anticipé sur le bord d'un tremplin reste valable.
+const TRICK_BUFFER := 0.15
+
+@export var stats: KartStats
+@export var command_source: CommandSource
+
+var command := KartCommand.new()
+var grounded: bool = false
+var ground_normal: Vector3 = Vector3.UP
+var air_time: float = 0.0
+## Vitesses dans le repère de la trajectoire.
+var forward_speed: float = 0.0
+var lateral_speed: float = 0.0
+var acceleration: float = 0.0
+var yaw_rate: float = 0.0
+
+var _hop_lock: float = 0.0
+var _wall_slide: float = 0.0
+var _last_surface: TrackSurface = null
+var _can_trick: bool = false
+var _trick_pending: bool = false
+var _drift_was_held: bool = false
+var _drift_press_age: float = INF
+
+@onready var probe: KartGroundProbe = $GroundProbe
+@onready var drift: DriftController = $Drift
+@onready var boost: BoostController = $Boost
+@onready var gravity: GravityController = $Gravity
+
+
+func _ready() -> void:
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	drift.stats = stats
+	drift.hopped.connect(_on_hopped)
+	drift.drift_released.connect(_on_drift_released)
+
+
+func _physics_process(delta: float) -> void:
+	if command_source:
+		command_source.fill(command, delta)
+	var previous_speed := forward_speed
+	_wall_slide = maxf(_wall_slide - delta, 0.0)
+	boost.step(delta)
+	_update_ground(delta)
+	_update_trick(delta)
+	drift.step(delta, command.steer, command.drift, grounded, forward_speed / stats.max_speed)
+	_update_orientation(delta)
+	_update_velocity(delta)
+	_move(delta)
+	acceleration = (forward_speed - previous_speed) / delta
+
+
+func teleport(target: Transform3D) -> void:
+	global_transform = target.orthonormalized()
+	velocity = Vector3.ZERO
+	grounded = false
+	ground_normal = target.basis.y.normalized()
+	air_time = 0.0
+	forward_speed = 0.0
+	lateral_speed = 0.0
+	acceleration = 0.0
+	yaw_rate = 0.0
+	_hop_lock = 0.0
+	_wall_slide = 0.0
+	_last_surface = null
+	_can_trick = false
+	_trick_pending = false
+	_drift_was_held = false
+	_drift_press_age = INF
+	command = KartCommand.new()
+	drift.reset()
+	boost.reset()
+	gravity.reset(ground_normal)
+	if command_source:
+		command_source.reset()
+	reset_physics_interpolation()
+	teleported.emit()
+
+
+func forward() -> Vector3:
+	return -global_basis.z
+
+
+func up() -> Vector3:
+	return global_basis.y
+
+
+## Direction du nez du kart, glisse comprise.
+func chassis_forward() -> Vector3:
+	return forward().rotated(up(), -drift.slip_angle)
+
+
+func surface() -> TrackSurface:
+	return _last_surface
+
+
+func _update_ground(delta: float) -> void:
+	var was_grounded := grounded
+	probe.sample()
+	_hop_lock = maxf(_hop_lock - delta, 0.0)
+	var vertical_speed := velocity.dot(up())
+	var reach := stats.ground_snap if was_grounded else maxf(0.02 - vertical_speed * delta, 0.02)
+	grounded = probe.hit and _hop_lock <= 0.0 and probe.height <= reach and _is_drivable()
+	if not was_grounded and vertical_speed > 0.5 and probe.height > 0.0:
+		grounded = false # Encore en phase ascendante.
+	if grounded:
+		ground_normal = probe.normal
+		if was_grounded:
+			velocity = KartMath.redirect_on_plane(velocity, ground_normal)
+		else:
+			_land(-velocity.dot(ground_normal))
+		_last_surface = probe.surface
+		air_time = 0.0
+	else:
+		if was_grounded:
+			_can_trick = _last_surface != null and _last_surface.trick_ramp
+		air_time += delta
+	gravity.step(delta, _last_surface if grounded else null, ground_normal, stats.gravity_response, forward())
+
+
+func _is_drivable() -> bool:
+	if probe.surface and probe.surface.antigravity:
+		return true
+	return probe.normal.dot(Vector3.UP) >= cos(deg_to_rad(stats.max_slope))
+
+
+func _land(impact_speed: float) -> void:
+	velocity = velocity.slide(ground_normal)
+	_can_trick = false
+	if _trick_pending:
+		_trick_pending = false
+		boost.trigger(stats.trick_boost)
+	landed.emit(impact_speed)
+
+
+## Une figure s'obtient en appuyant sur dérapage juste avant ou après le bord d'un tremplin.
+func _update_trick(delta: float) -> void:
+	_drift_press_age = 0.0 if command.drift and not _drift_was_held else _drift_press_age + delta
+	_drift_was_held = command.drift
+	var over_the_edge := not grounded and not probe.hit
+	if _can_trick and over_the_edge and _drift_press_age <= TRICK_BUFFER and air_time <= stats.trick_window:
+		_can_trick = false
+		_trick_pending = true
+		trick_performed.emit()
+
+
+func _update_orientation(delta: float) -> void:
+	var previous_slip := drift.slip_angle
+	var normal_rate := stats.steer_rate(forward_speed) * command.steer
+	yaw_rate = drift.yaw_rate(command.steer, normal_rate)
+	if not grounded:
+		yaw_rate *= stats.air_steer_factor
+	if drift.state == DriftController.State.RECOVER:
+		# La trajectoire récupère une partie de l'angle de glisse qui se résorbe.
+		yaw_rate += previous_slip * stats.drift_angle_response * stats.drift_exit_alignment
+	var target_up := ground_normal if grounded else gravity.up
+	var response := stats.ground_align_response if grounded else stats.air_align_response
+	var new_up := KartMath.damp_direction(up(), target_up, response, delta, forward())
+	global_basis = KartMath.align_up(global_basis.rotated(up(), -yaw_rate * delta), new_up).orthonormalized()
+
+
+func _update_velocity(delta: float) -> void:
+	var normal := ground_normal if grounded else up()
+	var ahead := forward().slide(normal).normalized()
+	var side := ahead.cross(normal)
+	var vertical := velocity.dot(normal)
+	forward_speed = velocity.dot(ahead)
+	lateral_speed = velocity.dot(side)
+
+	var surface_factor := _last_surface.speed_factor if _last_surface else 1.0
+	if grounded:
+		_apply_grip(drift.grip() * (_last_surface.grip_factor if _last_surface else 1.0), delta)
+		forward_speed = stats.next_speed(forward_speed, command.throttle, command.brake, surface_factor, boost.current, delta)
+		forward_speed -= gravity.up.dot(ahead) * stats.gravity * stats.slope_influence * delta
+		vertical = 0.0
+	else:
+		lateral_speed *= exp(-stats.air_grip * delta)
+		if boost.is_active():
+			forward_speed = stats.next_speed(forward_speed, 1.0, 0.0, 1.0, boost.current, delta)
+	velocity = ahead * forward_speed + side * lateral_speed + normal * vertical
+	if not grounded:
+		velocity -= gravity.up * stats.gravity * delta
+		var fall := -velocity.dot(gravity.up)
+		if fall > stats.max_fall_speed:
+			velocity += gravity.up * (fall - stats.max_fall_speed)
+
+
+## Amortit la vitesse latérale et en rend une partie vers l'avant.
+func _apply_grip(grip: float, delta: float) -> void:
+	if _wall_slide > 0.0:
+		grip = minf(grip, 4.0)
+	var before := Vector2(forward_speed, lateral_speed).length()
+	lateral_speed *= exp(-grip * delta)
+	var lost := before - Vector2(forward_speed, lateral_speed).length()
+	var retention := stats.drift_speed_retention if drift.is_drifting() else stats.turn_speed_retention
+	if forward_speed > 1.0:
+		forward_speed += lost * retention
+
+
+func _move(delta: float) -> void:
+	var correction := Vector3.ZERO
+	if grounded:
+		correction = ground_normal * (-probe.height * KartMath.damp_weight(stats.ground_snap_response, delta) / delta)
+	var intended := velocity
+	velocity += correction
+	move_and_slide()
+	velocity = intended
+	for i: int in get_slide_collision_count():
+		var normal := get_slide_collision(i).get_normal()
+		if normal.dot(up()) < WALL_NORMAL_LIMIT:
+			_hit_wall(normal, delta)
+		elif not grounded and velocity.dot(normal) < 0.0:
+			velocity = velocity.slide(normal)
+
+
+func _hit_wall(normal: Vector3, delta: float) -> void:
+	normal = normal.slide(up()).normalized()
+	var impact := -velocity.dot(normal)
+	if impact <= 0.0:
+		return
+	var frontal := impact / maxf(velocity.length(), 0.01)
+	velocity += normal * impact
+	if impact > 2.0 and _wall_slide <= 0.0:
+		velocity *= 1.0 - stats.wall_speed_loss * frontal
+		velocity += normal * impact * stats.wall_restitution
+		_wall_slide = stats.wall_slide_time
+		if frontal > stats.wall_drift_cancel:
+			drift.cancel()
+		wall_hit.emit(impact)
+	# Un choc rasant réoriente le kart le long du mur au lieu de l'y coller.
+	var along := forward().slide(normal)
+	if frontal < 0.8 and along.length() > 0.3 and forward().dot(normal) < 0.0:
+		var angle := forward().signed_angle_to(along, up())
+		global_basis = global_basis.rotated(up(), angle * KartMath.damp_weight(stats.wall_align_response, delta)).orthonormalized()
+
+
+func _on_hopped() -> void:
+	velocity += up() * stats.hop_speed
+	grounded = false
+	_hop_lock = 0.05
+	if _last_surface and _last_surface.trick_ramp:
+		_can_trick = true
+
+
+func _on_drift_released(level: int) -> void:
+	if level > 0:
+		boost.trigger(stats.mini_turbos[level - 1])

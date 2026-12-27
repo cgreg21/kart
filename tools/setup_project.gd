@@ -1,0 +1,68 @@
+extends SceneTree
+## Écrit la configuration du projet (InputMap, pas physique, couches) dans project.godot.
+## À relancer uniquement pour restaurer les valeurs par défaut :
+##   godot --headless --path . --script res://tools/setup_project.gd
+
+func _init() -> void:
+	_setting("physics/common/physics_ticks_per_second", 120)
+	_setting("physics/common/max_physics_steps_per_frame", 16)
+	_setting("physics/common/physics_interpolation", true)
+	_setting("physics/3d/physics_engine", "Jolt Physics")
+	_setting("layer_names/3d_physics/layer_1", "track")
+	_setting("layer_names/3d_physics/layer_2", "walls")
+	_setting("layer_names/3d_physics/layer_3", "karts")
+	_setting("display/window/size/viewport_width", 1280)
+	_setting("display/window/size/viewport_height", 720)
+	_setting("display/window/stretch/mode", "canvas_items")
+	_setting("rendering/anti_aliasing/quality/msaa_3d", 2)
+	_setting("debug/gdscript/warnings/untyped_declaration", 1)
+
+	# Touches physiques : la position WASD devient ZQSD sur un clavier AZERTY.
+	_action("accelerate", [_key(KEY_W), _key(KEY_UP), _button(JOY_BUTTON_A)])
+	_action("brake_reverse", [_key(KEY_S), _key(KEY_DOWN), _button(JOY_BUTTON_B)])
+	# Zone morte nulle : la vraie zone morte est réglable dans PlayerInput.
+	_action("steer_left", [_key(KEY_A), _key(KEY_LEFT), _axis(JOY_AXIS_LEFT_X, -1.0), _button(JOY_BUTTON_DPAD_LEFT)], 0.0)
+	_action("steer_right", [_key(KEY_D), _key(KEY_RIGHT), _axis(JOY_AXIS_LEFT_X, 1.0), _button(JOY_BUTTON_DPAD_RIGHT)], 0.0)
+	_action("drift", [_key(KEY_SPACE), _key(KEY_SHIFT), _button(JOY_BUTTON_RIGHT_SHOULDER), _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)], 0.5)
+	_action("use_item", [_key(KEY_E), _button(JOY_BUTTON_LEFT_SHOULDER), _axis(JOY_AXIS_TRIGGER_LEFT, 1.0)], 0.5)
+	_action("look_back", [_key(KEY_C), _button(JOY_BUTTON_Y)])
+	_action("pause", [_key(KEY_ESCAPE), _button(JOY_BUTTON_START)])
+	# Outils de développement.
+	_action("debug_reset", [_key(KEY_R), _button(JOY_BUTTON_BACK)])
+	_action("debug_next_section", [_key(KEY_PAGEDOWN), _button(JOY_BUTTON_DPAD_UP)])
+	_action("debug_prev_section", [_key(KEY_PAGEUP), _button(JOY_BUTTON_DPAD_DOWN)])
+	_action("debug_hud", [_key(KEY_F1)])
+	_action("debug_record", [_key(KEY_F5)])
+	_action("debug_replay", [_key(KEY_F6)])
+	_action("debug_autopilot", [_key(KEY_F8)])
+	quit(ProjectSettings.save())
+
+
+func _setting(path: String, value: Variant) -> void:
+	ProjectSettings.set_setting(path, value)
+
+
+func _action(action: String, events: Array, deadzone: float = 0.2) -> void:
+	_setting("input/" + action, {"deadzone": deadzone, "events": events})
+
+
+func _key(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.physical_keycode = code
+	event.device = -1
+	return event
+
+
+func _button(index: JoyButton) -> InputEventJoypadButton:
+	var event := InputEventJoypadButton.new()
+	event.button_index = index
+	event.device = -1
+	return event
+
+
+func _axis(axis: JoyAxis, value: float) -> InputEventJoypadMotion:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	event.device = -1
+	return event

@@ -1,0 +1,265 @@
+class_name RibbonBuilder
+extends RefCounted
+## « Tortue » qui trace une piste segment par segment puis génère meshes et collisions.
+## Chaque échantillon est un Transform3D : -Z vers l'avant, Y normale à la route.
+
+const STEP := 1.5
+
+class Style:
+	var color := Color(0.23, 0.24, 0.27)
+	var surface_name := "asphalt"
+	var width := 14.0
+	var speed_factor := 1.0
+	var grip_factor := 1.0
+	var antigravity := false
+	var shoulder := 4.0
+	var walls := true
+	var marking := 1.0
+	var glow := 0.0
+	var roughness := 0.85
+
+class Segment:
+	var name: String
+	var style: Style
+	var first: int
+	var last: int
+
+var samples: Array[Transform3D] = []
+var distances: PackedFloat32Array = []
+var segments: Array[Segment] = []
+
+var _position := Vector3.ZERO
+## Cap horizontal (rad), positif vers la droite.
+var _heading := 0.0
+var _roll := 0.0
+var _points: PackedVector3Array = []
+var _rolls: PackedFloat32Array = []
+
+
+func _init(start: Vector3, heading_degrees: float = 0.0) -> void:
+	_position = start
+	_heading = deg_to_rad(heading_degrees)
+
+
+## Ligne droite. `rise` = dénivelé lissé, `roll` = dévers final, bosses facultatives.
+func straight(name: String, style: Style, length: float, rise: float = 0.0, roll: float = 0.0,
+		bump_height: float = 0.0, bump_count: int = 0) -> void:
+	var start := _position
+	var ahead := _flat(_heading)
+	var start_roll := _roll
+	var end_roll := deg_to_rad(roll)
+	var count := maxi(ceili(length / STEP), 2)
+	_begin()
+	for i: int in count + 1:
+		var t := float(i) / count
+		var bump := bump_height * 0.5 * (1.0 - cos(TAU * bump_count * t))
+		_add(start + ahead * length * t + Vector3.UP * (rise * _ease(t) + bump), lerpf(start_roll, end_roll, _ease(t)))
+	_position = start + ahead * length + Vector3.UP * rise
+	_roll = fposmod(end_roll, TAU)
+	_commit(name, style)
+
+
+## Virage : angle positif vers la droite, dévers `bank` progressif vers l'intérieur.
+func turn(name: String, style: Style, angle: float, radius: float, bank: float = 0.0) -> void:
+	var start := _position
+	var side := signf(angle)
+	var total := deg_to_rad(absf(angle))
+	var center := start + _flat(_heading + side * PI / 2.0) * radius
+	var spoke := start - center
+	var count := maxi(ceili(total * radius / STEP), 2)
+	_begin()
+	for i: int in count + 1:
+		var t := float(i) / count
+		var ramp := smoothstep(0.0, 0.25, t) * (1.0 - smoothstep(0.75, 1.0, t))
+		# Le dévers soulève la piste pour que son bord intérieur reste au niveau du sol.
+		var lift := (style.width / 2.0 + style.shoulder) * sin(deg_to_rad(bank) * ramp)
+		_add(center + spoke.rotated(Vector3.DOWN, side * total * t) + Vector3.UP * lift, side * deg_to_rad(bank) * ramp)
+	_position = center + spoke.rotated(Vector3.DOWN, side * total)
+	_heading += side * total
+	_commit(name, style)
+
+
+## Boucle verticale, décalée vers la droite pour que la sortie évite l'entrée.
+func vertical_loop(name: String, style: Style, radius: float, shift: float) -> void:
+	var start := _position
+	var ahead := _flat(_heading)
+	var right := _flat(_heading + PI / 2.0)
+	var count := ceili(TAU * radius / STEP)
+	var first := samples.size()
+	for i: int in count + 1:
+		var t := float(i) / count
+		var angle := TAU * t
+		var origin := start + ahead * radius * sin(angle) + Vector3.UP * radius * (1.0 - cos(angle)) + right * shift * _ease(t)
+		var up := (Vector3.UP * cos(angle) - ahead * sin(angle)).normalized()
+		_store(Transform3D(Basis(right, up, right.cross(up)), origin))
+	_position = start + right * shift
+	_close(name, style, first)
+
+
+## Rejoint le départ par une courbe de Bézier.
+func close_to_start(name: String, style: Style, tension: float) -> void:
+	var end := samples[0]
+	var from := _position
+	var control_a := from + _flat(_heading) * tension
+	var control_b := end.origin + end.basis.z * tension
+	var count := ceili((from.distance_to(end.origin) + tension) / STEP)
+	_begin()
+	for i: int in count + 1:
+		_add(from.bezier_interpolate(control_a, control_b, end.origin, float(i) / count), 0.0)
+	_commit(name, style)
+
+
+## Avance sans créer de piste.
+func gap(length: float, drop: float) -> void:
+	_position += _flat(_heading) * length + Vector3.DOWN * drop
+
+
+func build(parent: Node3D) -> void:
+	for segment: Segment in segments:
+		var half := segment.style.width / 2.0
+		_strip(parent, segment, -half, half, segment.style, 4)
+		var edge := half
+		if segment.style.shoulder > 0.0:
+			edge += segment.style.shoulder
+			var grass := Style.new()
+			grass.surface_name = "offroad"
+			grass.color = Color(0.32, 0.5, 0.22)
+			grass.speed_factor = 0.5
+			grass.grip_factor = 0.45
+			grass.marking = 0.0
+			grass.antigravity = segment.style.antigravity
+			_strip(parent, segment, -edge, -half, grass, 1)
+			_strip(parent, segment, half, edge, grass, 1)
+		if segment.style.walls:
+			_wall(parent, segment, -edge)
+			_wall(parent, segment, edge)
+
+
+func _flat(heading: float) -> Vector3:
+	return Vector3(sin(heading), 0.0, -cos(heading))
+
+
+func _ease(t: float) -> float:
+	return t * t * (3.0 - 2.0 * t)
+
+
+func _begin() -> void:
+	_points.clear()
+	_rolls.clear()
+
+
+func _add(point: Vector3, roll: float) -> void:
+	_points.append(point)
+	_rolls.append(roll)
+
+
+func _commit(name: String, style: Style) -> void:
+	var first := samples.size()
+	for i: int in _points.size():
+		var tangent := _points[mini(i + 1, _points.size() - 1)] - _points[maxi(i - 1, 0)]
+		var ahead := tangent.normalized()
+		var right := ahead.cross(Vector3.UP).normalized().rotated(ahead, _rolls[i])
+		_store(Transform3D(Basis(right, right.cross(ahead), -ahead), _points[i]))
+	_close(name, style, first)
+
+
+func _store(sample: Transform3D) -> void:
+	var travelled := 0.0
+	if not samples.is_empty():
+		travelled = distances[-1] + samples[-1].origin.distance_to(sample.origin)
+	samples.append(sample)
+	distances.append(travelled)
+
+
+func _close(name: String, style: Style, first: int) -> void:
+	var segment := Segment.new()
+	segment.name = name
+	segment.style = style
+	segment.first = first
+	segment.last = samples.size() - 1
+	segments.append(segment)
+
+
+func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Style, columns: int) -> void:
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in range(segment.first, segment.last + 1):
+		for column: int in columns + 1:
+			var x := lerpf(from, to, float(column) / columns)
+			tool.set_normal(samples[i].basis.y)
+			tool.set_uv(Vector2(x, distances[i]))
+			tool.add_vertex(samples[i] * Vector3(x, 0, 0))
+	_index_grid(tool, segment.last - segment.first, columns)
+	var mesh := tool.commit()
+
+	var body := TrackSurface.new()
+	body.name = "%s_%s" % [segment.name.validate_node_name(), style.surface_name]
+	body.surface_name = style.surface_name
+	body.speed_factor = style.speed_factor
+	body.grip_factor = style.grip_factor
+	body.antigravity = style.antigravity
+	body.collision_layer = KartController.LAYER_TRACK
+	body.collision_mask = 0
+	_add_mesh(body, mesh, _road_material(style))
+	_add_collision(body, mesh)
+	parent.add_child(body, true)
+
+
+func _wall(parent: Node3D, segment: Segment, x: float) -> void:
+	var visual := SurfaceTool.new()
+	var solid := SurfaceTool.new()
+	for tool: SurfaceTool in [visual, solid]:
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		# La collision dépasse le rail visible pour retenir un kart qui saute.
+		var top := 0.7 if tool == visual else 2.6
+		for i: int in range(segment.first, segment.last + 1):
+			for y: float in [-0.3, top]:
+				tool.set_normal(samples[i].basis.x * -signf(x))
+				tool.set_uv(Vector2(y, distances[i]))
+				tool.add_vertex(samples[i] * Vector3(x, y, 0))
+		_index_grid(tool, segment.last - segment.first, 1)
+	var body := StaticBody3D.new()
+	body.name = segment.name.validate_node_name() + "_wall"
+	body.collision_layer = KartController.LAYER_WALLS
+	body.collision_mask = 0
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.25, 0.75, 1.0) if segment.style.antigravity else Color(0.92, 0.92, 0.95)
+	material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add_mesh(body, visual.commit(), material)
+	_add_collision(body, solid.commit())
+	parent.add_child(body, true)
+
+
+func _index_grid(tool: SurfaceTool, rows: int, columns: int) -> void:
+	var stride := columns + 1
+	for row: int in rows:
+		for column: int in columns:
+			var a := row * stride + column
+			for index: int in [a, a + stride, a + 1, a + 1, a + stride, a + stride + 1]:
+				tool.add_index(index)
+
+
+func _add_mesh(body: Node3D, mesh: Mesh, material: Material) -> void:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = material
+	body.add_child(instance)
+
+
+func _add_collision(body: Node3D, mesh: Mesh) -> void:
+	var shape := mesh.create_trimesh_shape()
+	shape.backface_collision = true
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	body.add_child(collision)
+
+
+func _road_material(style: Style) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://tracks/physics_lab/road.gdshader")
+	material.set_shader_parameter("base_color", style.color)
+	material.set_shader_parameter("half_width", style.width / 2.0)
+	material.set_shader_parameter("marking", style.marking)
+	material.set_shader_parameter("glow", style.glow)
+	material.set_shader_parameter("surface_roughness", style.roughness)
+	return material

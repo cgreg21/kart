@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  GODOT_VERSION: "4.8-stable"
+  GODOT_TEMPLATES: "4.8.stable"
+  GODOT: /home/runner/godot/godot
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        fps: [30, 60, 120]
+    steps:
+      - uses: actions/checkout@v4
+      - &setup
+        name: Installer Godot
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT_VERSION"
+          file="Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          mkdir -p ~/godot && cd ~/godot
+          curl -fsSLO "$base/$file" && curl -fsSLO "$base/SHA512-SUMS.txt"
+          grep " $file\$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$file" && mv "Godot_v${GODOT_VERSION}_linux.x86_64" godot
+      - name: Tests (scripts, scènes, physique) à ${{ matrix.fps }} FPS
+        run: FPS=${{ matrix.fps }} tools/test.sh
+
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - *setup
+      - name: Captures (rendu logiciel)
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri libegl1
+          "$GODOT" --headless --path . --import
+          tools/capture.sh "$PWD/build/shots" 4 0 7 19 22
+          test -n "$(ls build/shots)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: captures
+          path: build/shots
+
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - *setup
+      - name: Modèles d'export
+        run: |
+          file="Godot_v${GODOT_VERSION}_export_templates.tpz"
+          cd ~/godot
+          curl -fsSLO "https://github.com/godotengine/godot/releases/download/$GODOT_VERSION/$file"
+          grep " $file\$" SHA512-SUMS.txt | sha512sum -c -
+          target=~/.local/share/godot/export_templates/$GODOT_TEMPLATES
+          mkdir -p "$target"
+          unzip -q -j "$file" 'templates/linux_*x86_64' 'templates/windows_*x86_64*' templates/version.txt -d "$target"
+      - name: Export Linux et Windows
+        run: |
+          "$GODOT" --headless --path . --import
+          mkdir -p build/linux build/windows
+          "$GODOT" --headless --path . --export-release Linux
+          "$GODOT" --headless --path . --export-release Windows
+          test -s build/linux/kart.x86_64 && test -s build/windows/kart.exe
+          build/linux/kart.x86_64 --headless --quit-after 60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kart-${{ github.sha }}
+          path: |
+            build/linux
+            build/windows

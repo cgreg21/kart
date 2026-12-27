@@ -1,0 +1,46 @@
+# Référence et provenance des valeurs
+
+**Aucune valeur de ce projet n'est une valeur officielle publiée par Nintendo**, sauf les trois durées indiquées plus bas.
+
+- **Mesurée** : relevée image par image sur une vidéo. *Aucune à ce jour* : ce travail est l'objet de la phase 5.
+- **Documentée [D]** : tables internes publiées par la communauté sur le Super Mario Wiki, puis converties.
+- **Estimée [E]** : choisie pour ce projet, à calibrer.
+
+Sources, consultées le 2026-12-28 :
+[In-game statistics](https://www.mariowiki.com/Mario_Kart_8_Deluxe_in-game_statistics),
+[Mini-Turbo](https://www.mariowiki.com/Mini-Turbo).
+
+## Valeurs documentées et conversion
+
+Le niveau 10 des tables sert de base, sauf mention contraire. Un taux `k` par image à 60 Hz devient `-ln(1 - k) × 60` par seconde.
+
+| Grandeur | Table | Dans le projet |
+|---|---|---|
+| Accélération relative | 0,0125 par image (niveau 15) | 0,75 /s |
+| Plafond d'accélération | 0,08 à 0,105 unité par image², pour 7,75 de vitesse | 21 m/s² (≈ 0,094) |
+| Seuils bleu, orange, violet | 256, 542, 828 | identiques |
+| Charge | 2 ou 5 unités par image | 120 ou 300 par seconde |
+| Durées des mini-turbos | 30, 90, 150 images | 0,5, 1,5, 2,5 s |
+| Vitesse des mini-turbos | × 1,10 | × 1,10 |
+| Montée des mini-turbos | 0,135 puis 0,125 | 8,7 puis 8,0 /s |
+| Figure aérienne | 25 images, × 1,35, 0,21 | 0,42 s, × 1,35, 14,1 /s |
+| Vitesse d'amorce et de maintien du dérapage | 55 % et 50 % | identiques |
+| Hors-piste (léger, moyen, lourd) | 0,7, 0,5, 0,3 | 0,5 |
+| Glisse sur bitume | 0,75 | 17 /s |
+| Glisse sur glace | 0,906 à 0,926 | adhérence × 0,3 (5,1 /s) |
+
+Durées données par un tutoriel de Nintendo, selon le wiki : 0,621, 1,674 et 2,633 s. Elles varient avec les statistiques du kart.
+
+Deux interprétations sont des hypothèses :
+
+- la « glisse » est lue comme la part de vitesse latérale conservée à chaque image ;
+- la limite de charge rapide du stick est dite « légèrement supérieure » à 0,5 ; 0,55 est un choix.
+
+## Valeurs estimées
+
+- **Échelle** : 29 m/s pour un kart de 2 m. Aucune source ne relie les unités internes aux mètres.
+- **Virages** : rayons, vitesses de lacet et angles de glisse. Les tables donnent des intensités sans unité exploitable.
+- **Saut** : impulsion et gravité (environ 0,26 s en l'air).
+- **Freinage, marche arrière, retour après boost, chocs contre les murs.**
+- **Plaque accélératrice** : 0,9 s, × 1,35.
+- **Toute la caméra.**

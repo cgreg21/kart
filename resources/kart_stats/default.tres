@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="KartStats" format=3]
+
+[ext_resource type="Script" path="res://gameplay/kart/kart_stats.gd" id="1"]
+[ext_resource type="Script" path="res://gameplay/boost/boost_spec.gd" id="2"]
+[ext_resource type="Resource" path="res://resources/boosts/mini_turbo.tres" id="3"]
+[ext_resource type="Resource" path="res://resources/boosts/super_mini_turbo.tres" id="4"]
+[ext_resource type="Resource" path="res://resources/boosts/ultra_mini_turbo.tres" id="5"]
+[ext_resource type="Resource" path="res://resources/boosts/trick.tres" id="6"]
+
+[resource]
+script = ExtResource("1")
+mini_turbos = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5")])
+trick_boost = ExtResource("6")
