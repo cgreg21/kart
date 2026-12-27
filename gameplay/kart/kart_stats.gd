@@ -56,16 +56,16 @@ extends Resource
 @export_range(0.02, 1.0, 0.01, "suffix:s") var drift_engage_time: float = 0.22
 @export_range(0.02, 1.0, 0.01, "suffix:s") var drift_recover_time: float = 0.25
 ## [E] Vitesse de lacet : contre-braquage / neutre / vers l'intérieur.
-@export_range(0.0, 180.0, 1.0, "suffix:°/s") var drift_rate_wide: float = 20.0
-@export_range(0.0, 180.0, 1.0, "suffix:°/s") var drift_rate_neutral: float = 48.0
-@export_range(0.0, 180.0, 1.0, "suffix:°/s") var drift_rate_tight: float = 80.0
+@export_range(0.0, 180.0, 1.0, "suffix:°/s") var drift_rate_wide: float = 16.0
+@export_range(0.0, 180.0, 1.0, "suffix:°/s") var drift_rate_neutral: float = 40.0
+@export_range(0.0, 180.0, 1.0, "suffix:°/s") var drift_rate_tight: float = 72.0
 ## [E] Angle entre le châssis et la trajectoire, mêmes positions du stick.
-@export_range(0.0, 80.0, 1.0, "suffix:°") var drift_angle_wide: float = 14.0
-@export_range(0.0, 80.0, 1.0, "suffix:°") var drift_angle_neutral: float = 24.0
-@export_range(0.0, 80.0, 1.0, "suffix:°") var drift_angle_tight: float = 32.0
+@export_range(0.0, 80.0, 1.0, "suffix:°") var drift_angle_wide: float = 10.0
+@export_range(0.0, 80.0, 1.0, "suffix:°") var drift_angle_neutral: float = 17.0
+@export_range(0.0, 80.0, 1.0, "suffix:°") var drift_angle_tight: float = 24.0
 @export_range(1.0, 30.0, 0.1, "suffix:/s") var drift_angle_response: float = 9.0
 ## [E]
-@export_range(0.5, 40.0, 0.1, "suffix:/s") var drift_grip: float = 5.5
+@export_range(0.5, 40.0, 0.1, "suffix:/s") var drift_grip: float = 8.0
 ## [E] À la sortie, part de l'angle de glisse qui réoriente la trajectoire.
 @export_range(0.0, 1.0, 0.01) var drift_exit_alignment: float = 0.35
 

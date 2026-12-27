@@ -28,9 +28,15 @@ Séquences à 60 images/s, kart et statistiques connus :
 5. Retour à la vitesse normale après un boost.
 6. Cadrage : hauteur du kart à l'écran, position de l'horizon, élargissement pendant un boost.
 
+## Journal de calibration
+
+| Date | Retour de jeu | Réglage |
+|---|---|---|
+| 2026-12-28 | Coincé nez au mur | `wall_escape_speed` ajouté (5 m/s) |
+| 2026-12-28 | « Dérape trop » | Glisse en virage serré 46° → 33°, lacet neutre 48 → 40 °/s, adhérence en dérapage 5,5 → 8 /s |
+
 ## Limites connues
 
-- Glisse en virage serré d'environ 46° (32° d'angle de châssis et 14° de retard de trajectoire), peut-être trop forte.
 - Pas de demi-tour sur place, de départ accéléré, d'aspiration ni d'assistance à la direction.
 - Pas d'interface pour reconfigurer les touches : passer par l'InputMap de l'éditeur.
 - Le pilote automatique valide la piste ; ce n'est pas une IA de course.
