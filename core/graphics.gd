@@ -93,7 +93,8 @@ static func apply_environment(environment: Environment) -> void:
 
 
 static func apply_camera(rig: RacingCameraRig) -> void:
-	apply_environment(rig.underwater)
+	if rig.underwater:
+		apply_environment(rig.underwater)
 	var blur: int = GameSettings.values.depth_blur
 	var attributes: CameraAttributesPractical = null
 	if blur > 0:

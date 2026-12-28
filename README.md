@@ -96,12 +96,12 @@ s'applique aussitôt et est gardé dans `user://settings.cfg` ; supprimer ce fic
 
 | Graphismes avancés | Choix | Par défaut |
 |---|---|---|
-| Préréglage | Bas, Moyen, Élevé, Ultra ; « Personnalisé » dès qu'un réglage s'en écarte | |
+| Préréglage | Bas, Moyen, Élevé, Ultra ; « Personnalisé » dès qu'un réglage s'en écarte | Élevé |
 | Résolution | Écran, 1440p, 1080p, 900p, 720p : toute l'image, interface comprise | 1080p |
 | Netteté de la 3D | Fluide (720 lignes), Équilibrée (810), Nette (900), Très nette (1080), Maximale : la 3D seule | Nette |
 | Anticrénelage | Non, FXAA, SMAA, MSAA 2x, MSAA 4x | MSAA 2x |
 | Ombres | Non, Basses, Moyennes, Élevées | Moyennes |
-| Halo lumineux | Non, Léger, Fort | Non |
+| Halo lumineux | Non, Léger, Fort | Léger |
 | Flou de mouvement | Non, Léger, Fort : le décor file, le kart reste net | Léger |
 | Flou du lointain | Non, Léger, Fort | Non |
 | Couleurs | Naturelles, Vives | Naturelles |

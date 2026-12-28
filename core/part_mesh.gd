@@ -5,8 +5,10 @@ extends RefCounted
 
 ## Matière des pièces ajoutées ensuite. Lue par material(true) ; sans effet avec material().
 enum Finish { MATTE, PAINT, METAL, LAMP, STOP }
-const ROUGHNESS: Array[float] = [0.85, 0.28, 0.32, 0.3, 0.3]
-const METALLIC: Array[float] = [0.0, 0.0, 0.65, 0.0, 0.0]
+const ROUGHNESS: Array[float] = [0.8, 0.38, 0.22, 0.25, 0.25]
+const METALLIC: Array[float] = [0.0, 0.0, 0.85, 0.0, 0.0]
+## Couche de vernis, qui reflète le ciel par-dessus la couleur.
+const VARNISH: Array[float] = [0.0, 1.0, 0.0, 1.0, 1.0]
 const GLOW: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK, Color(0.55, 0.5, 0.36), Color(0.75, 0.03, 0.02)]
 
 var finish: Finish = Finish.MATTE
@@ -149,9 +151,11 @@ static func material(finishes: bool = false) -> StandardMaterial3D:
 	if finishes:
 		# Une colonne de pixels par matière, désignée par l'UV : un seul matériau pour tout le kart.
 		var surface := Image.create_empty(Finish.size(), 1, false, Image.FORMAT_RGB8)
+		var varnish := Image.create_empty(Finish.size(), 1, false, Image.FORMAT_RGB8)
 		var glow := Image.create_empty(Finish.size(), 1, false, Image.FORMAT_RGB8)
 		for i: int in Finish.size():
 			surface.set_pixel(i, 0, Color(0, ROUGHNESS[i], METALLIC[i]))
+			varnish.set_pixel(i, 0, Color(VARNISH[i], 1.0, 0))
 			glow.set_pixel(i, 0, GLOW[i])
 		var texture := ImageTexture.create_from_image(surface)
 		result.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -161,6 +165,14 @@ static func material(finishes: bool = false) -> StandardMaterial3D:
 		result.metallic = 1.0
 		result.metallic_texture = texture
 		result.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
+		result.clearcoat_enabled = true
+		result.clearcoat = 1.0
+		result.clearcoat_roughness = 0.06
+		result.clearcoat_texture = ImageTexture.create_from_image(varnish)
+		# Liseré clair : détache les karts du bitume.
+		result.rim_enabled = true
+		result.rim = 0.15
+		result.rim_tint = 0.4
 		result.emission_enabled = true
 		result.emission_texture = ImageTexture.create_from_image(glow)
 	return result

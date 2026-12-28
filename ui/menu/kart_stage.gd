@@ -18,6 +18,7 @@ var _material := ShaderMaterial.new()
 
 func _ready() -> void:
 	_material.shader = preload("res://tracks/scenery.gdshader")
+	_material.set_shader_parameter("grain", preload("res://tracks/grain.tres"))
 	_build_ground()
 	_build_podium()
 	_plant()
@@ -54,7 +55,7 @@ func _build_ground() -> void:
 	plane.size = Vector2(500, 500)
 	var ground := MeshInstance3D.new()
 	ground.mesh = plane
-	ground.material_override = RibbonBuilder.new(Vector3.ZERO).ground_material(Color(0.32, 0.5, 0.22))
+	ground.material_override = RibbonBuilder.new(Vector3.ZERO).ground_material(Color(0.24, 0.47, 0.13))
 	ground.position.y = -0.3
 	add_child(ground)
 

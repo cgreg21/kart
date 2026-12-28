@@ -6,7 +6,7 @@ extends RefCounted
 const STEP := 1.5
 
 class Style:
-	var color := Color(0.23, 0.24, 0.27)
+	var color := Color(0.35, 0.345, 0.35)
 	var surface_name := "asphalt"
 	var width := 14.0
 	var speed_factor := 1.0
@@ -42,8 +42,10 @@ var distances: PackedFloat32Array = []
 var segments: Array[Segment] = []
 var shortcuts: Array[Cut] = []
 ## Couleur des bas-côtés et du terrain.
-var offroad_color := Color(0.32, 0.5, 0.22)
-var patch_color := Color(0.45, 0.57, 0.22)
+var offroad_color := Color(0.25, 0.48, 0.16)
+var patch_color := Color(0.42, 0.58, 0.2)
+## Bandes de tonte sur les bas-côtés : 0 pour du sable.
+var mown := 1.0
 var barrier_color := Color(0.88, 0.16, 0.14)
 
 var _position := Vector3.ZERO
@@ -200,7 +202,10 @@ func build(parent: Node3D) -> void:
 			grass.marking = 0.0
 			grass.antigravity = segment.style.antigravity
 			for from: float in [-edge, half]:
-				_strip(parent, segment, from, from + segment.style.shoulder, grass, 1).material_override = ground_material(offroad_color.lightened(0.06))
+				var verge := ground_material(offroad_color.lightened(0.04))
+				verge.set_shader_parameter("mown", mown)
+				verge.set_shader_parameter("wall", edge if segment.style.walls else 0.0)
+				_strip(parent, segment, from, from + segment.style.shoulder, grass, 1).material_override = verge
 		if segment.style.walls:
 			_wall(parent, segment, -edge, _on_shortcut)
 			_wall(parent, segment, edge, _on_shortcut)
@@ -281,6 +286,7 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 		for column: int in columns + 1:
 			var x := lerpf(from, to, float(column) / columns)
 			tool.set_normal(samples[i].basis.y)
+			tool.set_tangent(Plane(samples[i].basis.x, 1.0))
 			tool.set_uv(Vector2(x, distances[i]))
 			tool.add_vertex(samples[i] * Vector3(x, 0, 0))
 	_index_grid(tool, segment.last - segment.first, columns)
@@ -376,6 +382,7 @@ func ground_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://tracks/ground.gdshader")
 	material.set_shader_parameter("noise", preload("res://tracks/noise.tres"))
+	material.set_shader_parameter("grain", preload("res://tracks/grain.tres"))
 	material.set_shader_parameter("base_color", color)
 	material.set_shader_parameter("patch_color", patch_color)
 	return material
@@ -384,6 +391,9 @@ func ground_material(color: Color) -> ShaderMaterial:
 func _road_material(style: Style) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://tracks/physics_lab/road.gdshader")
+	material.set_shader_parameter("noise", preload("res://tracks/noise.tres"))
+	material.set_shader_parameter("grain", preload("res://tracks/grain.tres"))
+	material.set_shader_parameter("dust_color", offroad_color.lerp(Color(0.55, 0.48, 0.36), 0.6))
 	material.set_shader_parameter("base_color", style.color)
 	material.set_shader_parameter("half_width", style.width / 2.0)
 	material.set_shader_parameter("marking", style.marking)

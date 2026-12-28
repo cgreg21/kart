@@ -3,7 +3,7 @@ class_name GameSettings
 
 const VOLUME_STEPS := 10
 const DEFAULTS: Dictionary[String, int] = {"volume": 10, "engines": 10, "effects": 10, "kart": 0, "track": 0, "difficulty": 1,
-	"resolution": 2, "quality": 2, "antialiasing": 3, "shadows": 2, "glow": 0, "motion_blur": 1, "depth_blur": 0, "colors": 0,
+	"resolution": 2, "quality": 2, "antialiasing": 3, "shadows": 2, "glow": 1, "motion_blur": 1, "depth_blur": 0, "colors": 0,
 	"fullscreen": 0, "vsync": 1, "show_fps": 0}
 const BUSES: Dictionary[String, StringName] = {"volume": &"Master", "engines": &"Engines", "effects": &"Effects"}
 

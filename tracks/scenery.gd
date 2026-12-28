@@ -21,6 +21,7 @@ func _init(parent: Node3D, builder: RibbonBuilder) -> void:
 	_parent = parent
 	_builder = builder
 	_material.shader = preload("res://tracks/scenery.gdshader")
+	_material.set_shader_parameter("grain", preload("res://tracks/grain.tres"))
 	_random.seed = 7 # Même décor à chaque course.
 	_occupy(builder.samples)
 	_bounds = Rect2(_occupied[0], Vector2.ZERO)

@@ -84,7 +84,7 @@ func _lay_out_track() -> RibbonBuilder:
 	var road := RibbonBuilder.Style.new()
 	var ice := RibbonBuilder.Style.new()
 	ice.surface_name = "glace"
-	ice.color = Color(0.62, 0.82, 0.92)
+	ice.color = Color(0.4, 0.64, 0.8)
 	ice.speed_factor = 0.98
 	ice.grip_factor = 0.3
 	ice.roughness = 0.15

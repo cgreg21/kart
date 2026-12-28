@@ -13,8 +13,8 @@ void fragment() {
 	color = mix(color, mix(accent_color, base_color, step(0.5, panel)), smoothstep(0.42 - soft, 0.42 + soft, UV.x));
 	float seam = fwidth(UV.y) + 0.0001;
 	color *= 1.0 - 0.3 * (1.0 - smoothstep(0.05, 0.05 + seam, abs(fract(UV.y / 3.0) - 0.5) * 3.0)) * step(seam, 0.5);
-	color *= mix(0.72, 1.0, smoothstep(-0.3, 0.25, UV.x));
+	color *= mix(0.5, 1.0, smoothstep(-0.2, 0.35, UV.x)); // Ombre de contact au pied.
 	ALBEDO = color;
 	EMISSION = accent_color * glow;
-	ROUGHNESS = 0.6;
+	ROUGHNESS = 0.4;
 }

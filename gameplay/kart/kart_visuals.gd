@@ -33,6 +33,7 @@ var _wing: Node3D
 var _wing_open: float = 0.0
 var _glide_pitch: float = 0.0
 var _shield: MeshInstance3D
+var _contact: MeshInstance3D
 var _spin_out: float = 0.0
 var _wave: MeshInstance3D
 var _wave_time: float = 0.0
@@ -93,6 +94,7 @@ func _process(delta: float) -> void:
 	_chassis.rotation.x += deg_to_rad(14.0) * _glide_pitch
 	_chassis.rotation.z -= _kart.command.steer * _wing_open * deg_to_rad(16.0)
 	_bubbles.emitting = _kart.in_water()
+	_contact.visible = _kart.grounded and not translucent
 
 	_wheel_fold = KartMath.damp(_wheel_fold, 1.0 if _kart.gravity.antigravity else 0.0, 9.0, delta)
 	_rolled += _kart.forward_speed * delta
@@ -159,6 +161,7 @@ func _build() -> void:
 	_chassis.add_child(_wing)
 	_parts[_wing] = PartMesh.new()
 	KartBody.build_glider(_parts[_wing], body_color)
+	_contact = _contact_shadow()
 	_shield = _translucent_sphere(1.5, ItemCatalog.COLORS[ItemCatalog.Kind.BUBBLE], 0.3)
 	_wave = _translucent_sphere(1.0, ItemCatalog.COLORS[ItemCatalog.Kind.WAVE], 0.35)
 	_bubbles = _particles(self, Vector3(0, 0.7, 0.9), Vector3(0, 1, 0.6), 0.07, 24, 2.5, 0.8)
@@ -169,6 +172,29 @@ func _build() -> void:
 		_flames.append(_particles(_chassis, exhaust + Vector3(0, 0, 0.2), Vector3(0, 0.05, 1), 0.16, 26, 6.0, 0.16))
 	for side: float in [-1.0, 1.0]:
 		_sparks.append(_particles(self, Vector3(side * body.rear[0], 0.08, body.rear[1] + 0.2), Vector3(side * 0.5, 0.75, 1), 0.07, 22, 4.0, 0.3))
+
+
+## Ombre douce sous le châssis, là où la lumière du ciel n'entre pas : le kart est posé, il ne flotte pas.
+func _contact_shadow() -> MeshInstance3D:
+	var gradient := Gradient.new()
+	gradient.offsets = [0.0, 0.45, 1.0]
+	gradient.colors = [Color(0.02, 0.02, 0.05, 0.8), Color(0.02, 0.02, 0.05, 0.6), Color(0.02, 0.02, 0.05, 0.0)]
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.3, 3.0)
+	var instance := TrackProps.visual(plane, Color.WHITE)
+	var material := instance.material_override as StandardMaterial3D
+	material.albedo_texture = texture
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.position.y = 0.03
+	add_child(instance)
+	return instance
 
 
 func _translucent_sphere(radius: float, color: Color, alpha: float) -> MeshInstance3D:

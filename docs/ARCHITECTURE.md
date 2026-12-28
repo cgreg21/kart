@@ -51,6 +51,10 @@
   `RacingCameraRig` s'y abonnent par un groupe, donc un réglage changé en pause se voit tout de suite. `SpeedBlur` déduit le flou du
   déplacement de la caméra, sous le HUD, en épargnant le kart suivi. Le rendu Mobile ne sait faire ni occlusion ambiante ni reflets
   à l'écran (vérifié par comparaison d'images) : ils ne sont pas proposés.
+- **Style visuel** : vise l'aspect d'un kart racer Nintendo récent, jugé à l'œil : aucune valeur n'est mesurée sur Mario Kart ni officielle,
+  et tout est procédural. Soleil chaud contre ombres bleutées (`daylight.tscn`) ; `grain.tres`, une seule texture de relief, sert au
+  bitume, à l'herbe et aux feuillages ; `road.gdshader` ajoute gomme, poussière et vibreurs bombés ; les karts ont un vernis
+  (`PartMesh.VARNISH`) et une ombre de contact. Dans les reflets seulement, le ciel a un sol, sinon le dessous des karts brillerait.
 - **Terrain et ciel** : `ground.gdshader` est calé sur le monde, donc bas-côtés, sol et horizon se raccordent. `Scenery.island()` dessine
   le rivage ; la collision du sol reste un simple pavé. Le ciel est fixe : l'animer ferait recalculer ses reflets à chaque image.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :
@@ -106,7 +110,10 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
   | Sans anticrénelage | 65 | Ombres élevées | 59 |
   | MSAA 4x | 59 | Couleurs vives | 62 |
 
+  Relevé avant le nouveau style visuel, qui coûte environ 0,9 ms de GPU de plus : course à 12 karts, 55 à 56 images/s contre 60 à 70
+  juste avant. Halo 0,4 ms, vernis et liseré 0,2 ms, le reste sous 0,15 ms par effet. Le défaut est désormais le préréglage Élevé.
+
   Préréglages : Bas 67, Moyen 66, Élevé 61, Ultra 26 (trop lourd pour ce GPU).
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.
-- Allègements : MSAA 4x → 2x, halo coupé par défaut, une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.
+- Allègements : MSAA 4x → 2x, halo d'abord supprimé puis remis en « Léger », une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.
 - `core/render_scale.gd` applique les réglages au lancement et plafonne la 3D (`Graphics.HEIGHTS`) ; l'interface suit la résolution choisie.
