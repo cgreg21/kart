@@ -29,7 +29,9 @@
 - **Circuits et Grand Prix** : `TrackCatalog` liste les circuits ; en ajouter un suffit pour qu'il entre dans le Grand Prix.
   `GrandPrix.current` garde points et grille quand la scène de course se recharge.
 - **Karts** : `KartCatalog` déduit un `KartStats` par kart à partir du réglage de base et de niveaux de 1 à 20 ; `KartBody`
-  dessine la silhouette. L'encombrement physique est le même pour tous.
+  dessine carrosserie, roues, planeur et pilote. L'encombrement physique est le même pour tous.
+- **Formes et matières** : `PartMesh` assemble primitives et surfaces lisses (`loft`, `tube`, `lathe`, `arch`) en un seul mesh. La matière
+  de chaque pièce (`finish` : mat, peinture, métal, phare, feu) passe par l'UV : un kart garde un seul matériau et cinq appels de rendu.
 - **Raccourcis** : `RibbonBuilder.add_shortcut` relie deux points du tracé et ouvre les murs. `RouteTracker` convertit la position
   sur le chemin en position sur la piste : classement, tours et réapparitions n'ont pas à les connaître.
 - **Décor** : `Scenery` place des modèles provisoires sans collision, un `MultiMesh` par modèle, toujours aux mêmes endroits.
@@ -54,7 +56,7 @@ et un second CSV (`…_replay.csv`) est écrit à côté du premier, dans `user:
 
 ## Remplacer le kart provisoire
 
-`KartVisuals` construit des primitives et ne fait que lire le contrôleur. Un modèle GLB (avant vers -Z, origine au sol,
+`KartVisuals` construit des surfaces procédurales et ne fait que lire le contrôleur. Un modèle GLB (avant vers -Z, origine au sol,
 quatre roues séparées) peut le remplacer sans toucher au gameplay.
 
 ## Performances
@@ -69,7 +71,8 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
 | Allégé, Mobile, sans plafond 3D | 152 | 37 |
 | **Allégé, Mobile, 3D plafonnée à 900 lignes** | **152** | **87** |
 
-- Course à 12 karts avec décor, plein écran : 77 à 80 images/s sur les deux circuits, contre 85 à 90 avant le HUD dessiné.
+- Course à 12 karts avec décor, plein écran : 72 à 73 images/s sur les deux circuits, contre 85 à 90 avant le HUD dessiné.
+  Les karts détaillés (8 000 à 12 000 triangles) coûtent 5 à 7 images/s ; des niveaux de détail automatiques n'ont rien fait gagner.
   L'image remplit désormais un écran 16:10 (1440×900 en 3D au lieu de 1440×810) : 6 à 10 images/s. Le HUD : 2 à 3 images/s.
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.
 - Allègements : MSAA 4x → 2x, halo supprimé, une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.

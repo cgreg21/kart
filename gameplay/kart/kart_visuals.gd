@@ -1,6 +1,6 @@
 class_name KartVisuals
 extends Node3D
-## Kart provisoire en primitives. Purement cosmétique : lit le KartController, ne le modifie pas.
+## Kart procédural. Purement cosmétique : lit le KartController, ne le modifie pas.
 ## Un modèle GLB remplacera les meshes en réutilisant les mêmes points d'ancrage.
 
 const LEVEL_COLORS: Array[Color] = [Color(0.8, 0.8, 0.8), Color(0.2, 0.55, 1.0), Color(1.0, 0.5, 0.05), Color(0.75, 0.2, 1.0)]
@@ -16,7 +16,7 @@ const LEVEL_COLORS: Array[Color] = [Color(0.8, 0.8, 0.8), Color(0.2, 0.55, 1.0),
 var translucent: bool = false
 
 var _kart: KartController
-var _paint := PartMesh.material()
+var _paint := PartMesh.material(true)
 var _chassis: Node3D
 var _wheels: Array[Node3D] = []
 var _wheel_radii: Array[float] = []
@@ -142,11 +142,8 @@ func _on_teleported() -> void:
 func _build() -> void:
 	_chassis = Node3D.new()
 	add_child(_chassis)
-	var paint := body_color
-	var dark := KartBody.DARK
-	var cream := KartBody.CREAM
 	_parts[_chassis] = PartMesh.new()
-	var body := KartBody.build(model, _parts[_chassis], paint, suit_color)
+	var body := KartBody.build(model, _parts[_chassis], body_color, suit_color)
 	for axle: Array[float] in [body.front, body.rear]:
 		for side: float in [-1.0, 1.0]:
 			var pivot := Node3D.new()
@@ -155,16 +152,13 @@ func _build() -> void:
 			_wheels.append(pivot)
 			_wheel_radii.append(axle[2])
 			_parts[pivot] = PartMesh.new()
-			_parts[pivot].cylinder(axle[2], axle[2], axle[3], Vector3.ZERO, dark, Vector3(0, 0, PI / 2.0), 20)
-			_parts[pivot].box(Vector3(axle[3] + 0.02, axle[2] * 0.33, axle[2] * 1.33), Vector3.ZERO, cream) # Rend la rotation visible.
+			KartBody.build_wheel(model, _parts[pivot], axle[2], axle[3], body_color)
 
 	_wing = Node3D.new()
 	_wing.position = Vector3(0, 1.75, 0.3)
 	_chassis.add_child(_wing)
 	_parts[_wing] = PartMesh.new()
-	for side: float in [-1.0, 1.0]:
-		_parts[_wing].box(Vector3(1.5, 0.05, 0.85), Vector3(side * 0.75, 0, 0), paint if side < 0.0 else cream)
-		_parts[_wing].box(Vector3(0.05, 0.95, 0.05), Vector3(side * 0.3, -0.5, 0.2), dark)
+	KartBody.build_glider(_parts[_wing], body_color)
 	_shield = _translucent_sphere(1.5, ItemCatalog.COLORS[ItemCatalog.Kind.BUBBLE], 0.3)
 	_wave = _translucent_sphere(1.0, ItemCatalog.COLORS[ItemCatalog.Kind.WAVE], 0.35)
 	_bubbles = _particles(self, Vector3(0, 0.7, 0.9), Vector3(0, 1, 0.6), 0.07, 24, 2.5, 0.8)
@@ -172,7 +166,6 @@ func _build() -> void:
 	_bubbles.spread = 40.0
 
 	for exhaust: Vector3 in body.exhausts:
-		_parts[_chassis].cylinder(0.06, 0.08, 0.34, exhaust, dark, Vector3(PI / 2.0, 0, 0), 12)
 		_flames.append(_particles(_chassis, exhaust + Vector3(0, 0, 0.2), Vector3(0, 0.05, 1), 0.16, 26, 6.0, 0.16))
 	for side: float in [-1.0, 1.0]:
 		_sparks.append(_particles(self, Vector3(side * body.rear[0], 0.08, body.rear[1] + 0.2), Vector3(side * 0.5, 0.75, 1), 0.07, 22, 4.0, 0.3))
@@ -226,10 +219,9 @@ func _particles(parent: Node3D, at: Vector3, direction: Vector3, size: float, am
 
 ## Un seul appel de rendu par groupe mobile : indispensable avec douze karts.
 func _commit_parts() -> void:
-	_paint.roughness = 0.5
 	if translucent:
 		_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_paint.emission_enabled = true # Les parties sombres resteraient invisibles sur le bitume.
+		_paint.emission_texture = null # Lueur unie : les parties sombres resteraient invisibles sur le bitume.
 		_paint.emission = Color(0.2, 0.45, 0.75)
 	for parent: Node3D in _parts:
 		var instance := MeshInstance3D.new()

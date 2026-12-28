@@ -1,170 +1,383 @@
 class_name KartBody
 extends RefCounted
-## Silhouettes provisoires des karts de KartCatalog. Cosmétique : l'encombrement physique est commun.
+## Silhouettes des karts de KartCatalog, en surfaces procédurales. Cosmétique : l'encombrement physique est commun.
 
-const DARK := Color(0.09, 0.09, 0.11)
+const DARK := Color(0.07, 0.07, 0.09)
 const CREAM := Color(0.96, 0.92, 0.82)
-const METAL := Color(0.62, 0.65, 0.7)
+const METAL := Color(0.74, 0.77, 0.82)
+const GOLD := Color(0.95, 0.72, 0.28)
+const LIGHT := Color(1.0, 0.97, 0.84)
+const RED := Color(0.75, 0.05, 0.04)
+## Tourne une coque pour que son axe Z pointe vers le haut, et son Y vers l'avant.
+const UPRIGHT := Vector3(-PI / 2.0, 0, 0)
 
 ## Roues avant puis arrière : écart à l'axe, position en longueur, rayon, largeur.
 var front: Array[float] = [0.62, -0.7, 0.27, 0.26]
 var rear: Array[float] = [0.62, 0.66, 0.27, 0.26]
 var driver := Vector3(0, 0, 0)
-var exhausts: Array[Vector3] = [Vector3(-0.24, 0.46, 0.88), Vector3(0.24, 0.46, 0.88)]
+var exhausts: Array[Vector3] = [Vector3(-0.24, 0.42, 1.0), Vector3(0.24, 0.42, 1.0)]
+
+var _parts: PartMesh
+var _paint: Color
+var _shade: Color
 
 
 ## Ajoute la carrosserie et le pilote à `parts` et retourne les points d'ancrage.
 static func build(model: int, parts: PartMesh, paint: Color, suit: Color) -> KartBody:
 	var body := KartBody.new()
+	body._parts = parts
+	body._paint = paint
+	body._shade = paint.darkened(0.35)
 	match model:
-		1: body._arrow(parts, paint)
-		2: body._bubble(parts, paint)
-		3: body._truck(parts, paint)
-		4: body._coupe(parts, paint)
-		5: body._buggy(parts, paint)
-		_: body._standard(parts, paint)
-	body._add_driver(model, parts, paint, suit)
+		1: body._arrow()
+		2: body._bubble()
+		3: body._truck()
+		4: body._coupe()
+		5: body._buggy()
+		_: body._standard()
+	for exhaust: Vector3 in body.exhausts:
+		body._pipe(exhaust)
+	body._add_driver(model, suit)
 	return body
 
 
-func _standard(parts: PartMesh, paint: Color) -> void:
-	parts.box(Vector3(0.78, 0.2, 1.5), Vector3(0, 0.3, 0.05), DARK)
-	parts.box(Vector3(0.62, 0.24, 0.75), Vector3(0, 0.4, -0.62), paint, _pitch(-9.0))
-	parts.box(Vector3(1.02, 0.09, 0.26), Vector3(0, 0.27, -1.02), CREAM)
-	parts.box(Vector3(0.7, 0.52, 0.16), Vector3(0, 0.62, 0.5), DARK, _pitch(14.0))
-	parts.box(Vector3(1.0, 0.06, 0.3), Vector3(0, 0.86, 0.86), paint, _pitch(-8.0))
+## Roue centrée sur l'origine, axe X, identique des deux côtés. Les rayons rendent la rotation visible.
+static func build_wheel(model: int, parts: PartMesh, radius: float, width: float, paint: Color) -> void:
+	var h := width / 2.0
+	var rim := radius * (0.56 if model in [3, 5] else 0.64)
+	var dish: Color = [METAL, DARK, CREAM, METAL, DARK, CREAM][model]
+	var spoke: Color = [METAL, paint, paint, METAL, GOLD, paint][model]
+	var spokes: int = [5, 6, 3, 6, 8, 5][model]
+	parts.finish = PartMesh.Finish.MATTE
+	parts.lathe([Vector2(-h * 0.7, rim * 0.96), Vector2(-h * 0.98, rim * 1.06), Vector2(-h, radius * 0.84), Vector2(-h * 0.84, radius * 0.97),
+			Vector2(-h * 0.5, radius), Vector2(h * 0.5, radius), Vector2(h * 0.84, radius * 0.97), Vector2(h, radius * 0.84),
+			Vector2(h * 0.98, rim * 1.06), Vector2(h * 0.7, rim * 0.96)], DARK)
+	if model in [3, 5]: # Crampons.
+		for i: int in 14:
+			var angle := TAU * i / 14.0
+			parts.box(Vector3(h * 0.95, radius * 0.1, radius * 0.2), Vector3(h * (0.45 if i % 2 == 0 else -0.45), cos(angle) * radius, sin(angle) * radius), DARK, Vector3(angle, 0, 0))
+	parts.finish = PartMesh.Finish.PAINT if dish == CREAM else PartMesh.Finish.METAL
+	parts.lathe([Vector2(-h * 0.35, 0), Vector2(-h * 0.35, rim * 0.78), Vector2(-h * 0.35, rim * 0.78), Vector2(-h * 0.86, rim * 0.86),
+			Vector2(-h * 0.86, rim * 0.86), Vector2(-h * 0.86, rim * 1.02), Vector2(h * 0.86, rim * 1.02), Vector2(h * 0.86, rim * 0.86),
+			Vector2(h * 0.86, rim * 0.86), Vector2(h * 0.35, rim * 0.78), Vector2(h * 0.35, rim * 0.78), Vector2(h * 0.35, 0)], dish, Vector3.ZERO, Vector3.ZERO, 14)
+	parts.finish = PartMesh.Finish.PAINT if spoke == paint else PartMesh.Finish.METAL
+	for i: int in spokes:
+		var angle := TAU * i / spokes
+		parts.box(Vector3(h * 1.4, rim * 0.86, rim * 1.5 / spokes), Vector3(0, cos(angle), sin(angle)) * rim * 0.43, spoke, Vector3(angle, 0, 0))
+	parts.finish = PartMesh.Finish.PAINT
+	parts.cylinder(rim * 0.26, rim * 0.26, h * 1.7, Vector3.ZERO, paint if spoke != paint else CREAM, Vector3(0, 0, PI / 2.0), 10)
+	if model == 2: # Flancs blancs.
+		for side: float in [-1.0, 1.0]:
+			parts.torus(radius * 0.76, radius * 0.05, CREAM, Vector3(side * h * 0.97, 0, 0), Vector3.ZERO, 20)
+
+
+## Voile du planeur, centrée sur son mât.
+static func build_glider(parts: PartMesh, paint: Color) -> void:
+	parts.finish = PartMesh.Finish.PAINT
+	for i: int in 7: # Laizes alternées, cintrées vers les pointes.
+		var sections: Array = []
+		for k: int in 3:
+			var x := (i + k / 2.0 - 3.5) * 0.45
+			sections.append([x, 0.12 - x * x * 0.14, 0.46 - x * x * 0.09, 0.03])
+		parts.loft(sections, paint if i % 2 == 0 else CREAM, Vector3.ZERO, Vector3(0, PI / 2.0, deg_to_rad(6.0)), 3.0, 8, 1)
+	parts.finish = PartMesh.Finish.METAL
 	for side: float in [-1.0, 1.0]:
-		parts.box(Vector3(0.2, 0.26, 0.72), Vector3(side * 0.5, 0.37, 0.12), paint)
-		parts.box(Vector3(0.05, 0.34, 0.12), Vector3(side * 0.36, 0.68, 0.84), DARK)
+		parts.tube([Vector3(side * 0.3, -1.0, 0.25), Vector3(side * 0.42, -0.45, 0.1), Vector3(side * 0.75, 0.03, 0.05)] as Array[Vector3], 0.028, METAL, 6)
 
 
-## Flèche : monoplace longue et basse, grands ailerons, roues arrière larges.
-func _arrow(parts: PartMesh, paint: Color) -> void:
-	front = [0.68, -0.88, 0.25, 0.24]
+## Comète : kart classique, capot rond à bande claire, pontons et petit aileron.
+func _standard() -> void:
+	_floor(0.4, -0.95, 0.95, 0.22)
+	_paint_on()
+	_parts.loft([[-1.16, 0.3, 0.16, 0.05], [-1.1, 0.32, 0.28, 0.1], [-0.78, 0.4, 0.33, 0.17], [-0.42, 0.47, 0.36, 0.2], [-0.24, 0.48, 0.34, 0.17]], _paint)
+	_parts.loft([[-1.12, 0.33, 0.05, 0.08], [-0.78, 0.413, 0.075, 0.17], [-0.42, 0.483, 0.085, 0.2], [-0.26, 0.493, 0.08, 0.17]], CREAM, Vector3.ZERO, Vector3.ZERO, 5.0)
+	_parts.loft([[0.42, 0.46, 0.28, 0.14], [0.62, 0.5, 0.33, 0.17], [0.86, 0.47, 0.3, 0.14], [0.96, 0.45, 0.24, 0.1]], _paint)
+	_wing(1.12, 0.3, 0.05, Vector3(0, 0.86, 0.98), _paint, 10.0, 0.05)
+	for side: float in [-1.0, 1.0]:
+		_parts.loft([[-0.36, 0.33, 0.09, 0.09], [-0.24, 0.35, 0.14, 0.13], [0.1, 0.37, 0.16, 0.15], [0.32, 0.38, 0.14, 0.14], [0.42, 0.38, 0.09, 0.1]], _paint, Vector3(side * 0.5, 0, 0))
+		_parts.sphere(0.055, 0.11, Vector3(side * 0.58, 0.88, 0.98), CREAM, 8)
+	_parts.finish = PartMesh.Finish.METAL
+	_parts.tube([Vector3(-0.56, 0.28, -0.98), Vector3(-0.42, 0.27, -1.18), Vector3(0, 0.27, -1.27), Vector3(0.42, 0.27, -1.18), Vector3(0.56, 0.28, -0.98)] as Array[Vector3], 0.045, METAL)
+	for side: float in [-1.0, 1.0]:
+		_parts.tube([Vector3(side * 0.3, 0.52, 0.8), Vector3(side * 0.34, 0.72, 0.86), Vector3(side * 0.34, 0.86, 0.97)] as Array[Vector3], 0.025, METAL, 6)
+	_axles()
+	_seat(Vector3(0, 0.42, 0.44), 0.27, 0.56)
+	_lamps(Vector3(0.2, 0.37, -1.04), 0.065)
+	_stops(Vector3(0.25, 0.53, 0.94), 0.055)
+
+
+## Flèche : monoplace effilée, ailerons à dérives, prise d'air au-dessus du pilote.
+func _arrow() -> void:
+	front = [0.7, -0.9, 0.26, 0.24]
 	rear = [0.7, 0.8, 0.33, 0.36]
-	driver = Vector3(0, -0.14, 0.1)
-	exhausts = [Vector3(0, 0.42, 1.08)]
-	parts.box(Vector3(0.62, 0.12, 2.0), Vector3(0, 0.22, 0), DARK)
-	parts.cylinder(0.24, 0.08, 1.15, Vector3(0, 0.36, -0.95), paint, Vector3(-PI / 2.0, 0, 0), 8)
-	parts.box(Vector3(1.45, 0.05, 0.3), Vector3(0, 0.2, -1.42), CREAM)
-	parts.box(Vector3(0.56, 0.24, 0.9), Vector3(0, 0.38, -0.05), paint)
-	parts.box(Vector3(0.3, 0.42, 0.8), Vector3(0, 0.58, 0.72), paint, _pitch(10.0))
-	parts.box(Vector3(1.25, 0.06, 0.36), Vector3(0, 1.0, 1.12), paint)
+	driver = Vector3(0, -0.16, 0.04)
+	exhausts = [Vector3(0, 0.44, 1.2)]
+	_floor(0.5, -0.4, 1.0, 0.18)
+	_paint_on()
+	_parts.loft([[-1.56, 0.22, 0.05, 0.03], [-1.48, 0.24, 0.1, 0.06], [-1.05, 0.31, 0.14, 0.1], [-0.55, 0.4, 0.22, 0.16], [-0.2, 0.45, 0.28, 0.2], [0.2, 0.45, 0.3, 0.2], [0.6, 0.44, 0.25, 0.2], [1.0, 0.42, 0.15, 0.14], [1.14, 0.42, 0.1, 0.1]], _paint)
+	_parts.loft([[-1.5, 0.255, 0.03, 0.05], [-1.05, 0.325, 0.045, 0.1], [-0.55, 0.415, 0.06, 0.16], [-0.38, 0.44, 0.06, 0.18]], CREAM, Vector3.ZERO, Vector3.ZERO, 5.0)
+	_parts.loft([[0.47, 0.8, 0.13, 0.2], [0.56, 0.8, 0.13, 0.22], [0.8, 0.7, 0.09, 0.22], [1.08, 0.54, 0.03, 0.12]], _paint)
+	_wing(1.5, 0.3, 0.04, Vector3(0, 0.19, -1.42), CREAM, 4.0, 0.03)
+	_wing(1.4, 0.14, 0.03, Vector3(0, 0.28, -1.28), _paint, 14.0, 0.02)
+	_wing(1.2, 0.34, 0.05, Vector3(0, 0.98, 1.12), _paint, 9.0, 0.0)
+	_wing(1.2, 0.18, 0.04, Vector3(0, 1.1, 1.26), CREAM, 22.0, 0.0)
 	for side: float in [-1.0, 1.0]:
-		parts.box(Vector3(0.05, 0.2, 0.36), Vector3(side * 0.72, 0.28, -1.42), paint)
-		parts.box(Vector3(0.26, 0.22, 0.85), Vector3(side * 0.42, 0.34, 0.22), CREAM)
-		parts.box(Vector3(0.05, 0.42, 0.44), Vector3(side * 0.62, 0.86, 1.12), CREAM)
-		for z: float in [-0.88, 0.8]:
-			parts.box(Vector3(0.45, 0.05, 0.07), Vector3(side * 0.42, 0.3, z), METAL)
-
-
-## Puce : petite coque ronde, gros phares et antenne.
-func _bubble(parts: PartMesh, paint: Color) -> void:
-	front = [0.5, -0.5, 0.22, 0.24]
-	rear = [0.5, 0.48, 0.22, 0.24]
-	driver = Vector3(0, 0.06, 0.02)
-	exhausts = [Vector3(0, 0.36, 0.72)]
-	parts.sphere(0.66, 0.9, Vector3(0, 0.44, -0.12), paint, 14)
-	parts.box(Vector3(0.72, 0.16, 1.1), Vector3(0, 0.24, 0), DARK)
-	parts.cylinder(0.4, 0.4, 0.14, Vector3(0, 0.8, 0.12), CREAM, Vector3.ZERO, 14)
-	parts.sphere(0.36, 0.62, Vector3(0, 0.6, 0.5), paint.lightened(0.15), 10)
-	parts.box(Vector3(0.78, 0.1, 0.12), Vector3(0, 0.24, -0.74), CREAM)
-	parts.cylinder(0.02, 0.02, 0.95, Vector3(0.34, 1.15, 0.56), DARK, Vector3.ZERO, 5)
-	parts.sphere(0.1, 0.2, Vector3(0.34, 1.65, 0.56), Color(1.0, 0.85, 0.2))
+		_parts.loft([[-1.58, 0.27, 0.02, 0.1], [-1.4, 0.29, 0.022, 0.14], [-1.2, 0.3, 0.02, 0.12]], _paint, Vector3(side * 0.74, 0, 0), Vector3.ZERO, 4.0)
+		_parts.loft([[0.9, 0.9, 0.022, 0.16], [1.1, 0.92, 0.025, 0.25], [1.36, 0.96, 0.022, 0.22]], CREAM, Vector3(side * 0.61, 0, 0), Vector3.ZERO, 5.0)
+		_parts.loft([[-0.3, 0.36, 0.11, 0.13], [-0.1, 0.36, 0.15, 0.16], [0.25, 0.35, 0.15, 0.14], [0.5, 0.33, 0.07, 0.09]], CREAM, Vector3(side * 0.4, 0, 0), Vector3.ZERO, 3.6)
+	_parts.finish = PartMesh.Finish.MATTE
+	_parts.loft([[0.455, 0.84, 0.09, 0.1], [0.5, 0.84, 0.09, 0.1]], DARK)
 	for side: float in [-1.0, 1.0]:
-		parts.sphere(0.15, 0.3, Vector3(side * 0.3, 0.56, -0.62), Color(1.0, 0.97, 0.8))
+		_parts.loft([[-0.32, 0.36, 0.08, 0.09], [-0.25, 0.36, 0.08, 0.09]], DARK, Vector3(side * 0.41, 0, 0), Vector3.ZERO, 3.6)
+		_parts.tube([Vector3(side * 0.1, 0.5, 1.0), Vector3(side * 0.12, 0.92, 1.12)] as Array[Vector3], 0.025, DARK, 6, 1)
+	_axles()
+	_cockpit(0.63, 0.14, 0.23, 0.36)
+	_stops(Vector3(0.0, 0.62, 1.12), 0.05)
 
 
-## Mastoc : camion trapu, calandre, benne et cheminées.
-func _truck(parts: PartMesh, paint: Color) -> void:
-	front = [0.74, -0.74, 0.36, 0.36]
-	rear = [0.74, 0.74, 0.36, 0.4]
-	driver = Vector3(0, 0.24, 0.0)
-	exhausts = [Vector3(-0.3, 0.42, 1.12), Vector3(0.3, 0.42, 1.12)]
-	parts.box(Vector3(0.95, 0.24, 2.1), Vector3(0, 0.4, 0), DARK)
-	parts.box(Vector3(0.96, 0.46, 0.8), Vector3(0, 0.72, -0.72), paint)
-	parts.box(Vector3(0.8, 0.36, 0.06), Vector3(0, 0.68, -1.14), METAL)
-	parts.box(Vector3(1.5, 0.2, 0.18), Vector3(0, 0.38, -1.2), METAL)
-	parts.box(Vector3(1.1, 0.12, 0.8), Vector3(0, 0.62, 0.76), paint.darkened(0.2))
-	parts.box(Vector3(1.2, 0.4, 0.1), Vector3(0, 0.82, 1.14), paint)
-	parts.box(Vector3(1.0, 0.55, 0.12), Vector3(0, 0.95, 0.38), paint)
+## Puce : coque ronde, ailes bombées, gros phares et antenne.
+func _bubble() -> void:
+	front = [0.52, -0.5, 0.23, 0.24]
+	rear = [0.52, 0.48, 0.23, 0.24]
+	driver = Vector3(0, 0.1, 0.02)
+	exhausts = [Vector3(0.2, 0.3, 0.86)]
+	_floor(0.36, -0.7, 0.7, 0.2)
+	_paint_on()
+	_parts.loft([[-0.86, 0.44, 0.14, 0.1], [-0.82, 0.45, 0.28, 0.2], [-0.66, 0.48, 0.4, 0.29], [-0.3, 0.54, 0.47, 0.35], [0.15, 0.57, 0.48, 0.36], [0.55, 0.53, 0.42, 0.32], [0.76, 0.48, 0.28, 0.21], [0.82, 0.46, 0.14, 0.1]], _paint, Vector3.ZERO, Vector3.ZERO, 2.3, 20)
 	for side: float in [-1.0, 1.0]:
-		parts.box(Vector3(0.1, 0.4, 0.8), Vector3(side * 0.56, 0.82, 0.76), paint)
-		parts.box(Vector3(0.36, 0.08, 0.8), Vector3(side * 0.72, 0.8, -0.74), paint.darkened(0.2))
-		parts.cylinder(0.08, 0.08, 0.95, Vector3(side * 0.56, 1.15, 0.34), METAL, Vector3.ZERO, 8)
-		parts.box(Vector3(0.18, 0.16, 0.05), Vector3(side * 0.42, 0.84, -1.15), Color(1.0, 0.97, 0.8))
-		for x: float in [0.12, 0.3]:
-			parts.box(Vector3(0.05, 0.32, 0.03), Vector3(side * x, 0.68, -1.18), DARK)
-
-
-## Rafale : coupé bas en coin, bande centrale et grand becquet.
-func _coupe(parts: PartMesh, paint: Color) -> void:
-	front = [0.68, -0.72, 0.27, 0.28]
-	rear = [0.7, 0.68, 0.29, 0.34]
-	driver = Vector3(0, -0.06, 0.12)
-	exhausts = [Vector3(-0.36, 0.3, 1.04), Vector3(0.36, 0.3, 1.04)]
-	parts.box(Vector3(1.0, 0.16, 2.0), Vector3(0, 0.24, 0), DARK)
-	parts.box(Vector3(1.02, 0.2, 1.05), Vector3(0, 0.4, -0.62), paint, _pitch(-11.0))
-	parts.box(Vector3(0.24, 0.21, 1.06), Vector3(0, 0.41, -0.62), CREAM, _pitch(-11.0))
-	parts.box(Vector3(0.36, 0.14, 0.34), Vector3(0, 0.58, -0.42), DARK)
-	parts.box(Vector3(1.05, 0.3, 0.55), Vector3(0, 0.46, 0.78), paint)
-	parts.box(Vector3(1.4, 0.07, 0.34), Vector3(0, 1.1, 1.06), paint, _pitch(-12.0))
-	parts.box(Vector3(1.24, 0.06, 0.22), Vector3(0, 0.18, -1.14), CREAM)
+		_parts.loft([[-0.83, 0.48, 0.03, 0.17], [-0.66, 0.5, 0.045, 0.285], [-0.3, 0.56, 0.05, 0.345]], CREAM, Vector3(side * 0.1, 0, 0), Vector3.ZERO, 4.0, 10)
+		for axle: Array[float] in [front, rear]:
+			_parts.arch(Vector3(side * 0.51, axle[2], axle[1]), 0.29, 0.3, 0.07, 5.0, 175.0, _paint)
+			_parts.arch(Vector3(side * 0.66, axle[2], axle[1]), 0.29, 0.03, 0.09, 5.0, 175.0, CREAM)
+	_parts.finish = PartMesh.Finish.METAL
 	for side: float in [-1.0, 1.0]:
-		parts.box(Vector3(0.14, 0.26, 1.0), Vector3(side * 0.5, 0.4, 0.05), paint)
-		parts.box(Vector3(0.06, 0.55, 0.16), Vector3(side * 0.45, 0.82, 1.0), DARK)
-		parts.box(Vector3(0.3, 0.07, 0.05), Vector3(side * 0.34, 0.36, -1.14), Color(0.6, 0.95, 1.0))
+		_parts.torus(0.125, 0.03, METAL, Vector3(side * 0.25, 0.6, -0.76), Vector3(0, PI / 2.0, 0))
+	_parts.tube([Vector3(-0.44, 0.27, -0.8), Vector3(-0.25, 0.26, -0.93), Vector3(0.25, 0.26, -0.93), Vector3(0.44, 0.27, -0.8)] as Array[Vector3], 0.05, METAL)
+	_parts.tube([Vector3(-0.44, 0.27, 0.78), Vector3(-0.25, 0.26, 0.88), Vector3(0.25, 0.26, 0.88), Vector3(0.44, 0.27, 0.78)] as Array[Vector3], 0.05, METAL)
+	_parts.finish = PartMesh.Finish.MATTE
+	_parts.tube([Vector3(-0.13, 0.42, -0.85), Vector3(0, 0.37, -0.875), Vector3(0.13, 0.42, -0.85)] as Array[Vector3], 0.022, DARK, 6)
+	_parts.tube([Vector3(0.3, 0.75, 0.55), Vector3(0.34, 1.2, 0.62), Vector3(0.32, 1.6, 0.78)] as Array[Vector3], 0.016, DARK, 5)
+	_paint_on()
+	_parts.sphere(0.09, 0.18, Vector3(0.32, 1.64, 0.79), Color(1.0, 0.82, 0.15), 12)
+	_cockpit(0.92, 0.18, 0.31, 0.33)
+	_lamps(Vector3(0.25, 0.6, -0.76), 0.115)
+	_stops(Vector3(0.25, 0.56, 0.72), 0.07)
 
 
-## Dune : châssis tubulaire haut, arceau, rampe de phares et roue de secours.
-func _buggy(parts: PartMesh, paint: Color) -> void:
-	front = [0.66, -0.82, 0.29, 0.22]
-	rear = [0.7, 0.68, 0.39, 0.4]
-	driver = Vector3(0, 0.12, 0.05)
-	exhausts = [Vector3(0.0, 0.62, 1.02)]
-	parts.box(Vector3(0.66, 0.16, 1.7), Vector3(0, 0.4, 0), DARK)
-	parts.box(Vector3(0.56, 0.22, 0.6), Vector3(0, 0.54, -0.72), paint, _pitch(-16.0))
-	parts.box(Vector3(0.62, 0.4, 0.14), Vector3(0, 0.72, 0.46), paint)
-	parts.cylinder(0.3, 0.3, 0.2, Vector3(0, 0.86, 0.72), DARK, _pitch(75.0), 12)
-	parts.cylinder(0.14, 0.14, 0.22, Vector3(0, 0.86, 0.72), CREAM, _pitch(75.0), 8)
-	parts.box(Vector3(0.92, 0.06, 0.06), Vector3(0, 1.62, 0.36), paint)
-	parts.box(Vector3(0.8, 0.06, 0.06), Vector3(0, 1.52, -0.3), paint)
+## Mastoc : camion trapu, calandre chromée, moteur apparent, benne et cheminées.
+func _truck() -> void:
+	front = [0.76, -0.76, 0.36, 0.36]
+	rear = [0.76, 0.76, 0.38, 0.42]
+	driver = Vector3(0, 0.26, -0.02)
+	exhausts = [Vector3(-0.3, 0.4, 1.2), Vector3(0.3, 0.4, 1.2)]
+	_floor(0.44, -1.1, 1.1, 0.38, 0.12)
+	_paint_on()
+	_parts.loft([[-1.16, 0.7, 0.36, 0.24], [-1.1, 0.71, 0.42, 0.28], [-0.7, 0.76, 0.45, 0.31], [-0.28, 0.8, 0.46, 0.31], [-0.22, 0.8, 0.42, 0.27]], _paint, Vector3.ZERO, Vector3.ZERO, 4.5)
+	_parts.loft([[0.34, 0.86, 0.5, 0.3], [0.38, 0.88, 0.54, 0.34], [0.46, 0.88, 0.54, 0.34], [0.5, 0.86, 0.5, 0.3]], _paint, Vector3.ZERO, Vector3.ZERO, 5.0, 14, 1)
+	_parts.loft([[1.14, 0.8, 0.5, 0.2], [1.18, 0.8, 0.54, 0.24], [1.24, 0.8, 0.54, 0.24], [1.28, 0.8, 0.5, 0.2]], _paint, Vector3.ZERO, Vector3.ZERO, 6.0, 14, 1)
 	for side: float in [-1.0, 1.0]:
-		parts.box(Vector3(0.06, 1.15, 0.06), Vector3(side * 0.42, 1.05, 0.42), paint, _pitch(-6.0))
-		parts.box(Vector3(0.06, 0.06, 0.7), Vector3(side * 0.42, 1.57, 0.03), paint, _pitch(-8.0))
-		parts.box(Vector3(0.06, 1.1, 0.06), Vector3(side * 0.38, 1.02, -0.42), paint, _pitch(14.0))
-		parts.box(Vector3(0.14, 0.3, 0.9), Vector3(side * 0.4, 0.5, 0.05), CREAM)
-		for x: float in [0.12, 0.32]:
-			parts.sphere(0.08, 0.16, Vector3(side * x, 1.62, -0.32), Color(1.0, 0.97, 0.7), 6)
-		for z: float in [-0.82, 0.68]:
-			parts.box(Vector3(0.4, 0.05, 0.06), Vector3(side * 0.45, 0.38, z), METAL)
+		_parts.loft([[0.42, 0.82, 0.05, 0.22], [1.2, 0.82, 0.05, 0.22]], _paint, Vector3(side * 0.51, 0, 0), Vector3.ZERO, 5.0, 12, 1)
+		_parts.arch(Vector3(side * 0.76, 0.36, -0.76), 0.47, 0.4, 0.08, 10.0, 165.0, _shade)
+		_parts.arch(Vector3(side * 0.76, 0.38, 0.76), 0.49, 0.44, 0.08, 15.0, 170.0, _shade)
+	_parts.finish = PartMesh.Finish.MATTE
+	_parts.box(Vector3(0.96, 0.05, 0.76), Vector3(0, 0.66, 0.82), Color(0.55, 0.36, 0.2))
+	_parts.loft([[-1.19, 0.7, 0.29, 0.18], [-1.14, 0.7, 0.29, 0.18]], DARK, Vector3.ZERO, Vector3.ZERO, 5.0, 14, 1)
+	_parts.finish = PartMesh.Finish.METAL
+	for i: int in 5:
+		_parts.loft([[-1.22, 0.7, 0.022, 0.18], [-1.17, 0.7, 0.022, 0.18]], METAL, Vector3((i - 2) * 0.12, 0, 0), Vector3.ZERO, 3.0, 8, 1)
+	_wing(1.5, 0.16, 0.2, Vector3(0, 0.38, -1.27), METAL, 0.0, 0.0, 4.0)
+	_wing(1.3, 0.14, 0.14, Vector3(0, 0.48, 1.3), METAL, 0.0, 0.0, 4.0)
+	_parts.box(Vector3(0.34, 0.14, 0.4), Vector3(0, 1.1, -0.68), DARK)
+	for side: float in [-1.0, 1.0]:
+		for i: int in 3: # Pipes d'échappement du moteur.
+			_parts.tube([Vector3(side * 0.16, 1.1, -0.82 + i * 0.14), Vector3(side * 0.3, 1.12, -0.82 + i * 0.14), Vector3(side * 0.34, 1.0, -0.78 + i * 0.14)] as Array[Vector3], 0.035, METAL, 6, 2)
+		_parts.tube([Vector3(side * 0.62, 0.5, 0.2), Vector3(side * 0.62, 0.8, 0.28), Vector3(side * 0.62, 1.5, 0.3), Vector3(side * 0.66, 1.64, 0.4)] as Array[Vector3], 0.07, METAL, 10)
+	_parts.cylinder(0.13, 0.13, 0.12, Vector3(0, 1.22, -0.68), METAL, Vector3.ZERO, 14)
+	_cockpit(1.02, 0.12, 0.36, 0.32)
+	_parts.finish = PartMesh.Finish.METAL
+	for side: float in [-1.0, 1.0]:
+		_parts.lathe([Vector2(-0.06, 0.06), Vector2(0.02, 0.115), Vector2(0.06, 0.115), Vector2(0.06, 0.08)], METAL, Vector3(side * 0.41, 0.82, -1.13), Vector3(0, PI / 2.0, 0), 14)
+	_lamps(Vector3(0.41, 0.82, -1.15), 0.085)
+	_stops(Vector3(0.42, 0.8, 1.27), 0.06)
 
 
-func _add_driver(model: int, parts: PartMesh, paint: Color, suit_color: Color) -> void:
-	var suit := CapsuleMesh.new()
-	suit.radius = 0.24
-	suit.height = 0.72
-	parts.add(suit, driver + Vector3(0, 0.74, 0.18), suit_color)
-	var head := driver + Vector3(0, 1.22, 0.14)
-	var helmet := CREAM if model in [0, 5] else suit_color.lightened(0.25)
-	parts.sphere(0.27, 0.52, head, helmet, 16)
-	parts.box(Vector3(0.4, 0.15, 0.16), head + Vector3(0, 0.01, -0.2), DARK)
+## Rafale : coupé bas en coin, hanches larges, grand becquet et bandeau de feux.
+func _coupe() -> void:
+	front = [0.68, -0.74, 0.28, 0.28]
+	rear = [0.71, 0.7, 0.3, 0.34]
+	driver = Vector3(0, -0.06, 0.06)
+	exhausts = [Vector3(-0.3, 0.28, 1.14), Vector3(0.3, 0.28, 1.14)]
+	_floor(0.5, -1.1, 1.05, 0.18)
+	_paint_on()
+	_parts.loft([[-1.26, 0.27, 0.34, 0.04], [-1.2, 0.29, 0.44, 0.08], [-0.85, 0.36, 0.47, 0.14], [-0.4, 0.44, 0.46, 0.2], [0.05, 0.46, 0.45, 0.21], [0.55, 0.5, 0.48, 0.23], [0.95, 0.5, 0.48, 0.2], [1.1, 0.49, 0.42, 0.14]], _paint, Vector3.ZERO, Vector3.ZERO, 3.4, 18)
+	for side: float in [-1.0, 1.0]:
+		_parts.loft([[-1.21, 0.302, 0.05, 0.08], [-0.85, 0.373, 0.06, 0.14], [-0.4, 0.453, 0.07, 0.2]], CREAM, Vector3(side * 0.11, 0, 0), Vector3.ZERO, 5.0, 10)
+		_parts.arch(Vector3(side * 0.66, 0.28, -0.74), 0.35, 0.3, 0.08, 20.0, 170.0, _paint)
+		_parts.arch(Vector3(side * 0.69, 0.3, 0.7), 0.38, 0.36, 0.09, 10.0, 165.0, _paint)
+		_parts.loft([[-0.42, 0.22, 0.06, 0.05], [0.0, 0.24, 0.08, 0.07], [0.36, 0.26, 0.06, 0.06]], CREAM, Vector3(side * 0.56, 0, 0), Vector3.ZERO, 4.0)
+	_wing(1.5, 0.34, 0.05, Vector3(0, 1.05, 1.16), _paint, 12.0, 0.08)
+	_wing(1.3, 0.26, 0.05, Vector3(0, 0.17, -1.22), CREAM, 0.0, 0.02)
+	for side: float in [-1.0, 1.0]:
+		_parts.loft([[0.98, 1.08, 0.02, 0.09], [1.16, 1.12, 0.022, 0.13], [1.36, 1.17, 0.02, 0.11]], CREAM, Vector3(side * 0.75, 0, 0), Vector3.ZERO, 4.0)
+	_parts.finish = PartMesh.Finish.MATTE
+	for side: float in [-1.0, 1.0]:
+		_parts.tube([Vector3(side * 0.34, 0.62, 0.9), Vector3(side * 0.36, 0.85, 0.96), Vector3(side * 0.36, 1.05, 1.12)] as Array[Vector3], 0.035, DARK, 6)
+	for i: int in 3: # Persiennes du capot moteur.
+		_wing(0.5, 0.1, 0.03, Vector3(0, 0.735, 0.62 + i * 0.13), DARK, 24.0, 0.0)
+	for i: int in 5: # Diffuseur.
+		_parts.box(Vector3(0.025, 0.12, 0.26), Vector3((i - 2) * 0.1, 0.24, 1.02), DARK)
+	_parts.finish = PartMesh.Finish.LAMP
+	for side: float in [-1.0, 1.0]:
+		_wing(0.22, 0.17, 0.05, Vector3(side * 0.29, 0.385, -1.08), Color(0.6, 0.95, 1.0), -12.0, 0.0)
+	_parts.finish = PartMesh.Finish.STOP
+	_wing(0.74, 0.06, 0.06, Vector3(0, 0.55, 1.08), RED, 0.0, 0.0)
+	_axles()
+	_cockpit(0.67, 0.12, 0.29, 0.38)
+	_paint_on() # Saute-vent teinté.
+	_parts.arch(Vector3(0, 0.74, 0.12), 0.36, 0.16, 0.02, -55.0, 55.0, Color(0.12, 0.2, 0.28), Vector3(0, 0, PI / 2.0))
+
+
+## Dune : châssis tubulaire, arceau, rampe de phares et roue de secours.
+func _buggy() -> void:
+	front = [0.7, -0.84, 0.31, 0.24]
+	rear = [0.72, 0.7, 0.4, 0.4]
+	driver = Vector3(0, 0.12, 0.02)
+	exhausts = [Vector3(-0.16, 0.66, 1.1), Vector3(0.16, 0.66, 1.1)]
+	_floor(0.32, -0.95, 0.9, 0.36)
+	_paint_on()
+	_parts.loft([[-1.12, 0.46, 0.14, 0.06], [-1.06, 0.48, 0.22, 0.11], [-0.75, 0.56, 0.29, 0.17], [-0.4, 0.62, 0.33, 0.19], [-0.3, 0.62, 0.3, 0.16]], _paint, Vector3.ZERO, Vector3.ZERO, 3.4)
+	_parts.loft([[-1.08, 0.495, 0.05, 0.1], [-0.75, 0.573, 0.07, 0.17], [-0.38, 0.633, 0.08, 0.19]], CREAM, Vector3.ZERO, Vector3.ZERO, 5.0, 10)
+	for side: float in [-1.0, 1.0]:
+		_parts.loft([[-0.4, 0.5, 0.05, 0.12], [-0.1, 0.52, 0.08, 0.17], [0.35, 0.52, 0.08, 0.17], [0.5, 0.52, 0.05, 0.12]], CREAM, Vector3(side * 0.4, 0, 0), Vector3.ZERO, 4.0)
+		_parts.arch(Vector3(side * 0.72, 0.4, 0.7), 0.5, 0.36, 0.05, 50.0, 150.0, _paint)
+		_parts.arch(Vector3(side * 0.7, 0.31, -0.84), 0.4, 0.24, 0.05, 50.0, 140.0, _paint)
+		_parts.tube([Vector3(side * 0.3, 0.55, -0.95), Vector3(side * 0.4, 0.95, -0.5), Vector3(side * 0.42, 1.5, -0.24), Vector3(side * 0.42, 1.64, 0.0),
+				Vector3(side * 0.42, 1.62, 0.36), Vector3(side * 0.42, 1.1, 0.62), Vector3(side * 0.34, 0.6, 1.0)] as Array[Vector3], 0.038, _paint, 8)
+		_parts.tube([Vector3(side * 0.42, 1.56, 0.44), Vector3(side * 0.44, 0.6, 0.4)] as Array[Vector3], 0.032, _paint, 6, 1)
+		_parts.tube([Vector3(side * 0.42, 1.0, 0.66), Vector3(-side * 0.42, 1.55, 0.44)] as Array[Vector3], 0.025, _paint, 6, 1)
+	for bar: Vector3 in [Vector3(0.42, 1.5, -0.24), Vector3(0.42, 1.62, 0.36), Vector3(0.4, 0.95, -0.5), Vector3(0.34, 0.6, 1.0)]:
+		_parts.tube([Vector3(-bar.x, bar.y, bar.z), bar] as Array[Vector3], 0.032, _paint, 6, 1)
+	_parts.finish = PartMesh.Finish.METAL
+	_parts.loft([[0.56, 0.6, 0.2, 0.14], [0.7, 0.62, 0.24, 0.17], [0.95, 0.6, 0.2, 0.14]], METAL.darkened(0.3), Vector3.ZERO, Vector3.ZERO, 4.0)
+	_parts.tube([Vector3(-0.4, 0.42, -1.05), Vector3(-0.25, 0.42, -1.22), Vector3(0.25, 0.42, -1.22), Vector3(0.4, 0.42, -1.05)] as Array[Vector3], 0.04, METAL)
+	for side: float in [-1.0, 1.0]:
+		for z: float in [-0.76, 0.62]: # Amortisseurs.
+			_parts.tube([Vector3(side * 0.3, 0.72 if z < 0.0 else 0.86, z), Vector3(side * 0.55, 0.36, z)] as Array[Vector3], 0.05, GOLD, 8, 1)
+	var spare := Transform3D(Basis.from_euler(Vector3(deg_to_rad(-18.0), PI / 2.0, 0)), Vector3(0, 1.06, 0.78))
+	_parts.finish = PartMesh.Finish.MATTE
+	_parts.torus(0.2, 0.095, DARK, spare.origin, Vector3(0, PI / 2.0, deg_to_rad(18.0)), 18)
+	_parts.finish = PartMesh.Finish.PAINT
+	_parts.lathe([Vector2(-0.05, 0), Vector2(-0.05, 0.14), Vector2(0.05, 0.14), Vector2(0.05, 0)], CREAM, spare.origin, Vector3(0, PI / 2.0, deg_to_rad(18.0)))
+	_axles()
+	_seat(Vector3(0, 0.52, 0.38), 0.26, 0.5)
+	for x: float in [0.12, 0.31]:
+		_lamps(Vector3(x, 1.63, -0.24), 0.085)
+	_lamps(Vector3(0.17, 0.52, -1.04), 0.06)
+	_stops(Vector3(0.34, 0.62, 1.04), 0.05)
+
+
+func _add_driver(model: int, suit: Color) -> void:
+	var d := driver
+	var helmet := CREAM if model in [0, 5] else suit.lightened(0.25)
+	var gloves := CREAM if model not in [0, 5] else _paint
+	_parts.finish = PartMesh.Finish.MATTE
+	_parts.loft([[0.0, 0.0, 0.17, 0.14], [0.2, 0.0, 0.18, 0.15], [0.4, 0.0, 0.23, 0.15], [0.52, 0.0, 0.2, 0.13], [0.6, 0.0, 0.1, 0.09]], suit, d + Vector3(0, 0.4, 0.17), UPRIGHT)
+	_parts.loft([[0.02, 0.0, 0.05, 0.15], [0.2, 0.0, 0.05, 0.16], [0.4, 0.0, 0.05, 0.16], [0.5, 0.0, 0.05, 0.14]], gloves, d + Vector3(0, 0.4, 0.17), UPRIGHT, 5.0, 10)
+	for side: float in [-1.0, 1.0]:
+		_parts.tube([d + Vector3(side * 0.2, 0.88, 0.17), d + Vector3(side * 0.33, 0.76, 0.06), d + Vector3(side * 0.17, 0.74, -0.18)] as Array[Vector3], 0.075, suit, 8)
+		_parts.sphere(0.085, 0.17, d + Vector3(side * 0.16, 0.745, -0.2), gloves, 10)
+	_parts.torus(0.12, 0.05, gloves, d + Vector3(0, 0.99, 0.15), Vector3(0, 0, PI / 2.0))
+	_parts.torus(0.15, 0.024, DARK, d + Vector3(0, 0.74, -0.22), Vector3(0, PI / 2.0, deg_to_rad(-25.0)))
+	_parts.tube([d + Vector3(0, 0.74, -0.22), d + Vector3(0, 0.6, -0.5)] as Array[Vector3], 0.025, DARK, 6, 1)
+
+	var head := d + Vector3(0, 1.22, 0.14)
+	_paint_on()
+	_parts.sphere(0.27, 0.53, head, helmet, 20)
+	_parts.arch(head + Vector3(0, 0.01, 0), 0.268, 0.19, 0.035, -72.0, 72.0, DARK, Vector3(0, 0, PI / 2.0), 10)
+	_parts.arch(head, 0.265, 0.05, 0.03, -40.0, 40.0, DARK.lightened(0.2), Vector3(0, 0, PI / 2.0), 6)
+	if model != 4 and model != 1:
+		_parts.arch(head, 0.262, 0.08, 0.03, 45.0, 200.0, _paint if model != 2 else CREAM)
 	match model: # Chaque casque a son signe distinctif.
-		1:
-			parts.box(Vector3(0.05, 0.2, 0.46), head + Vector3(0, 0.24, 0.1), paint)
-		2:
+		0: # Écharpe au vent.
+			_parts.finish = PartMesh.Finish.MATTE
+			_parts.loft([[0.0, 0.0, 0.05, 0.03], [0.2, 0.04, 0.07, 0.025], [0.42, -0.02, 0.08, 0.02]], _paint, d + Vector3(0.08, 0.98, 0.26))
+		1: # Dérive et queue profilée.
+			_parts.loft([[-0.12, 0.24, 0.02, 0.05], [0.1, 0.3, 0.03, 0.1], [0.36, 0.3, 0.02, 0.12]], _paint, head, Vector3.ZERO, 3.0)
+			_parts.loft([[0.0, 0.0, 0.25, 0.25], [0.18, 0.02, 0.21, 0.2], [0.3, 0.03, 0.15, 0.13], [0.36, 0.03, 0.08, 0.07]], helmet, head, Vector3.ZERO, 2.2)
+		2: # Oreilles.
 			for side: float in [-1.0, 1.0]:
-				parts.sphere(0.13, 0.26, head + Vector3(side * 0.22, 0.24, 0), helmet, 8)
-		3:
+				_parts.sphere(0.12, 0.24, head + Vector3(side * 0.21, 0.23, 0), helmet, 12)
+				_parts.sphere(0.08, 0.16, head + Vector3(side * 0.215, 0.235, -0.06), CREAM, 10)
+		3: # Cornes.
 			for side: float in [-1.0, 1.0]:
-				parts.cylinder(0.07, 0.0, 0.3, head + Vector3(side * 0.28, 0.2, 0), CREAM, Vector3(0, 0, -side * 0.5), 6)
-		4:
-			for i: int in 4:
-				parts.box(Vector3(0.07, 0.2, 0.12), head + Vector3(0, 0.27 - absf(i - 1.5) * 0.03, -0.14 + i * 0.12), paint)
-		5:
-			parts.box(Vector3(0.5, 0.06, 0.4), head + Vector3(0, 0.1, -0.12), paint)
-			parts.box(Vector3(0.12, 0.08, 0.6), head + Vector3(0.1, -0.24, 0.42), paint)
+				_parts.torus(0.075, 0.025, METAL, head + Vector3(side * 0.24, 0.12, 0), Vector3(0, 0, side * 0.44))
+				_parts.loft([[0.0, 0.0, 0.075, 0.075], [0.13, 0.02, 0.06, 0.06], [0.25, 0.09, 0.035, 0.035], [0.32, 0.17, 0.008, 0.008]], CREAM, head + Vector3(side * 0.22, 0.1, 0), Vector3(deg_to_rad(-25.0), side * PI / 2.0, 0), 2.0, 10)
+		4: # Crête.
+			for i: int in 5:
+				var angle := deg_to_rad(50.0 + i * 27.0)
+				_parts.loft([[0.0, 0.0, 0.035, 0.075], [0.1, 0.0, 0.03, 0.06], [0.2, -0.04, 0.01, 0.015]], _paint, head + Vector3(0, sin(angle), -cos(angle)) * 0.24, Vector3(angle + PI, 0, 0), 2.4, 8)
+		5: # Lunettes relevées et foulard.
+			_parts.arch(head + Vector3(0, 0.12, 0), 0.262, 0.1, 0.06, -45.0, 45.0, Color(0.3, 0.75, 0.95), Vector3(0, 0, PI / 2.0))
+			_parts.finish = PartMesh.Finish.MATTE
+			_parts.loft([[0.0, 0.0, 0.05, 0.03], [0.2, 0.05, 0.07, 0.025], [0.4, 0.0, 0.08, 0.02]], _paint, d + Vector3(0.08, 0.98, 0.26))
 
 
-static func _pitch(degrees: float) -> Vector3:
-	return Vector3(deg_to_rad(degrees), 0, 0)
+func _paint_on() -> void:
+	_parts.finish = PartMesh.Finish.PAINT
+
+
+func _floor(half_width: float, from: float, to: float, y: float, half_height: float = 0.06) -> void:
+	_parts.finish = PartMesh.Finish.MATTE
+	_parts.loft([[from, y, half_width * 0.6, half_height], [lerpf(from, to, 0.3), y, half_width, half_height], [to, y, half_width, half_height]], DARK, Vector3.ZERO, Vector3.ZERO, 5.0, 12, 1)
+
+
+## Bras de suspension, du châssis aux roues.
+func _axles() -> void:
+	_parts.finish = PartMesh.Finish.METAL
+	for axle: Array[float] in [front, rear]:
+		for side: float in [-1.0, 1.0]:
+			for offset: float in [-0.12, 0.12]:
+				_parts.tube([Vector3(side * 0.16, axle[2] + 0.08, axle[1] + offset * 1.4), Vector3(side * (axle[0] - 0.05), axle[2], axle[1] + offset * 0.3)] as Array[Vector3], 0.024, METAL, 6, 1)
+
+
+## Aile en travers du kart ; `pitch` relève le bord arrière, `rise` les extrémités.
+func _wing(span: float, chord: float, thickness: float, at: Vector3, color: Color, pitch: float, rise: float, square: float = 2.6) -> void:
+	var h := span / 2.0
+	_parts.loft([[-h, rise, chord * 0.42, thickness * 0.4], [-h * 0.6, rise * 0.25, chord / 2.0, thickness / 2.0], [h * 0.6, rise * 0.25, chord / 2.0, thickness / 2.0],
+			[h, rise, chord * 0.42, thickness * 0.4]], color, at, Vector3(0, PI / 2.0, deg_to_rad(-pitch)), square, 10)
+
+
+## Baquet à dossier.
+func _seat(at: Vector3, half_width: float, height: float) -> void:
+	_parts.finish = PartMesh.Finish.MATTE
+	_parts.loft([[0.0, 0.0, half_width * 0.9, 0.06], [height * 0.4, 0.0, half_width, 0.075], [height * 0.8, 0.0, half_width * 0.85, 0.07], [height, 0.0, half_width * 0.5, 0.05]], DARK, at, UPRIGHT + Vector3(deg_to_rad(12.0), 0, 0), 3.2)
+
+
+## Ouverture du poste de pilotage : fond sombre et bourrelet.
+func _cockpit(y: float, z: float, half_width: float, half_length: float) -> void:
+	_parts.finish = PartMesh.Finish.MATTE
+	_parts.loft([[-half_length, 0.0, half_width * 0.3, 0.03], [-half_length * 0.7, 0.0, half_width * 0.75, 0.03], [0.0, 0.0, half_width, 0.03], [half_length * 0.7, 0.0, half_width * 0.75, 0.03], [half_length, 0.0, half_width * 0.3, 0.03]], DARK, Vector3(0, y, z))
+	var rim: Array[Vector3] = []
+	for i: int in 13:
+		rim.append(Vector3(sin(TAU * i / 12.0) * half_width, y + 0.02, z + cos(TAU * i / 12.0) * half_length))
+	_parts.tube(rim, 0.034, DARK.lightened(0.1), 6, 2)
+
+
+func _pipe(at: Vector3) -> void:
+	_parts.finish = PartMesh.Finish.METAL
+	_parts.lathe([Vector2(-0.18, 0.0), Vector2(-0.18, 0.055), Vector2(0.1, 0.06), Vector2(0.14, 0.085), Vector2(0.17, 0.085), Vector2(0.17, 0.065), Vector2(0.17, 0.065), Vector2(0.06, 0.05)], METAL, at, Vector3(0, -PI / 2.0, 0), 12)
+	_parts.finish = PartMesh.Finish.MATTE
+	_parts.sphere(0.055, 0.11, at + Vector3(0, 0, 0.06), DARK, 8)
+
+
+## Paire de phares, symétrique par rapport à l'axe.
+func _lamps(at: Vector3, radius: float) -> void:
+	_parts.finish = PartMesh.Finish.LAMP
+	for side: float in [-1.0, 1.0]:
+		_parts.sphere(radius, radius * 2.0, Vector3(side * at.x, at.y, at.z), LIGHT, 12)
+
+
+func _stops(at: Vector3, radius: float) -> void:
+	_parts.finish = PartMesh.Finish.STOP
+	for side: float in ([-1.0, 1.0] if at.x > 0.0 else [1.0]):
+		_parts.sphere(radius, radius * 2.0, Vector3(side * at.x, at.y, at.z), RED, 10)

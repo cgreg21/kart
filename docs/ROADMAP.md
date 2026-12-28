@@ -10,7 +10,7 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, Grand Prix, six karts. Reste : personnalisation par pièces |
+| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, Grand Prix, six karts. Karts aux carrosseries galbées. Reste : personnalisation par pièces |
 | 10 | Assets définitifs | À faire |
 | 11 | Menus et interface | HUD de course dessiné. Reste : menus, options |
 | 12 | Multijoueur et optimisation | À faire |
