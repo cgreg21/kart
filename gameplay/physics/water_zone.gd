@@ -4,10 +4,19 @@ extends Area3D
 
 
 func _ready() -> void:
-	collision_layer = KartController.LAYER_WATER # Lu par la caméra.
+	collision_layer = KartController.LAYER_WATER # Voir contains().
 	collision_mask = KartController.LAYER_KARTS
 	body_entered.connect(_count.bind(1))
 	body_exited.connect(_count.bind(-1))
+
+
+static func contains(world: World3D, point: Vector3) -> bool:
+	var query := PhysicsPointQueryParameters3D.new()
+	query.position = point
+	query.collision_mask = KartController.LAYER_WATER
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	return not world.direct_space_state.intersect_point(query, 1).is_empty()
 
 
 func _count(body: Node3D, change: int) -> void:

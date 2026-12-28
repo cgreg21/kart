@@ -94,10 +94,21 @@ func test_antigravity_bump_boosts_both() -> void:
 
 func test_slipstream() -> void:
 	var karts := await _pair(false, Vector3(0, 0, -8.0))
-	await seconds(1.0)
-	check(not karts[0].boost.is_active(), "pas encore aspiré")
-	await seconds(0.6)
+	await seconds(0.7)
+	check(not karts[0].boost.is_active() and karts[0].draft > 0.5, "l'aspiration se charge")
+	await seconds(0.4)
 	check(karts[0].boost.is_active() and not karts[1].boost.is_active(), "aspiration du seul suiveur")
+
+
+func test_slipstream_survives_a_short_swerve() -> void:
+	var karts := await _pair(false, Vector3(0, 0, -6.0))
+	await seconds(0.6)
+	var charge := karts[0].draft
+	karts[1].global_position.x += 5.0
+	await seconds(0.15)
+	check(karts[0].draft > 0.0 and karts[0].draft < charge, "la charge baisse sans se perdre")
+	await seconds(0.7)
+	check(karts[0].draft == 0.0, "puis se vide")
 
 
 func test_player_finish_ends_the_race() -> void:

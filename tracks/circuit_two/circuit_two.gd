@@ -107,6 +107,7 @@ static func lay_out() -> RibbonBuilder:
 	var track := RibbonBuilder.new(Vector3.ZERO)
 	track.offroad_color = Color(0.9, 0.77, 0.5)
 	track.patch_color = Color(0.94, 0.86, 0.64)
+	track.grassy = false
 	track.mown = 0.0
 	track.barrier_color = Color(0.08, 0.55, 0.78)
 	track.straight("Départ", road, 170.0)

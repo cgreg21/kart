@@ -11,15 +11,17 @@ const CONTACT_HEIGHT := 1.4
 const MIN_BUMP_SPEED := 7.0
 const RESTITUTION := 0.7
 const BUMP_COOLDOWN := 0.25
-const DRAFT_RANGE := Vector2(3.0, 13.0)
-const DRAFT_HALF_WIDTH := 1.6
+## Appel d'air, valeurs estimées : distance derrière l'autre kart et écart de côté (m).
+const DRAFT_RANGE := Vector2(2.0, 14.0)
+const DRAFT_HALF_WIDTH := 1.8
 ## Temps passé derrière un kart avant de déclencher l'aspiration.
-const DRAFT_TIME := 1.4
+const DRAFT_TIME := 0.9
+## Sorti du sillage, la charge se vide en ce temps : un écart bref ne la perd pas.
+const DRAFT_FADE := 0.6
 
 var karts: Array[KartController] = []
 
 var _cooldowns: Dictionary[int, float] = {}
-var _drafts: Dictionary[KartController, float] = {}
 var _slipstream := preload("res://resources/boosts/slipstream.tres") as BoostSpec
 var _antigravity_bump := preload("res://resources/boosts/antigravity_bump.tres") as BoostSpec
 
@@ -87,10 +89,10 @@ func _is_behind(kart: KartController, offset: Vector3) -> bool:
 
 func _draft(kart: KartController, active: bool, delta: float) -> void:
 	# Pas de charge pendant un boost : sinon un peloton s'aspirerait sans interruption.
-	if not active or kart.boost.is_active():
-		_drafts.erase(kart)
+	if kart.boost.is_active():
+		kart.draft = 0.0
 		return
-	_drafts[kart] = _drafts.get(kart, 0.0) + delta
-	if _drafts[kart] >= DRAFT_TIME:
-		_drafts[kart] = 0.0
+	kart.draft = maxf(kart.draft + (delta / DRAFT_TIME if active else -delta / DRAFT_FADE), 0.0)
+	if kart.draft >= 1.0:
+		kart.draft = 0.0
 		kart.boost.trigger(_slipstream)

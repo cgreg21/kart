@@ -242,6 +242,7 @@ func add_ground(center: Vector3, size: Vector2, visible: bool = true) -> void:
 	var body := TrackSurface.new()
 	body.surface_name = "offroad"
 	body.dust = _builder.dust_color()
+	body.blades = _builder.blades_color()
 	body.speed_factor = 0.5
 	body.grip_factor = 0.45
 	body.collision_layer = KartController.LAYER_TRACK

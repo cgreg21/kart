@@ -8,6 +8,8 @@ const LEVEL_COLORS: Array[Color] = [Color(0.8, 0.8, 0.8), Color(0.2, 0.55, 1.0),
 ## Mesurés sur vidéo : culbute de 32 images, aile presque verticale en virage soutenu.
 const TUMBLE_TIME := 0.55
 const GLIDE_BANK := deg_to_rad(65.0)
+## Lueur des roues repliées en antigravité.
+const HOVER := Color(0.15, 0.8, 1.0)
 
 ## Indice dans KartCatalog. À régler avant l'ajout à la scène.
 @export var model: int = 0
@@ -36,6 +38,13 @@ var _wing_open: float = 0.0
 var _glide_pitch: float = 0.0
 var _glide_bank: float = 0.0
 var _shield: MeshInstance3D
+## Équipement de plongée, de 0 (rangé) à 1 (sorti).
+var _dive: float = 0.0
+var _propeller: Node3D
+var _fins: Array[Node3D] = []
+var _halos: Array[MeshInstance3D] = []
+var _halo_material: StandardMaterial3D
+var _time: float = 0.0
 var _contact: MeshInstance3D
 var _spin_out: float = 0.0
 var _wave: MeshInstance3D
@@ -79,7 +88,7 @@ func _process(delta: float) -> void:
 
 	_trick = move_toward(_trick, 0.0, delta / 0.45)
 	_lean = KartMath.damp(_lean, _kart.yaw_rate / 1.4, 10.0, delta)
-	_chassis.position.y = _suspension
+	_chassis.position.y = _suspension + _rumble()
 	_chassis.rotation = Vector3(
 			clampf(_kart.acceleration * 0.0012, -0.06, 0.06),
 			smoothstep(0.0, 1.0, _trick) * TAU,
@@ -103,6 +112,39 @@ func _process(delta: float) -> void:
 		var steering := Basis(Vector3.UP, steer if i < 2 else 0.0)
 		var fold := Basis(Vector3.BACK, side * _wheel_fold * PI / 2.0)
 		_wheels[i].basis = steering * fold * Basis(Vector3.RIGHT, -fmod(_rolled / _wheel_radii[i], TAU))
+	_time += delta
+	_update_halos()
+	_update_diving(delta)
+
+
+## Anneau lumineux sous chaque roue repliée ; il bat plus vite avec la vitesse et prend la couleur du boost.
+func _update_halos() -> void:
+	for halo: MeshInstance3D in _halos:
+		halo.visible = _wheel_fold > 0.05
+	if _wheel_fold <= 0.05:
+		return
+	var boost := _kart.boost.current
+	var pulse := 0.85 + 0.15 * sin(_rolled * 0.9 + _time * 6.0)
+	_halo_material.albedo_color = Color((boost.color if boost else HOVER) * (1.9 if boost else 1.4), _wheel_fold * pulse)
+	for halo: MeshInstance3D in _halos:
+		halo.scale = Vector3.ONE * lerpf(2.2, 1.0, _wheel_fold) * (1.15 if boost else 1.0)
+
+
+## Sous l'eau, une hélice sort à l'arrière et deux ailerons se déplient sur les côtés.
+func _update_diving(delta: float) -> void:
+	_dive = KartMath.damp(_dive, 1.0 if _kart.in_water() else 0.0, 9.0, delta)
+	var out := _dive > 0.02
+	_propeller.visible = out
+	for fin: Node3D in _fins:
+		fin.visible = out
+	if not out:
+		return
+	_propeller.scale = Vector3.ONE * _dive
+	_propeller.rotation.z = fmod(_propeller.rotation.z - (5.0 + absf(_kart.forward_speed) * 0.9) * delta, TAU)
+	for i: int in 2:
+		var side := i * 2.0 - 1.0
+		_fins[i].scale = Vector3.ONE * _dive
+		_fins[i].rotation = Vector3(side * _kart.command.steer * 0.45, 0, side * lerpf(1.7, 0.12, _dive))
 
 
 ## Angle de glisse et, touché par un objet, une culbute : le kart retombe puis reste immobile.
@@ -113,6 +155,16 @@ func _place(yaw: float) -> void:
 	var turn := Basis(Vector3.RIGHT, smoothstep(0.0, 1.0, t) * TAU if flipping else 0.0)
 	basis = Basis(Vector3.UP, yaw) * turn
 	position = center - basis * center + Vector3.UP * (sin(t * PI) * 1.3 if flipping else 0.0)
+
+
+## Secousse sur l'herbe, la terre ou le sable, selon la distance roulée et le nombre de roues dehors.
+func _rumble() -> float:
+	if not _kart.grounded or _kart.in_water():
+		return 0.0
+	var loose := 0
+	for ground: TrackSurface in _kart.probe.wheels:
+		loose += 1 if ground != null and ground.is_loose() else 0
+	return sin(_rolled * 5.3) * sin(_rolled * 1.9) * 0.0075 * loose
 
 
 func set_opacity(alpha: float) -> void:
@@ -146,11 +198,49 @@ func _build() -> void:
 	_chassis.add_child(_wing)
 	_parts[_wing] = PartMesh.new()
 	KartBody.build_glider(_parts[_wing], body_color)
+	var back := 0.0
+	for exhaust: Vector3 in body.exhausts:
+		back = maxf(back, exhaust.z)
+	_propeller = _mobile(Vector3(0, 0.52, back + 0.34))
+	KartBody.build_propeller(_parts[_propeller], body_color)
+	for side: float in [-1.0, 1.0]:
+		_fins.append(_mobile(Vector3(side * 0.52, 0.44, 0.02)))
+		KartBody.build_fin(_parts[_fins[-1]], side, body_color)
 	_contact = _contact_shadow()
+	_build_halos()
 	_shield = _translucent_sphere(1.5, ItemCatalog.COLORS[ItemCatalog.Kind.BUBBLE], 0.3)
 	_wave = _translucent_sphere(1.0, ItemCatalog.COLORS[ItemCatalog.Kind.WAVE], 0.35)
 	if not translucent:
 		add_child(KartEffects.new(_kart, body, _chassis))
+
+
+## Pièce mobile rangée au départ, fixée au châssis.
+func _mobile(at: Vector3) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.position = at
+	pivot.visible = false
+	_chassis.add_child(pivot)
+	_parts[pivot] = PartMesh.new()
+	return pivot
+
+
+func _build_halos() -> void:
+	_halo_material = StandardMaterial3D.new()
+	_halo_material.albedo_texture = Puffs.radial([0.0, 0.5, 0.68, 0.76, 1.0],
+			[Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.5), Color.WHITE, Color(1, 1, 1, 0.7), Color(1, 1, 1, 0)])
+	_halo_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_halo_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for i: int in _wheels.size():
+		var plane := PlaneMesh.new()
+		plane.size = Vector2.ONE * _wheel_radii[i] * 3.6
+		var halo := MeshInstance3D.new()
+		halo.mesh = plane
+		halo.material_override = _halo_material
+		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		halo.position = Vector3(_wheels[i].position.x, 0.07, _wheels[i].position.z)
+		halo.visible = false
+		add_child(halo)
+		_halos.append(halo)
 
 
 ## Ombre douce sous le châssis, là où la lumière du ciel n'entre pas : le kart est posé, il ne flotte pas.

@@ -3,6 +3,8 @@ class_name Puffs
 
 static var _smoke: StandardMaterial3D
 static var _glow: StandardMaterial3D
+static var _bubble: StandardMaterial3D
+static var _solid: StandardMaterial3D
 
 
 static func smoke_material() -> StandardMaterial3D:
@@ -16,6 +18,21 @@ static func glow_material() -> StandardMaterial3D:
 		_glow = _material(radial([0.0, 0.3, 1.0], [Color.WHITE, Color(1, 1, 1, 0.55), Color(1, 1, 1, 0)]))
 		_glow.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	return _glow
+
+
+static func bubble_material() -> StandardMaterial3D:
+	if _bubble == null:
+		_bubble = _material(radial([0.0, 0.6, 0.82, 1.0], [Color(1, 1, 1, 0.25), Color(1, 1, 1, 0.3), Color.WHITE, Color(1, 1, 1, 0)]))
+	return _bubble
+
+
+## Brins d'herbe et grains : opaques, éclairés comme le sol.
+static func solid_material() -> StandardMaterial3D:
+	if _solid == null:
+		_solid = _material(null)
+		_solid.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+		_solid.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _solid
 
 
 ## Dégradé du centre vers le bord.

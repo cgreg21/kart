@@ -72,3 +72,63 @@ func test_loose_ground_raises_dust() -> void:
 	road.free()
 	var builder := RibbonBuilder.new(Vector3.ZERO)
 	check(builder.dust_color().a == 1.0, "le terrain a une couleur de poussière")
+
+
+func _loose_ground(blades: Color, at: Transform3D = Transform3D.IDENTITY) -> void:
+	var ground := add_floor(false, at)
+	ground.dust = Color(0.8, 0.7, 0.5)
+	ground.blades = blades
+
+
+func test_only_wheels_on_grass_throw_it() -> void:
+	add_floor(false, Transform3D(Basis.IDENTITY, Vector3(-2000, 0, 0)))
+	_loose_ground(Color(0.3, 0.6, 0.2), Transform3D(Basis.IDENTITY, Vector3(2000, 0, 0)))
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.make_current()
+	var kart: KartController = await add_fast_kart()
+	await ticks(4)
+	var loose := kart.probe.wheels.map(func(ground: TrackSurface) -> bool: return ground != null and ground.is_loose())
+	check(loose == [false, true, false, true], "roues droites dans l'herbe : %s" % [loose])
+	_effects(kart)._process(0.01)
+	check(_effects(kart)._debris.emitting and _effects(kart)._debris.emission_points.size() == 2, "deux roues projettent des brins")
+	check(_effects(kart)._debris.mesh == _effects(kart)._blade, "de l'herbe, pas du sable")
+	await ticks(60)
+	check(_marks() != null and _marks().multimesh.visible_instance_count > 2, "ornière derrière la roue")
+
+
+func test_diving_gear_and_trail() -> void:
+	add_floor()
+	var zone := WaterZone.new()
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(200, 20, 100)
+	var collision := CollisionShape3D.new()
+	collision.shape = shape
+	zone.add_child(collision)
+	zone.position.z = -70.0
+	add_child(zone)
+	var camera := Camera3D.new()
+	camera.position = Vector3(0, 3, -60)
+	add_child(camera)
+	camera.make_current()
+	var kart: KartController = await add_fast_kart()
+	var visuals := kart.get_node("Visuals") as KartVisuals
+	check(not visuals._propeller.visible, "hélice rangée au sec")
+	await seconds(1.6)
+	for i: int in 30:
+		visuals._process(1.0 / 60.0)
+		_effects(kart)._process(1.0 / 60.0)
+		await ticks(2)
+	check(kart.in_water() and visuals._propeller.visible and visuals._dive > 0.9, "hélice et ailerons sortis")
+	check(_effects(kart)._wake._places.size() > 5, "sillage derrière le kart")
+	kart.teleport(Transform3D.IDENTITY)
+	check(_effects(kart)._wake._places.is_empty(), "effacé à la réapparition")
+
+
+func test_wheels_glow_in_antigravity() -> void:
+	add_floor(true)
+	var kart: KartController = await add_fast_kart()
+	var visuals := kart.get_node("Visuals") as KartVisuals
+	for i: int in 30:
+		visuals._process(1.0 / 60.0)
+	check(kart.gravity.antigravity and visuals._halos.all(func(halo: MeshInstance3D) -> bool: return halo.visible), "quatre halos allumés")

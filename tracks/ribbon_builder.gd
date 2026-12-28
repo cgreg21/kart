@@ -14,6 +14,7 @@ class Style:
 	var color := Color(0.37, 0.36, 0.35)
 	## Voir TrackSurface.dust.
 	var dust := Color.TRANSPARENT
+	var blades := Color.TRANSPARENT
 	var surface_name := "asphalt"
 	var width := 14.0
 	var speed_factor := 1.0
@@ -53,6 +54,8 @@ var shortcuts: Array[Cut] = []
 ## Couleur des bas-côtés et du terrain.
 var offroad_color := Color(0.29, 0.55, 0.13)
 var patch_color := Color(0.5, 0.68, 0.17)
+## Faux sur le sable.
+var grassy := true
 ## Bandes de tonte sur les bas-côtés : 0 pour du sable.
 var mown := 1.0
 var barrier_color := Color(0.88, 0.16, 0.14)
@@ -195,8 +198,8 @@ func add_shortcut(from: String, from_along: float, to: String, to_along: float, 
 	curve.add_point(end * offset, end.basis.z * tension)
 	var style := Style.new()
 	style.surface_name = "raccourci"
-	style.dust = dust_color()
 	style.color = offroad_color.lerp(Color(0.4, 0.24, 0.12), 0.75)
+	style.dust = style.color.lerp(Color(0.62, 0.48, 0.32), 0.5)
 	style.width = width
 	style.speed_factor = speed_factor
 	style.grip_factor = 0.7
@@ -270,6 +273,7 @@ func build(parent: Node3D) -> void:
 			grass.surface_name = "offroad"
 			grass.color = offroad_color
 			grass.dust = dust_color()
+			grass.blades = blades_color()
 			grass.speed_factor = 0.5
 			grass.grip_factor = 0.45
 			grass.marking = 0.0
@@ -375,6 +379,7 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 	body.antigravity = style.antigravity
 	body.trick_ramp = style.trick
 	body.dust = style.dust
+	body.blades = style.blades
 	body.collision_layer = KartController.LAYER_TRACK
 	body.collision_mask = 0
 	var road := _add_mesh(body, mesh, _road_material(style))
@@ -490,6 +495,10 @@ func _add_collision(body: Node3D, mesh: Mesh) -> void:
 ## Terre ou sable, d'après la couleur du terrain.
 func dust_color() -> Color:
 	return offroad_color.lerp(Color(0.55, 0.48, 0.36), 0.6)
+
+
+func blades_color() -> Color:
+	return patch_color.lerp(offroad_color, 0.5) if grassy else Color.TRANSPARENT
 
 
 ## Matière du terrain, partagée par bas-côtés, sol et horizon.

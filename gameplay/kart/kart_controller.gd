@@ -41,6 +41,8 @@ var locked: bool = false
 var held_throttle: float = 0.0
 ## Nombre de WaterZone qui contiennent le kart.
 var water_zones: int = 0
+## Charge de l'aspiration, de 0 à 1, tenue à jour par KartContacts.
+var draft: float = 0.0
 
 var _stall: float = 0.0
 var _immunity: float = 0.0
@@ -98,6 +100,7 @@ func _physics_process(delta: float) -> void:
 func teleport(target: Transform3D) -> void:
 	global_transform = target.orthonormalized()
 	velocity = Vector3.ZERO
+	draft = 0.0
 	grounded = false
 	ground_normal = target.basis.y.normalized()
 	air_time = 0.0
@@ -150,6 +153,7 @@ func take_hit() -> void:
 		return
 	drift.cancel()
 	boost.reset()
+	draft = 0.0
 	velocity *= stats.hit_speed_kept
 	stall(stats.hit_spin_time)
 	_immunity = stats.hit_spin_time + stats.hit_immunity

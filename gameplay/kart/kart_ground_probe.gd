@@ -13,6 +13,8 @@ var hit: bool = false
 var height: float = 0.0
 var normal: Vector3 = Vector3.UP
 var surface: TrackSurface = null
+## Surface sous chaque roue (avant gauche, avant droite, arrière gauche, arrière droite), ou null.
+var wheels: Array[TrackSurface] = [null, null, null, null]
 
 var _rays: Array[RayCast3D] = []
 
@@ -35,15 +37,19 @@ func sample() -> void:
 	var total_height := 0.0
 	var total_normal := Vector3.ZERO
 	surface = null
-	for ray: RayCast3D in _rays:
+	for i: int in _rays.size():
+		var ray := _rays[i]
 		ray.force_raycast_update()
+		var touched := ray.get_collider() as TrackSurface if ray.is_colliding() else null
+		if i > 0:
+			wheels[i - 1] = touched
 		if not ray.is_colliding():
 			continue
 		count += 1
 		total_height += (ray.global_position - ray.get_collision_point()).dot(up) - RAY_ABOVE
 		total_normal += ray.get_collision_normal()
 		if surface == null:
-			surface = ray.get_collider() as TrackSurface
+			surface = touched
 	hit = count >= 3 and total_normal.length() > 0.1
 	if hit:
 		height = total_height / count

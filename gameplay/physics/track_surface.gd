@@ -14,6 +14,8 @@ extends StaticBody3D
 
 ## Poussière soulevée par les roues ; transparente sur un sol dur.
 @export var dust: Color = Color.TRANSPARENT
+## Brins d'herbe arrachés ; transparent sur la terre et le sable, qui projettent des grains.
+@export var blades: Color = Color.TRANSPARENT
 
 
 func is_loose() -> bool:

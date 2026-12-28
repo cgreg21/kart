@@ -85,6 +85,23 @@ static func build_glider(parts: PartMesh, paint: Color) -> void:
 		parts.tube([Vector3(side * 0.3, -1.0, 0.25), Vector3(side * 0.42, -0.45, 0.1), Vector3(side * 0.75, 0.03, 0.05)] as Array[Vector3], 0.028, METAL, 6)
 
 
+## Hélice carénée, axe Z, qui sort à l'arrière sous l'eau.
+static func build_propeller(parts: PartMesh, paint: Color) -> void:
+	parts.finish = PartMesh.Finish.PAINT
+	parts.torus(0.37, 0.05, paint, Vector3.ZERO, Vector3(0, PI / 2.0, 0), 20)
+	parts.finish = PartMesh.Finish.METAL
+	parts.lathe([Vector2(-0.16, 0.0), Vector2(-0.12, 0.06), Vector2(0.02, 0.09), Vector2(0.12, 0.07), Vector2(0.12, 0.0)], GOLD, Vector3.ZERO, Vector3(0, PI / 2.0, 0), 12)
+	for i: int in 3:
+		parts.loft([[0.05, 0.0, 0.05, 0.02], [0.2, 0.0, 0.11, 0.018], [0.33, 0.0, 0.08, 0.012]], GOLD, Vector3.ZERO, Vector3(TAU * i / 3.0, PI / 2.0, deg_to_rad(55.0)), 2.4, 8, 1)
+
+
+## Aileron de plongée d'un côté (`side` : -1 ou 1), attaché à l'origine.
+static func build_fin(parts: PartMesh, side: float, paint: Color) -> void:
+	parts.finish = PartMesh.Finish.PAINT
+	parts.loft([[0.0, 0.0, 0.24, 0.05], [side * 0.35, 0.02, 0.2, 0.04], [side * 0.58, 0.06, 0.12, 0.025]], paint, Vector3.ZERO, Vector3(0, PI / 2.0, 0), 2.6, 10)
+	parts.loft([[side * 0.58, 0.06, 0.125, 0.03], [side * 0.7, 0.09, 0.07, 0.02]], CREAM, Vector3.ZERO, Vector3(0, PI / 2.0, 0), 2.6, 10)
+
+
 ## Comète : kart classique, capot rond à bande claire, pontons et petit aileron.
 func _standard() -> void:
 	_floor(0.4, -0.95, 0.95, 0.22)

@@ -75,7 +75,7 @@ func step(delta: float, target: Transform3D, look_back: bool) -> void:
 	var focus := pivot + view * settings.look_ahead + side * offset
 
 	global_transform = Transform3D(Basis.looking_at(focus - eye, _up.rotated(view, _roll)), eye)
-	camera.environment = underwater if _in_water(eye) else null
+	camera.environment = underwater if WaterZone.contains(get_world_3d(), eye) else null
 	var speed_ratio := clampf(kart.forward_speed / kart.stats.max_speed, 0.0, 1.0)
 	camera.fov = settings.fov + settings.speed_fov * speed_ratio * speed_ratio + settings.boost_fov * boost_amount
 
@@ -132,15 +132,6 @@ func _avoid_obstacles(delta: float, pivot: Vector3, wanted: Vector3) -> Vector3:
 	var free := maxf(pivot.distance_to(hit.position) - settings.obstacle_margin, 0.4) if hit else full
 	_clearance = free if free < _clearance else KartMath.damp(_clearance, free, settings.obstacle_release, delta)
 	return pivot + ray.normalized() * minf(_clearance, full)
-
-
-func _in_water(point: Vector3) -> bool:
-	var query := PhysicsPointQueryParameters3D.new()
-	query.position = point
-	query.collision_mask = KartController.LAYER_WATER
-	query.collide_with_areas = true
-	query.collide_with_bodies = false
-	return not get_world_3d().direct_space_state.intersect_point(query, 1).is_empty()
 
 
 static func _rotate_with(from: Vector3, to: Vector3, vector: Vector3) -> Vector3:
