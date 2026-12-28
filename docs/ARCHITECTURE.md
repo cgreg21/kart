@@ -59,6 +59,10 @@
   flammes et traces d'un kart ; `SkidMarks` dessine les traces de tous les karts en un appel, 3 072 tronçons recyclés, effacés en 14 s ;
   `Explosion` est lancée par les objets et se supprime seule ; `Puffs` fournit textures et matières communes. `TrackSurface.dust` décide
   entre gomme et poussière. Fumée coupée au-delà de 80 m de la caméra. Toutes ces valeurs sont estimées à l'œil.
+- **Ouvrages** : le terrain est un plan percé. Un circuit déclare `dig(section)` (tranchée) et `lakes` ; `RibbonBuilder.carve()` découpe
+  collisions et prairie en rectangles autour. Une tranchée doit donc suivre un axe du monde. `Landmarks` ajoute eau, parois, coraux, ponts
+  et tunnels, sans collision ; `TrackProps.flood()` pose la zone de conduite sous-marine. Quand une route perd ses bas-côtés,
+  une barrière oblique ferme l'écart. Un pont ou une plongée est une ligne droite avec une seule bosse, positive ou négative.
 - **Terrain et ciel** : `ground.gdshader` est calé sur le monde, donc bas-côtés, sol et horizon se raccordent. `Scenery.island()` dessine
   le rivage ; la collision du sol reste un simple pavé. Le ciel est fixe : l'animer ferait recalculer ses reflets à chaque image.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :
@@ -116,6 +120,7 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
 
   Relevé avant le nouveau style visuel, qui coûte environ 0,9 ms de GPU de plus : course à 12 karts, 55 à 56 images/s contre 60 à 70
   juste avant. Halo 0,4 ms, vernis et liseré 0,2 ms, le reste sous 0,15 ms par effet. Le défaut est désormais le préréglage Élevé.
+  Traces, fumée et flammes : 81 images/s contre 84 dans le virage le plus chargé (GPU 6,95 ms contre 6,63).
 
   Préréglages : Bas 67, Moyen 66, Élevé 61, Ultra 26 (trop lourd pour ce GPU).
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.

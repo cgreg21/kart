@@ -74,6 +74,13 @@ Facile, Normal ou Difficile, à côté du choix du kart. Les adversaires gardent
 changent leur rythme, leur départ, leur délai pour utiliser un objet, et leur aptitude à voir les pièges. En Facile, ils ne
 cherchent pas les boîtes et ignorent les raccourcis.
 
+## Circuits
+
+- **Circuit 1**, campagne, 1,9 km : tunnel sous une colline, pont de pierre sur un lac, tremplin, mur antigravité, vol plané, puis passage sous le même lac.
+- **Lagune**, île, 1,6 km : plongée entre les coraux, pont suspendu, boucle verticale, grotte, long vol au-dessus du sable.
+
+Sous l'eau, la vitesse de pointe ne change pas : le kart répond plus mollement, adhère moins et retombe plus lentement.
+
 ## Raccourcis
 
 Deux chemins de terre par circuit, signalés par une pancarte en bois à flèche jaune. La terre freine : sans boost, on n'y gagne

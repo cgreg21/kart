@@ -54,6 +54,15 @@ func add_glide_gate(section: String, along: float) -> void:
 	_parent.add_child(gate)
 
 
+## Noie la partie enterrée d'une section creusée par RibbonBuilder.dig().
+func flood(trench: Rect2) -> void:
+	const DEPTH := 20.0
+	var water := WaterZone.new()
+	_add_box_area(water, Vector3(trench.size.x, DEPTH, trench.size.y), Vector3.ZERO)
+	water.position = Vector3(trench.get_center().x, Landmarks.WATER - DEPTH / 2.0, trench.get_center().y)
+	_parent.add_child(water)
+
+
 ## Volume d'eau posé sur une section droite, entre deux positions relatives.
 func add_water(section: String, from: float, to: float, height: float) -> void:
 	var start := spot(section, from, 0.0)
@@ -191,20 +200,24 @@ func add_ground(center: Vector3, size: Vector2, visible: bool = true) -> void:
 	body.speed_factor = 0.5
 	body.grip_factor = 0.45
 	body.collision_layer = KartController.LAYER_TRACK
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(size.x, 2, size.y)
-	var shape := BoxShape3D.new()
-	shape.size = mesh.size
-	var collision := CollisionShape3D.new()
-	collision.shape = shape
-	body.add_child(collision)
-	if visible:
-		var ground := MeshInstance3D.new()
-		ground.mesh = mesh
-		ground.material_override = _builder.ground_material(_builder.offroad_color)
-		ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		body.add_child(ground)
-	body.position = center + Vector3.DOWN * 1.35
+	var material := _builder.ground_material(_builder.offroad_color)
+	for piece: Rect2 in _builder.carve(Rect2(Vector2(center.x, center.z) - size / 2.0, size)):
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(piece.size.x, 2, piece.size.y)
+		var at := Vector3(piece.get_center().x, center.y + RibbonBuilder.GROUND - 1.0, piece.get_center().y)
+		var shape := BoxShape3D.new()
+		shape.size = mesh.size
+		var collision := CollisionShape3D.new()
+		collision.shape = shape
+		collision.position = at
+		body.add_child(collision)
+		if visible:
+			var ground := MeshInstance3D.new()
+			ground.mesh = mesh
+			ground.material_override = material
+			ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			ground.position = at
+			body.add_child(ground)
 	_parent.add_child(body)
 
 

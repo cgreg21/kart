@@ -1,9 +1,12 @@
 class_name CircuitTwo
-## Lagune : tracé vers la gauche, tunnel d'eau, boucle verticale et long vol au-dessus du sable.
+## Lagune : tracé vers la gauche. Plongée entre les coraux, pont suspendu, boucle verticale, grotte
+## et long vol au-dessus du sable.
 
 
 ## Largeur moyenne (m) de la plage autour du tracé.
 const BEACH := 75.0
+## Fond de sable (m) de chaque côté de la route sous l'eau.
+const REEF := 8.0
 
 
 static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
@@ -14,47 +17,55 @@ static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
 	props.add_arch(track.samples[0])
 	props.add_ground(Vector3(-140, 0, -40), Vector2(560, 560), false)
 	props.add_boost_pad("Départ", 0.75, 4.0, pad)
-	props.add_water("Tunnel", 0.12, 0.88, 7.0)
-	props.add_boost_pad("Tunnel", 0.55, -3.0, pad)
-	props.add_ramp("Digue", 0.5, 0.0, 8.0, 9.0, 1.6)
+	for trench: Rect2 in track.trenches:
+		props.flood(trench)
+	props.add_boost_pad("Plongée", 0.55, -3.0, pad)
+	props.add_ramp("Digue", 0.27, 0.0, 8.0, 9.0, 1.6)
 	props.add_boost_pad("Avant la boucle", 0.6, 0.0, pad)
 	props.add_boost_pad("Envol", 0.3, 0.0, pad)
 	props.add_glide_gate("Envol", 0.8)
 	if with_items:
-		for row: Array in [["Départ", 0.4], ["Tunnel", 0.25], ["Crête", 0.3], ["Plage", 0.85]]:
+		for row: Array in [["Départ", 0.4], ["Plongée", 0.3], ["Crête", 0.3], ["Plage", 0.85]]:
 			props.add_item_row(row[0], row[1])
-	_add_scenery(Scenery.new(parent, track))
+	_add_scenery(Scenery.new(parent, track), track)
 	return track
 
 
 ## Île : lagon, palmeraies, plage animée, port, phare et voiliers au large.
-static func _add_scenery(scenery: Scenery) -> void:
+static func _add_scenery(scenery: Scenery, track: RibbonBuilder) -> void:
 	scenery.island(BEACH)
 	scenery.around(SceneryModels.hill(Color(0.32, 0.6, 0.36)), 6, 520.0, -6.0, Vector2(0.4, 0.8))
 	scenery.around(SceneryModels.mountain(Color(0.36, 0.5, 0.42), Color(0.45, 0.36, 0.34)), 2, 850.0, 0.0, Vector2(0.9, 1.3))
 	for color: Color in [Color(0.15, 0.4, 0.8), Color(0.9, 0.25, 0.2), Color(0.98, 0.7, 0.15)]:
 		scenery.around(SceneryModels.sailboat(color), 4, 210.0, 0.0, Vector2(1.2, 1.9), -1.7)
 	scenery.shore(SceneryModels.pier(), BEACH, [20.0, 150.0, 265.0])
-	scenery.supports()
+	scenery.supports(["Pont suspendu"])
+	scenery.reserve("Grotte", 14.0)
+	var landmarks := Landmarks.new(scenery.parent(), track, scenery)
+	landmarks.water(Color(0.1, 0.68, 0.74))
+	landmarks.trench("Plongée", REEF, Color(0.78, 0.66, 0.48))
+	landmarks.reef("Plongée", REEF, [SceneryModels.coral(Color(0.98, 0.42, 0.42)), SceneryModels.kelp(), SceneryModels.coral(Color(0.98, 0.72, 0.25)),
+			SceneryModels.rock(Color(0.6, 0.55, 0.5)), SceneryModels.coral(Color(0.72, 0.4, 0.9))])
+	landmarks.suspension_bridge("Pont suspendu", Color(0.92, 0.3, 0.2))
+	landmarks.tunnel("Grotte", Color(0.62, 0.52, 0.36), Color(0.76, 0.64, 0.46), [SceneryModels.bush(Color(0.24, 0.6, 0.32), Color(1.0, 0.4, 0.55))], 0.0)
 
 	scenery.along(SceneryModels.lighthouse(), "Épingle de sable", -48.0, [0.5])
 	scenery.along(SceneryModels.grandstand(Color(0.1, 0.55, 0.78)), "Départ", 19.0, [0.12, 0.28])
 	scenery.line(SceneryModels.flag(Color(0.1, 0.6, 0.82)), "Départ", -15.0, 18.0, 0.0, 0.6)
 	scenery.along(SceneryModels.billboard(Color(0.98, 0.78, 0.2), Color(0.95, 0.4, 0.3), 0), "Départ", 17.0, [0.45, 0.72])
 	scenery.along(SceneryModels.billboard(Color(0.1, 0.62, 0.7), Color(0.9, 1.0, 1.0), 1), "Départ", 17.0, [0.58, 0.86])
-	scenery.along(SceneryModels.billboard(Color(0.95, 0.95, 0.95), Color(0.1, 0.45, 0.7), 2), "Digue", -17.0, [0.3, 0.65])
+	scenery.along(SceneryModels.billboard(Color(0.95, 0.95, 0.95), Color(0.1, 0.45, 0.7), 2), "Digue", -17.0, [0.4])
 	scenery.along(SceneryModels.hut(), "Plage", 25.0, [0.22, 0.42, 0.62])
 	scenery.along(SceneryModels.hut(), "Crête", -26.0, [0.2, 0.45])
 	scenery.along(SceneryModels.cabin(Color(0.2, 0.55, 0.85)), "Crête", 19.0, [0.08, 0.2, 0.32, 0.44, 0.56, 0.68])
 	scenery.along(SceneryModels.cabin(Color(0.92, 0.35, 0.35)), "Crête", 19.0, [0.12, 0.24, 0.36, 0.48, 0.6, 0.72])
 	scenery.along(SceneryModels.cabin(Color(0.98, 0.72, 0.2)), "Crête", 19.0, [0.16, 0.28, 0.4, 0.52, 0.64, 0.76])
 	scenery.along(SceneryModels.surfboards(), "Plage", 16.5, [0.32, 0.52, 0.72])
-	scenery.along(SceneryModels.surfboards(), "Digue", 17.0, [0.2, 0.5, 0.8])
+	scenery.along(SceneryModels.surfboards(), "Digue", 17.0, [0.3, 0.7])
 	scenery.line(SceneryModels.palm(), "Départ", -20.0, 12.0)
 	scenery.line(SceneryModels.palm(), "Plage", -18.0, 12.0, 0.1, 0.6)
 	scenery.turn_signs("Virage du port", -1.0)
 	scenery.turn_signs("Virage de la digue", 1.0)
-	scenery.turn_signs("Virage des dunes", 1.0)
 	scenery.turn_signs("Dernier virage", -1.0)
 	scenery.shortcut_signs()
 
@@ -89,14 +100,15 @@ static func lay_out() -> RibbonBuilder:
 	track.barrier_color = Color(0.08, 0.55, 0.78)
 	track.straight("Départ", road, 170.0)
 	track.turn("Virage du port", road, -90.0, 45.0)
-	track.straight("Tunnel", elevated, 140.0)
+	track.straight("Plongée", elevated, 200.0, 0.0, 0.0, -8.0, 1)
 	track.turn("Épingle de sable", road, -180.0, 32.0, 14.0)
-	track.straight("Digue", road, 80.0)
+	track.straight("Pont suspendu", elevated, 90.0, 0.0, 0.0, 5.0, 1)
+	track.straight("Digue", road, 50.0)
 	track.turn("Virage de la digue", road, 90.0, 35.0)
 	track.straight("Avant la boucle", antigrav, 50.0)
 	track.vertical_loop("Boucle", antigrav, 15.0, 20.0)
 	track.straight("Après la boucle", antigrav, 40.0)
-	track.turn("Virage des dunes", road, 90.0, 40.0)
+	track.turn("Grotte", elevated, 90.0, 40.0)
 	track.straight("Crête", road, 130.0, 0.0, 0.0, 1.2, 2)
 	track.turn("Grande courbe", road, -180.0, 50.0, 10.0)
 	track.straight("Envol", elevated, 60.0, 8.0)
@@ -106,4 +118,6 @@ static func lay_out() -> RibbonBuilder:
 	track.close_to_start("Ligne d'arrivée", road, 25.0)
 	track.add_shortcut("Crête", 0.8, "Grande courbe", 0.97, -1.0, 35.0, 0.63, 9.0)
 	track.add_shortcut("Plage", 0.62, "Ligne d'arrivée", 0.45, -1.0, 25.0, 0.795)
+	track.dig("Plongée", REEF)
+	track.lakes = [Rect2(-225.0, -186.0, 50.0, 70.0)]
 	return track

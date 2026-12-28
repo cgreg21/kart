@@ -107,6 +107,27 @@ static func palm() -> Mesh:
 	return parts.commit()
 
 
+## Corail branchu, environ 2 m de haut.
+static func coral(color: Color) -> Mesh:
+	var parts := _parts(0.45)
+	for i: int in 6:
+		var angle := i * 2.4
+		var lean := Vector3(cos(angle), 0, sin(angle))
+		var tall := 1.1 + 0.25 * (i % 4)
+		parts.tube([lean * 0.12, lean * 0.4 + Vector3.UP * tall * 0.5, lean * (0.5 + 0.1 * (i % 3)) + Vector3.UP * tall] as Array[Vector3], 0.13, color.lightened(0.06 * (i % 3)), 5, 1)
+		parts.sphere(0.2, 0.36, lean * (0.5 + 0.1 * (i % 3)) + Vector3.UP * tall, color.lightened(0.3), 6)
+	return parts.commit()
+
+
+## Longues algues qui ondulent.
+static func kelp() -> Mesh:
+	var parts := _parts(0.4, 0.22)
+	for i: int in 5:
+		var angle := i * 2.4
+		parts.cylinder(0.16, 0.02, 2.6 + 0.5 * (i % 3), Vector3(cos(angle) * 0.4, 1.3, sin(angle) * 0.4), Color(0.2, 0.55, 0.28).lightened(0.06 * (i % 3)), Vector3(sin(angle) * 0.12, angle, 0), 4)
+	return parts.commit()
+
+
 static func rock(color: Color) -> Mesh:
 	return _parts(0.4).blob(Vector3(1.6, 1.1, 1.3), Vector3(0, 0.45, 0), color, 0.2, 7, 4) \
 			.blob(Vector3(0.9, 0.7, 0.8), Vector3(1.5, 0.25, 0.5), color.lightened(0.07), 0.2, 6, 4, 1.7) \

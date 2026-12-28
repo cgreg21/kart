@@ -2,7 +2,7 @@ class_name Scenery
 extends RefCounted
 ## Place le décor sans collision hors de la piste (modèles : SceneryModels), un MultiMesh par modèle et par zone.
 
-const GROUND := -0.35
+const GROUND := RibbonBuilder.GROUND
 ## Côté (m) des carrés qui regroupent les exemplaires : ce qui est hors champ n'est pas dessiné.
 const CELL := 130.0
 
@@ -31,6 +31,10 @@ func _init(parent: Node3D, builder: RibbonBuilder) -> void:
 		_occupy(shortcut.path.samples)
 
 
+func parent() -> Node3D:
+	return _parent
+
+
 ## Bosquets : `count` groupes de `size` exemplaires dans un rayon de `radius` mètres.
 func groves(mesh: Mesh, count: int, size: int, radius: float, clearance: float = 20.0, around: float = 70.0) -> void:
 	var area := _bounds.grow(around)
@@ -41,7 +45,7 @@ func groves(mesh: Mesh, count: int, size: int, radius: float, clearance: float =
 			var at := center + Vector2.from_angle(_random.randf() * TAU) * radius * sqrt(_random.randf())
 			if _is_free(at, clearance):
 				places.append(_standing(at, _random.randf() * TAU, _random.randf_range(0.7, 1.3)))
-	_plant(mesh, places, false) # Trop loin de la route pour que leur ombre compte.
+	plant(mesh, places, false) # Trop loin de la route pour que leur ombre compte.
 
 
 ## Petits éléments le long de tout le tracé, des deux côtés, entre `near` et `far` mètres de l'axe.
@@ -55,7 +59,7 @@ func border(mesh: Mesh, spacing: float, near: float, far: float, visible_to: flo
 			var at := Vector2(sample.origin.x, sample.origin.z) + right * side * _random.randf_range(near, far)
 			if _is_free(at, near - 0.6):
 				places.append(_standing(at, _random.randf() * TAU, _random.randf_range(0.7, 1.35)))
-	_plant(mesh, places, false, visible_to)
+	plant(mesh, places, false, visible_to)
 
 
 ## Alignement régulier d'un bout à l'autre d'une section : clôture, arbres, panneaux.
@@ -68,19 +72,28 @@ func line(mesh: Mesh, section: String, side: float, spacing: float, from: float 
 	along(mesh, section, side, places)
 
 
-## Piliers sous les parties en hauteur, sauf au-dessus d'une autre portion de piste.
-func supports() -> void:
+## Garde libre une bande de `reach` mètres de chaque côté d'une section.
+func reserve(section: String, reach: float) -> void:
+	var segment := _builder.segment_named(section)
+	for i: int in range(segment.first, segment.last + 1, 4):
+		for side: float in [-reach, reach]:
+			var at := _builder.samples[i] * Vector3(side, 0, 0)
+			_occupied.append(Vector2(at.x, at.z))
+
+
+## Piliers sous les parties en hauteur, sauf au-dessus d'une autre portion de piste ou sur un pont.
+func supports(bridges: Array[String] = []) -> void:
 	var places: Array[Transform3D] = []
 	for i: int in range(0, _builder.samples.size(), 14):
 		var sample := _builder.samples[i]
-		if sample.origin.y < 2.5 or sample.basis.y.y < 0.95:
+		if sample.origin.y < 2.5 or sample.basis.y.y < 0.95 or _section_at(i) in bridges:
 			continue
 		var clear := _builder.samples.all(func(other: Transform3D) -> bool:
 			return other.origin.y > sample.origin.y - 3.0 or Vector2(other.origin.x - sample.origin.x, other.origin.z - sample.origin.z).length() > 13.0)
 		if clear:
 			var height := sample.origin.y - 0.25 - GROUND
 			places.append(Transform3D(Basis(Vector3.UP, sample.basis.get_euler().y) * Basis.from_scale(Vector3(1, height, 1)), Vector3(sample.origin.x, GROUND, sample.origin.z)))
-	_plant(SceneryModels.pylon(), places)
+	plant(SceneryModels.pylon(), places)
 
 
 ## Moulins dont les ailes tournent.
@@ -106,7 +119,7 @@ func along(mesh: Mesh, section: String, side: float, places: Array[float], heigh
 		facing.origin.y += height
 		transforms.append(facing)
 		_occupied.append(Vector2(facing.origin.x, facing.origin.z))
-	_plant(mesh, transforms)
+	plant(mesh, transforms)
 
 
 ## Exemplaires en cercle autour du circuit : horizon, îles, ballons.
@@ -119,7 +132,7 @@ func around(mesh: Mesh, count: int, distance: float, height: float = 0.0, scales
 		var place := _standing(center + Vector2.from_angle(angle) * radius * _random.randf_range(0.9, 1.25), _random.randf() * TAU, _random.randf_range(scales.x, scales.y))
 		place.origin.y += base + height * _random.randf_range(0.6, 1.2)
 		transforms.append(place)
-	_plant(mesh, transforms, false)
+	plant(mesh, transforms, false)
 
 
 ## Prairie jusqu'à l'horizon.
@@ -132,7 +145,8 @@ func island(margin: float) -> void:
 	_beach = margin
 	var sand := _builder.ground_material(_builder.offroad_color)
 	sand.set_shader_parameter("wet_below", -1.35)
-	_ring_mesh(margin, [Vector2(0.0, GROUND + 0.02), Vector2(0.9, GROUND + 0.02), Vector2(0.96, -0.9), Vector2(1.03, -2.4)], sand)
+	_disc(margin, 0.9, GROUND + 0.02, sand)
+	_ring_mesh(margin, [Vector2(0.9, GROUND + 0.02), Vector2(0.96, -0.9), Vector2(1.03, -2.4)], sand)
 	_ring_mesh(margin, [Vector2(0.97, -1.3), Vector2(1.12, -1.3), Vector2(1.45, -1.3)], _sea_material())
 	_plane(_sea_material(), -1.42)
 
@@ -145,13 +159,41 @@ func shore(mesh: Mesh, margin: float, angles: Array[float]) -> void:
 		var out := Vector2.from_angle(angle)
 		var at := _bounds.get_center() + out * _shore_radius(angle, margin) * 0.93
 		transforms.append(Transform3D(Basis.looking_at(Vector3(out.x, 0, out.y)), Vector3(at.x, GROUND - 0.6, at.y)))
-	_plant(mesh, transforms)
+	plant(mesh, transforms)
 
 
 func _shore_radius(angle: float, margin: float) -> float:
 	var half := _bounds.size / 2.0
 	var ellipse := (half.x * half.y * 2.0) / Vector2(half.y * cos(angle), half.x * sin(angle)).length() / sqrt(2.0)
 	return ellipse + margin * (1.0 + 0.16 * sin(angle * 3.0 + 1.0) + 0.1 * sin(angle * 7.0) + 0.06 * sin(angle * 11.0 + 2.0))
+
+
+## Intérieur de l'île, percé là où la piste s'enfonce.
+func _disc(margin: float, part: float, height: float, material: Material) -> void:
+	const SIDES := 96
+	var center := _bounds.get_center()
+	var shape: PackedVector2Array = []
+	for j: int in SIDES:
+		var angle := TAU * j / SIDES
+		shape.append(center + Vector2.from_angle(angle) * _shore_radius(angle, margin) * part)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	tool.set_normal(Vector3.UP)
+	for piece: Rect2 in _builder.carve(_bounds.grow(margin * 3.0)):
+		var corners: PackedVector2Array = [piece.position, Vector2(piece.end.x, piece.position.y), piece.end, Vector2(piece.position.x, piece.end.y)]
+		for part_shape: PackedVector2Array in Geometry2D.intersect_polygons(shape, corners):
+			var indices := Geometry2D.triangulate_polygon(part_shape)
+			if not indices.is_empty() and not _faces_up(part_shape, indices):
+				indices.reverse()
+			for index: int in indices:
+				tool.add_vertex(Vector3(part_shape[index].x, height, part_shape[index].y))
+	_add_flat(tool.commit(), material, Vector3.ZERO)
+
+
+## Godot affiche les triangles horaires ; (x, z) vu de dessus garde le sens de (x, y) à l'écran.
+func _faces_up(points: PackedVector2Array, indices: PackedInt32Array) -> bool:
+	var a := points[indices[0]]
+	return (points[indices[1]] - a).cross(points[indices[2]] - a) > 0.0
 
 
 ## Anneaux concentriques suivant le rivage. `profile` : (fraction du rayon, altitude).
@@ -186,12 +228,13 @@ func _sea_material() -> ShaderMaterial:
 func _plane(material: Material, height: float) -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(1, 1)]:
-		tool.set_normal(Vector3.UP)
-		tool.set_uv2(Vector2.ONE)
-		tool.add_vertex(Vector3(corner.x, 0, corner.y) * 2500.0)
-	var center := _bounds.get_center()
-	_add_flat(tool.commit(), material, Vector3(center.x, height, center.y))
+	for piece: Rect2 in _builder.carve(Rect2(_bounds.get_center(), Vector2.ZERO).grow(2500.0)):
+		for corner: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, 1), Vector2(1, 0), Vector2(1, 1)]:
+			var at := piece.position + piece.size * corner
+			tool.set_normal(Vector3.UP)
+			tool.set_uv2(Vector2.ONE)
+			tool.add_vertex(Vector3(at.x, height, at.y))
+	_add_flat(tool.commit(), material, Vector3.ZERO)
 
 
 func _add_flat(mesh: Mesh, material: Material, at: Vector3) -> void:
@@ -217,7 +260,7 @@ func shortcut_signs() -> void:
 		var origin := on_path.origin.lerp(on_road, 0.5)
 		origin.y = GROUND
 		var facing := Basis.looking_at(_builder.samples[shortcut.first].basis.z).scaled(Vector3.ONE * 1.5)
-		_plant(SceneryModels.chevron(shortcut.side, Color(0.45, 0.28, 0.13), Color(1.0, 0.85, 0.3)), [Transform3D(facing, origin)])
+		plant(SceneryModels.chevron(shortcut.side, Color(0.45, 0.28, 0.13), Color(1.0, 0.85, 0.3)), [Transform3D(facing, origin)])
 
 
 func _facing(section: String, side: float, place: float) -> Transform3D:
@@ -237,10 +280,20 @@ func _is_free(at: Vector2, clearance: float) -> bool:
 	var from_center := at - _bounds.get_center()
 	if _beach > 0.0 and from_center.length() > _shore_radius(from_center.angle(), _beach) * 0.88:
 		return false
+	for hole: Rect2 in _builder.trenches + _builder.lakes:
+		if hole.grow(3.0).has_point(at):
+			return false
 	for point: Vector2 in _occupied:
 		if point.distance_squared_to(at) < clearance * clearance:
 			return false
 	return true
+
+
+func _section_at(index: int) -> String:
+	for segment: RibbonBuilder.Segment in _builder.segments:
+		if index <= segment.last:
+			return segment.name
+	return ""
 
 
 func _standing(at: Vector2, yaw: float, size: float) -> Transform3D:
@@ -248,7 +301,7 @@ func _standing(at: Vector2, yaw: float, size: float) -> Transform3D:
 
 
 ## `visible_to` : distance (m) au-delà de laquelle les petits éléments disparaissent ; 0 = toujours visibles.
-func _plant(mesh: Mesh, places: Array[Transform3D], shadows: bool = true, visible_to: float = 0.0) -> void:
+func plant(mesh: Mesh, places: Array[Transform3D], shadows: bool = true, visible_to: float = 0.0) -> void:
 	var cells: Dictionary[Vector2i, Array] = {}
 	for place: Transform3D in places:
 		var cell := Vector2i((Vector2(place.origin.x, place.origin.z) / CELL).floor())
