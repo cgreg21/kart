@@ -169,7 +169,7 @@ func add_ground(center: Vector3, size: Vector2) -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	body.add_child(collision)
-	body.add_child(visual(mesh, Color(0.27, 0.42, 0.2)))
+	body.add_child(visual(mesh, _builder.offroad_color.darkened(0.15)))
 	body.position = center + Vector3.DOWN * 1.35
 	_parent.add_child(body)
 

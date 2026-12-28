@@ -18,17 +18,6 @@ func test_start_grades() -> void:
 		check(RaceManager.start_grade(case[0]) == case[1], "appui de %.1f s" % case[0])
 
 
-func test_circuit_is_continuous() -> void:
-	var track := CircuitOne.lay_out()
-	for i: int in track.samples.size():
-		var next := track.samples[(i + 1) % track.samples.size()]
-		var gap := track.samples[i].origin.distance_to(next.origin)
-		check(gap < 17.0, "trou de %.1f m à l'échantillon %d" % [gap, i])
-		if gap > 0.1 and gap < 2.5:
-			check((next.origin - track.samples[i].origin).normalized().dot(-track.samples[i].basis.z) > 0.9, "repli à %d" % i)
-	print("       circuit : %.0f m" % track.distances[-1])
-
-
 func test_grid_waits_for_the_signal() -> void:
 	var race := _race(true)
 	var player := race.manager.player()

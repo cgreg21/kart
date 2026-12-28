@@ -49,6 +49,9 @@ func _process(delta: float) -> void:
 		_show_gap()
 	_lap.text = "Tour %d/%d   %s%s" % [clampi(racer.tracker.lap + 1, 1, race.manager.laps), race.manager.laps,
 		_time(racer.finish_time if racer.has_finished() else race.manager.time), "   PAUSE" if get_tree().paused else ""]
+	if race.manager.state == RaceManager.State.COUNTDOWN:
+		_lap.text = "%s\n%s" % [TrackCatalog.NAMES[race.track], "Grand Prix, manche %d/%d" % [race.track + 1, TrackCatalog.NAMES.size()] \
+				if race.grand_prix else "Page ↓ : autre circuit"]
 	_speed.text = "%d km/h" % roundi(absf(kart.forward_speed) * 3.6)
 	_charge.visible = kart.drift.is_drifting()
 	_charge.max_value = kart.stats.charge_thresholds[-1]
@@ -106,13 +109,28 @@ func _on_racer_finished(racer: Racer) -> void:
 func _describe_results() -> String:
 	if race.trial:
 		return _describe_trial()
+	if race.gp_over:
+		return _describe_standings()
 	var order := race.manager.racers.duplicate()
 	order.sort_custom(func(a: Racer, b: Racer) -> bool: return a.rank < b.rank)
 	var lines: PackedStringArray = ["ARRIVÉE", ""]
 	for racer: Racer in order:
-		lines.append("%2d  %-10s %s%s" % [racer.rank, racer.name,
-			_time(racer.finish_time) if racer.has_finished() else "en course", "  ◄" if racer.is_player else ""])
-	lines.append("\nEntrée ou A : recommencer")
+		var gained := "  %+3d = %2d" % [GrandPrix.POINTS[racer.rank - 1],
+				GrandPrix.current.total(racer.name) + GrandPrix.POINTS[racer.rank - 1]] if race.grand_prix else ""
+		lines.append("%2d  %-10s %9s%s%s" % [racer.rank, racer.name,
+			_time(racer.finish_time) if racer.has_finished() else "en course", gained, "  ◄" if racer.is_player else ""])
+	lines.append("\nEntrée ou A : %s" % ("continuer" if race.grand_prix else "recommencer"))
+	return "\n".join(lines)
+
+
+func _describe_standings() -> String:
+	var names := GrandPrix.current.standings()
+	var player_name := race.viewed.name
+	var place := names.find(player_name) + 1
+	var lines: PackedStringArray = ["GRAND PRIX TERMINÉ : %d%s" % [place, "er" if place == 1 else "e"], ""]
+	for i: int in names.size():
+		lines.append("%2d  %-10s %3d points%s" % [i + 1, names[i], GrandPrix.current.total(names[i]), "  ◄" if names[i] == player_name else ""])
+	lines.append("\nEntrée ou A : nouveau Grand Prix")
 	return "\n".join(lines)
 
 

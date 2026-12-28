@@ -1,6 +1,6 @@
 class_name Race
 extends Node3D
-## Course sur le Circuit 1 : le joueur part dernier face à onze IA, ou roule seul contre la montre.
+## Course : le joueur part dernier face à onze IA, enchaîne un Grand Prix ou roule seul contre la montre.
 
 const COLORS: Array[Color] = [Color(0.9, 0.16, 0.14), Color(0.15, 0.45, 0.9), Color(0.98, 0.78, 0.12), Color(0.2, 0.7, 0.3),
 	Color(0.62, 0.28, 0.85), Color(1.0, 0.5, 0.1), Color(0.95, 0.45, 0.7), Color(0.15, 0.75, 0.75),
@@ -16,7 +16,14 @@ const RESULTS_PATH := "user://results.jsonl"
 ## 0 : tirages différents à chaque course.
 @export var random_seed: int = 0
 @export var time_trial: bool = false
-@export var ghost_path: String = "user://ghosts/circuit_one.ghost"
+@export var grand_prix: bool = false
+## Indice dans TrackCatalog ; imposé par le Grand Prix.
+@export var track: int = 0
+## Vide : un fichier par circuit.
+@export var ghost_path: String = ""
+
+## Circuit choisi en jeu ; survit au rechargement de la scène.
+static var chosen_track: int = -1
 
 var builder: RibbonBuilder
 var manager := RaceManager.new()
@@ -27,19 +34,30 @@ var viewed: Racer
 ## Null hors contre-la-montre.
 var trial: TimeTrial
 
+## Dernière manche du Grand Prix terminée : le classement final est affiché.
+var gp_over: bool = false
+
 ## Nombre de fois où le joueur a été touché.
 var _hits: int = 0
 
 
 func _ready() -> void:
-	builder = CircuitOne.build(self, not time_trial)
+	if grand_prix:
+		if GrandPrix.current == null:
+			GrandPrix.current = GrandPrix.new()
+		track = GrandPrix.current.round_index
+	elif chosen_track >= 0:
+		track = chosen_track
+	if ghost_path.is_empty():
+		ghost_path = "user://ghosts/%s.ghost" % TrackCatalog.IDS[track]
+	builder = TrackCatalog.build(track, self, not time_trial)
 	manager.builder = builder
 	manager.laps = laps
 	add_child(manager)
 	add_child(player_input)
 	manager.prepare(_create_racers(), random_seed if random_seed != 0 else randi_range(1, 1000000))
 	camera_rig = RacingCameraRig.new()
-	viewed = manager.racers[-1]
+	viewed = manager.player() if with_player else manager.racers[-1]
 	camera_rig.kart = viewed.kart
 	camera_rig.settings = preload("res://resources/camera/default.tres")
 	camera_rig.underwater = preload("res://resources/camera/underwater.tres")
@@ -67,7 +85,8 @@ func _save_result() -> void:
 		return
 	var file := FileAccess.open(RESULTS_PATH, FileAccess.READ_WRITE if FileAccess.file_exists(RESULTS_PATH) else FileAccess.WRITE)
 	file.seek_end()
-	file.store_line(JSON.stringify({"mode": "contre-la-montre" if time_trial else "course", "date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
+	file.store_line(JSON.stringify({"mode": "contre-la-montre" if time_trial else "grand prix" if grand_prix else "course",
+		"track": TrackCatalog.IDS[track], "date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
 		"rank": viewed.rank, "lap": viewed.tracker.lap + 1, "time": snappedf(manager.time, 0.01),
 		"best_time": snappedf(manager.racers.map(func(r: Racer) -> float: return r.finish_time if r.has_finished() else INF).min(), 0.01) if viewed.has_finished() else null,
 		"hits": _hits, "respawns": viewed.respawns, "fps": Engine.get_frames_per_second()}))
@@ -79,10 +98,31 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("debug_reset") and manager.state == RaceManager.State.RACING:
 		manager.respawn(manager.player())
 	elif event.is_action_pressed("ui_accept") and _can_restart():
+		if not grand_prix or close_round():
+			get_tree().reload_current_scene()
+	elif event.is_action_pressed("debug_next_section") and not grand_prix and manager.state != RaceManager.State.RACING:
+		chosen_track = (track + 1) % TrackCatalog.BUILDERS.size()
 		get_tree().reload_current_scene()
 	elif event.is_action_pressed("debug_switch_scene"):
-		get_tree().change_scene_to_file(
-				"res://tracks/physics_lab/physics_lab.tscn" if time_trial else "res://gameplay/race/time_trial.tscn")
+		GrandPrix.current = null
+		get_tree().change_scene_to_file("res://tracks/physics_lab/physics_lab.tscn" if time_trial else \
+				"res://gameplay/race/time_trial.tscn" if grand_prix else "res://gameplay/race/grand_prix.tscn")
+
+
+## Attribue les points de la manche. Vrai s'il faut recharger la scène (manche suivante ou nouveau Grand Prix).
+func close_round() -> bool:
+	if gp_over:
+		GrandPrix.current = null
+		return true
+	# Les karts encore en piste sont classés à leur place du moment.
+	var order := manager.racers.duplicate()
+	order.sort_custom(func(a: Racer, b: Racer) -> bool: return a.rank < b.rank)
+	var names: Array[String] = []
+	for racer: Racer in order:
+		names.append(racer.name)
+	GrandPrix.current.finish_round(names)
+	gp_over = GrandPrix.current.is_over()
+	return not gp_over
 
 
 ## Espace et A servent aussi à conduire : on laisse le temps de les relâcher.
@@ -90,7 +130,7 @@ func _can_restart() -> bool:
 	return manager.state == RaceManager.State.FINISHED and manager.time - manager.player().finish_time > 2.5
 
 
-## Le joueur est créé en premier mais placé en dernier sur la grille.
+## Le joueur est créé en premier mais placé en dernier sur la grille, sauf en cours de Grand Prix.
 func _create_racers() -> Array[Racer]:
 	var racers: Array[Racer] = []
 	for i: int in kart_count:
@@ -109,4 +149,7 @@ func _create_racers() -> Array[Racer]:
 			racers.append(racer)
 		else:
 			racers.insert(racers.size() - (1 if with_player else 0), racer)
+	if grand_prix and not GrandPrix.current.grid.is_empty():
+		var grid := GrandPrix.current.grid
+		racers.sort_custom(func(a: Racer, b: Racer) -> bool: return grid.find(a.name) < grid.find(b.name))
 	return racers

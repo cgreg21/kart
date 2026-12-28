@@ -35,6 +35,13 @@ Le niveau 10 des tables sert de base, sauf mention contraire. Un taux `k` par im
 
 Durées données par un tutoriel de Nintendo, selon le wiki : 0,621, 1,674 et 2,633 s. Elles varient avec les statistiques du kart.
 
+Grand Prix (douze participants) :
+
+- barème 15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, selon le [Mario Kart Racing Wiki](https://mariokart.fandom.com/wiki/Mario_Kart_8_Deluxe) ;
+- départ dernier à la première course, puis à la place de l'arrivée précédente, selon le [guide Prima Games](https://primagames.com/eguides/mario-kart-8-deluxe-eguide/the-drivethrough/grand-prix-and-time-trials).
+
+La référence enchaîne quatre courses ; le projet n'a encore que deux circuits.
+
 Deux interprétations sont des hypothèses :
 
 - la « glisse » est lue comme la part de vitesse latérale conservée à chaque image ;

@@ -26,6 +26,8 @@
 - **IA** : `AIController` est une `CommandSource` comme les autres ; elle conduit avec la même physique que le joueur.
 - **Objets** : `ItemCatalog` décrit les tirages, `ItemController` porte et utilise les objets d'un kart. Tout choc passe par
   `KartController.take_hit()`, qui tient compte de la bulle et du répit. L'IA les utilise par `KartCommand`, comme le joueur.
+- **Circuits et Grand Prix** : `TrackCatalog` liste les circuits ; en ajouter un suffit pour qu'il entre dans le Grand Prix.
+  `GrandPrix.current` garde points et grille quand la scène de course se recharge.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :
   un fantôme reste juste quand les réglages changent. Le fantôme est un kart sans physique ni collision.
 - **Boosts : le plus rapide gagne.** Rien ne s'additionne, ni vitesse ni durée.

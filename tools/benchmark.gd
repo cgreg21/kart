@@ -63,6 +63,7 @@ func _run() -> void:
 func _measure_race() -> void:
 	var race := (load("res://gameplay/race/race.tscn") as PackedScene).instantiate() as Race
 	race.with_player = false
+	race.track = int(OS.get_environment("BENCH_TRACK"))
 	race.random_seed = 1
 	root.add_child(race)
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)

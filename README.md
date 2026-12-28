@@ -5,8 +5,9 @@ Prototype de course de karts arcade sous Godot 4.8 (GDScript typé). Priorité a
 ## Lancer
 
 ```sh
-godot --path .          # jouer dans le Physics Lab (F9 : passer à la course, puis au contre-la-montre)
+godot --path .          # jouer dans le Physics Lab (F9 : course, Grand Prix, puis contre-la-montre)
 godot --path . res://gameplay/race/race.tscn         # course directe, 3 tours contre 11 IA
+godot --path . res://gameplay/race/grand_prix.tscn   # Grand Prix : tous les circuits, classement par points
 godot --path . res://gameplay/race/time_trial.tscn   # contre-la-montre avec fantôme
 tools/test.sh           # tests headless, environ 35 s
 tools/test.sh test_lab  # un seul fichier
@@ -28,7 +29,8 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Regarder derrière ; maintenu, lance le Palet vers l'arrière | C | Y |
 | Pause | Échap | Start |
 | Replacer le kart ; recommencer en contre-la-montre | R | Back |
-| Section suivante, précédente | Page ↓, Page ↑ | Croix ↑, ↓ |
+| Section suivante, précédente (Physics Lab) | Page ↓, Page ↑ | Croix ↑, ↓ |
+| Changer de circuit, avant le départ ou après l'arrivée | Page ↓ | Croix ↑ |
 
 Développement : F1 télémétrie, F2, F3, F4, F7 variantes de vitesse, boost, caméra et accélération, F5 enregistrer, F6 rejouer, F8 pilote automatique.
 
@@ -47,9 +49,14 @@ Une boîte donne un objet tiré selon la place ; on peut en porter deux.
 
 Chaque course jouée ajoute une ligne à `user://results.jsonl` (place, temps, chocs reçus, images/s). Rien n'est envoyé.
 
+## Grand Prix
+
+Le joueur part dernier à la première manche, puis à la place de son arrivée précédente. Barème : 15, 12, 10, 9, 8… 1 point.
+Quitter la scène abandonne le Grand Prix en cours.
+
 ## Contre-la-montre
 
-Trois tours seul, avec trois Turbines et sans boîtes. Le meilleur trajet est gardé dans `user://ghosts` et rejoué en fantôme
+Trois tours seul, avec trois Turbines et sans boîtes. Le meilleur trajet de chaque circuit est gardé dans `user://ghosts` et rejoué en fantôme
 au prochain essai ; l'écart en secondes s'affiche en bas à gauche. Supprimer le fichier efface le record.
 
 ## Documentation

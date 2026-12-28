@@ -27,6 +27,8 @@ class Segment:
 var samples: Array[Transform3D] = []
 var distances: PackedFloat32Array = []
 var segments: Array[Segment] = []
+## Couleur des bas-côtés et du terrain.
+var offroad_color := Color(0.32, 0.5, 0.22)
 
 var _position := Vector3.ZERO
 ## Cap horizontal (rad), positif vers la droite.
@@ -123,7 +125,7 @@ func build(parent: Node3D) -> void:
 			edge += segment.style.shoulder
 			var grass := Style.new()
 			grass.surface_name = "offroad"
-			grass.color = Color(0.32, 0.5, 0.22)
+			grass.color = offroad_color
 			grass.speed_factor = 0.5
 			grass.grip_factor = 0.45
 			grass.marking = 0.0
