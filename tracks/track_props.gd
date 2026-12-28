@@ -25,13 +25,12 @@ func add_boost_pad(section: String, along: float, side: float, spec: BoostSpec) 
 	collision.shape = box
 	collision.position.y = 0.8
 	pad.add_child(collision)
-	for i: int in 3:
-		var chevron := PrismMesh.new()
-		chevron.size = Vector3(3.6, 1.4, 0.04)
-		var arrow := visual(chevron, Color(1.0, 0.72, 0.1), 1.6)
-		arrow.position = Vector3(0, 0.05, 1.7 - i * 1.7)
-		arrow.rotation.x = -PI / 2.0
-		pad.add_child(arrow)
+	pad.add_child(_arrows(4.0, Vector3(0, 0.05, 2.5), Vector3(0, 0.05, -2.5), Color(1.0, 0.66, 0.08)))
+	var frame := PartMesh.new()
+	frame.finish = PartMesh.Finish.METAL
+	for x: float in [-2.05, 2.05]:
+		frame.loft([[-2.6, 0.02, 0.1, 0.06], [2.6, 0.02, 0.1, 0.06]], KartBody.METAL, Vector3(x, 0, 0), Vector3.ZERO, 3.0, 8, 1)
+	pad.add_child(_solid(frame))
 	pad.transform = spot(section, along, side)
 	_parent.add_child(pad)
 
@@ -39,12 +38,18 @@ func add_boost_pad(section: String, along: float, side: float, spec: BoostSpec) 
 func add_glide_gate(section: String, along: float) -> void:
 	var gate := GlidePad.new()
 	_add_box_area(gate, Vector3(14, 5, 3), Vector3(0, 2, 0))
-	for part: Array in [[Vector3(0.4, 4, 0.4), Vector3(-6.6, 2, 0)], [Vector3(0.4, 4, 0.4), Vector3(6.6, 2, 0)], [Vector3(13.6, 0.4, 0.4), Vector3(0, 4, 0)]]:
-		var mesh := BoxMesh.new()
-		mesh.size = part[0]
-		var bar := visual(mesh, Color(0.2, 0.8, 1.0), 1.2)
-		bar.position = part[1]
-		gate.add_child(bar)
+	var parts := PartMesh.new()
+	parts.finish = PartMesh.Finish.PAINT
+	var blue := Color(0.12, 0.62, 0.95)
+	var half := _builder.segments[0].style.width / 2.0 + 0.5
+	parts.tube([Vector3(-half, -0.4, 0), Vector3(-half * 0.96, 3.4, 0), Vector3(-half * 0.55, 6.6, 0), Vector3(0, 7.6, 0), Vector3(half * 0.55, 6.6, 0),
+			Vector3(half * 0.96, 3.4, 0), Vector3(half, -0.4, 0)] as Array[Vector3], 0.34, blue, 10, 5)
+	for side: float in [-1.0, 1.0]: # Paire d'ailes au sommet.
+		for feather: int in 3:
+			parts.loft([[0.0, 0.0, 0.1, 0.34], [1.6, 0.5, 0.09, 0.4], [3.4 - feather * 0.6, 1.5, 0.05, 0.1]], Color.WHITE if feather != 1 else blue.lightened(0.45),
+					Vector3(side * 0.5, 8.2 - feather * 0.45, 0), Vector3(0, side * PI / 2.0, 0), 2.4, 8)
+	parts.sphere(0.62, 1.24, Vector3(0, 7.9, 0), Color(1.0, 0.8, 0.2), 14)
+	gate.add_child(_solid(parts))
 	gate.transform = spot(section, along, 0.0)
 	_parent.add_child(gate)
 
@@ -77,32 +82,46 @@ func _add_box_area(area: Area3D, size: Vector3, center: Vector3) -> void:
 
 
 func add_pillar(section: String, along: float, side: float) -> void:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.45
-	mesh.bottom_radius = 0.7
-	mesh.height = 2.4
 	var shape := CylinderShape3D.new()
 	shape.radius = 0.65
 	shape.height = 2.4
-	_add_obstacle(mesh, shape, spot(section, along, side, 1.2), Color(1.0, 0.45, 0.1))
+	var parts := PartMesh.new()
+	parts.finish = PartMesh.Finish.PAINT
+	for i: int in 4: # Cône à bandes.
+		var low := 0.7 - i * 0.1
+		parts.cylinder(low, low - 0.1, 0.55, Vector3(0, -0.9 + i * 0.55, 0), Color(1.0, 0.45, 0.1) if i % 2 == 0 else Color.WHITE, Vector3.ZERO, 14)
+	parts.sphere(0.32, 0.3, Vector3(0, 1.02, 0), Color(1.0, 0.45, 0.1), 12)
+	parts.cylinder(0.95, 0.85, 0.14, Vector3(0, -1.14, 0), KartBody.DARK, Vector3.ZERO, 14)
+	_add_obstacle(_solid(parts), shape, spot(section, along, side, 1.2))
 
 
 func add_crate(section: String, along: float, side: float) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(2.2, 2.2, 2.2)
 	var shape := BoxShape3D.new()
-	shape.size = mesh.size
-	_add_obstacle(mesh, shape, spot(section, along, side, 1.1).rotated_local(Vector3.UP, along * 3.0), Color(0.65, 0.45, 0.25))
+	shape.size = Vector3(2.2, 2.2, 2.2)
+	var parts := PartMesh.new().box(Vector3.ONE * 2.06, Vector3.ZERO, SceneryModels.WOOD.darkened(0.15))
+	for axis: int in 3:
+		for u: float in [-1.0, 1.0]:
+			for v: float in [-1.0, 1.0]:
+				var size := Vector3.ONE * 0.28
+				size[axis] = 2.2
+				var at := Vector3.ZERO
+				at[(axis + 1) % 3] = u * 0.96
+				at[(axis + 2) % 3] = v * 0.96
+				parts.box(size, at, SceneryModels.PLANK)
+	for turn: int in 4: # Écharpes en diagonale.
+		var yaw := turn * PI / 2.0
+		parts.box(Vector3(0.24, 2.6, 0.06), Basis(Vector3.UP, yaw) * Vector3(0, 0, 1.05), SceneryModels.PLANK, Vector3(0, yaw, PI / 4.0))
+	_add_obstacle(_solid(parts), shape, spot(section, along, side, 1.1).rotated_local(Vector3.UP, along * 3.0))
 
 
-func _add_obstacle(mesh: Mesh, shape: Shape3D, at: Transform3D, color: Color) -> void:
+func _add_obstacle(model: Node3D, shape: Shape3D, at: Transform3D) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = KartController.LAYER_WALLS
 	body.collision_mask = 0
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	body.add_child(collision)
-	body.add_child(visual(mesh, color))
+	body.add_child(model)
 	body.transform = at
 	_parent.add_child(body)
 
@@ -119,7 +138,19 @@ func add_ramp(section: String, along: float, side: float, width: float, length: 
 	var collision := CollisionShape3D.new()
 	collision.shape = mesh.create_convex_shape()
 	body.add_child(collision)
-	body.add_child(visual(mesh, Color(0.2, 0.65, 0.95)))
+	# Le prisme avance vers +X : flancs unis, dessus à flèches, bordures rayées.
+	body.add_child(visual(mesh, Color(0.12, 0.42, 0.78)))
+	var low := Vector3(-length / 2.0, -height / 2.0 + 0.03, 0)
+	var high := Vector3(length / 2.0, height / 2.0 + 0.03, 0)
+	body.add_child(_arrows(width, low, high, Color(0.35, 0.85, 1.0)))
+	var parts := PartMesh.new()
+	parts.finish = PartMesh.Finish.PAINT
+	var pitch := atan2(height, length)
+	for i: int in 8:
+		for edge: float in [-1.0, 1.0]:
+			parts.box(Vector3(Vector2(length, height).length() / 8.0, 0.2, 0.22), low.lerp(high, (i + 0.5) / 8.0) + Vector3(0, 0, edge * (width / 2.0 + 0.05)),
+					Color.WHITE if i % 2 == 0 else Color(1.0, 0.45, 0.15), Vector3(0, 0, pitch))
+	body.add_child(_solid(parts))
 	body.transform = spot(section, along, side, height / 2.0).rotated_local(Vector3.UP, PI / 2.0)
 	_parent.add_child(body)
 
@@ -181,6 +212,34 @@ func add_item_row(section: String, along: float, count: int = 5, spacing: float 
 		var box := ItemBox.new()
 		box.transform = spot(section, along, (i - (count - 1) / 2.0) * spacing)
 		_parent.add_child(box)
+
+
+## Bande fléchée de `width` mètres, d'un point à l'autre de l'axe.
+func _arrows(width: float, from: Vector3, to: Vector3, color: Color) -> MeshInstance3D:
+	var ahead := from.direction_to(to)
+	var right := ahead.cross(Vector3.UP).normalized() * width / 2.0
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for corner: Vector2 in [Vector2(-1, 0), Vector2(-1, 1), Vector2(1, 0), Vector2(1, 0), Vector2(-1, 1), Vector2(1, 1)]:
+		tool.set_normal(right.normalized().cross(ahead))
+		tool.set_uv(Vector2(corner.x, corner.y * from.distance_to(to)))
+		tool.add_vertex(from.lerp(to, corner.y) + right * corner.x)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://tracks/arrows.gdshader")
+	material.set_shader_parameter("arrow_color", color)
+	material.set_shader_parameter("base_color", color.darkened(0.8))
+	var instance := MeshInstance3D.new()
+	instance.mesh = tool.commit()
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return instance
+
+
+static func _solid(parts: PartMesh) -> MeshInstance3D:
+	var instance := MeshInstance3D.new()
+	instance.mesh = parts.commit()
+	instance.material_override = PartMesh.material(true)
+	return instance
 
 
 static func visual(mesh: Mesh, color: Color, emission: float = 0.0) -> MeshInstance3D:

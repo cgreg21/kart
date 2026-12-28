@@ -23,11 +23,11 @@ static func drop(kart: KartController) -> void:
 func _ready() -> void:
 	add_to_group("items")
 	add_to_group("traps")
-	var mesh := SphereMesh.new()
-	mesh.radius = 0.75
-	mesh.height = 0.9
-	mesh.is_hemisphere = true
-	add_child(TrackProps.visual(mesh, ItemCatalog.COLORS[ItemCatalog.Kind.JELLY], 0.5))
+	var visual := ItemModels.instance(&"jelly")
+	add_child(visual)
+	var wobble := visual.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	wobble.tween_property(visual, "scale", Vector3(1.08, 0.88, 1.08), 0.45)
+	wobble.tween_property(visual, "scale", Vector3(0.95, 1.08, 0.95), 0.45)
 	reset_physics_interpolation()
 
 

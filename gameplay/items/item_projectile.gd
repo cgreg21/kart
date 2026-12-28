@@ -37,19 +37,9 @@ func setup(shooter: KartController, target: KartController, tracker: RouteTracke
 
 func _ready() -> void:
 	add_to_group("items")
-	var mesh: PrimitiveMesh
-	if _target:
-		mesh = PrismMesh.new()
-		(mesh as PrismMesh).size = Vector3(0.7, 1.0, 0.35)
-	else:
-		mesh = CylinderMesh.new()
-		(mesh as CylinderMesh).top_radius = 0.5
-		(mesh as CylinderMesh).bottom_radius = 0.5
-		(mesh as CylinderMesh).height = 0.28
-	var kind := ItemCatalog.Kind.HORNET if _target else ItemCatalog.Kind.PUCK
-	var visual := TrackProps.visual(mesh, ItemCatalog.COLORS[kind], 1.2)
-	if _target:
-		visual.rotation.x = -PI / 2.0
+	var visual := ItemModels.instance(&"hornet" if _target else &"puck")
+	if not _target: # Le Palet tourne sur lui-même.
+		visual.create_tween().set_loops().tween_property(visual, "rotation:y", TAU, 0.5).from(0.0)
 	add_child(visual)
 	_face_velocity()
 	reset_physics_interpolation()
