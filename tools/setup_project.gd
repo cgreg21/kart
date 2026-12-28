@@ -14,7 +14,13 @@ func _init() -> void:
 	_setting("display/window/size/viewport_width", 1280)
 	_setting("display/window/size/viewport_height", 720)
 	_setting("display/window/stretch/mode", "canvas_items")
-	_setting("rendering/anti_aliasing/quality/msaa_3d", 2)
+	# Rendu réglé pour un GPU intégré ; mesures dans docs/ARCHITECTURE.md (tools/benchmark.sh).
+	_setting("rendering/renderer/rendering_method", "mobile")
+	_setting("application/config/features", PackedStringArray(["4.8", "Mobile"]))
+	_setting("autoload/RenderScale", "*res://core/render_scale.gd")
+	_setting("rendering/anti_aliasing/quality/msaa_3d", Viewport.MSAA_2X)
+	_setting("rendering/lights_and_shadows/directional_shadow/size", 2048)
+	_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
 	_setting("debug/gdscript/warnings/untyped_declaration", 1)
 
 	# Touches physiques : la position WASD devient ZQSD sur un clavier AZERTY.

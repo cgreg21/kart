@@ -137,3 +137,9 @@ func test_charge_depends_on_stick() -> void:
 		times.append(time)
 	check_near(times[0], stats.charge_thresholds[2] / stats.charge_rate_fast, 0.03, "violet, stick à l'intérieur")
 	check_near(times[1], stats.charge_thresholds[2] / stats.charge_rate_slow, 0.03, "violet, stick neutre")
+
+
+func test_render_scale_caps_3d_height() -> void:
+	var script := load("res://core/render_scale.gd") as GDScript
+	check_near(script.scale_for(720), 1.0, 0.0001, "fenêtre 720p")
+	check_near(script.scale_for(1920) * 1920.0, 900.0, 0.01, "plein écran plafonné")

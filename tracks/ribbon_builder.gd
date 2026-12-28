@@ -200,7 +200,9 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 	body.antigravity = style.antigravity
 	body.collision_layer = KartController.LAYER_TRACK
 	body.collision_mask = 0
-	_add_mesh(body, mesh, _road_material(style))
+	var road := _add_mesh(body, mesh, _road_material(style))
+	if style.shoulder > 0.0:
+		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # Posé au sol : ombre invisible.
 	_add_collision(body, mesh)
 	parent.add_child(body, true)
 
@@ -239,11 +241,12 @@ func _index_grid(tool: SurfaceTool, rows: int, columns: int) -> void:
 				tool.add_index(index)
 
 
-func _add_mesh(body: Node3D, mesh: Mesh, material: Material) -> void:
+func _add_mesh(body: Node3D, mesh: Mesh, material: Material) -> MeshInstance3D:
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh
 	instance.material_override = material
 	body.add_child(instance)
+	return instance
 
 
 func _add_collision(body: Node3D, mesh: Mesh) -> void:

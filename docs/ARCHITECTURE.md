@@ -38,3 +38,19 @@ et un second CSV (`…_replay.csv`) est écrit à côté du premier, dans `user:
 
 `KartVisuals` construit des primitives et ne fait que lire le contrôleur. Un modèle GLB (avant vers -Z, origine au sol,
 quatre roues séparées) peut le remplacer sans toucher au gameplay.
+
+## Performances
+
+Mesures du 2026-12-28 avec `tools/benchmark.sh <rendu> [actuel|details] [--fullscreen]`, GPU Intel ADL-N intégré,
+sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l'échelle du bureau.
+
+| Configuration | Fenêtre 1280×720 | Plein écran |
+|---|---|---|
+| Départ, Forward+ | 67 images/s | non mesuré |
+| Départ, Compatibility | 87 | non mesuré |
+| Allégé, Mobile, sans plafond 3D | 152 | 37 |
+| **Allégé, Mobile, 3D plafonnée à 900 lignes** | **152** | **87** |
+
+- Le GPU est la limite ; la physique coûte 1 à 3 ms.
+- Allègements : MSAA 4x → 2x, halo supprimé, une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.
+- `core/render_scale.gd` plafonne la 3D (`MAX_3D_HEIGHT`) ; l'interface reste à pleine définition.
