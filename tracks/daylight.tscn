@@ -3,6 +3,8 @@
 [ext_resource type="Shader" path="res://tracks/sky.gdshader" id="1"]
 [ext_resource type="Texture2D" path="res://tracks/noise.tres" id="2"]
 
+[ext_resource type="Script" path="res://tracks/daylight.gd" id="3"]
+
 [sub_resource type="ShaderMaterial" id="sky_material"]
 shader = ExtResource("1")
 shader_parameter/noise = ExtResource("2")
@@ -24,6 +26,7 @@ fog_density = 0.00042
 fog_sky_affect = 0.0
 
 [node name="Daylight" type="Node3D"]
+script = ExtResource("3")
 
 [node name="Environment" type="WorldEnvironment" parent="."]
 environment = SubResource("environment")

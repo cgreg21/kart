@@ -6,8 +6,9 @@ var _sound := AudioStreamPlayer.new()
 var _last: Button
 
 
-func _init(width: float = 430.0) -> void:
-	theme = MenuTheme.shared()
+## `compact` : lignes basses, pour les longues listes.
+func _init(width: float = 430.0, compact: bool = false) -> void:
+	theme = MenuTheme.shared(compact)
 	custom_minimum_size.x = width
 	add_child(_sound, false, Node.INTERNAL_MODE_FRONT)
 

@@ -3,8 +3,8 @@ extends MenuList
 ## Options communes au menu principal et à la pause. Tout s'applique aussitôt ; `closed` enregistre.
 
 signal closed
-
-const QUALITIES: Array[String] = ["Fluide", "Équilibrée", "Nette"]
+## Ouvre les graphismes avancés ; le menu qui contient les options s'en charge.
+signal graphics_asked
 
 
 func _init() -> void:
@@ -15,8 +15,9 @@ func _init() -> void:
 	_add_setting("Volume général", "volume", steps, GameSettings.apply_volumes)
 	_add_setting("Moteurs", "engines", steps, GameSettings.apply_volumes)
 	_add_setting("Effets", "effects", steps, GameSettings.apply_volumes)
-	_add_setting("Image 3D", "quality", QUALITIES, func() -> void: GameSettings.apply_quality(get_window()))
-	_add_setting("Plein écran", "fullscreen", ["Non", "Oui"], func() -> void: GameSettings.apply_fullscreen(get_window()))
+	_add_setting("Plein écran", "fullscreen", PackedStringArray(Graphics.CHOICES["fullscreen"]),
+			func() -> void: Graphics.apply_fullscreen(get_window()))
+	add_action("Graphismes avancés", graphics_asked.emit)
 	add_action("Retour", close)
 
 
@@ -29,7 +30,7 @@ func close() -> void:
 func open() -> void:
 	# La fenêtre a pu changer d'état sans passer par ce menu.
 	GameSettings.values.fullscreen = int(get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN])
-	(get_child(4) as MenuChoice).value = GameSettings.values.fullscreen
+	(get_child(3) as MenuChoice).value = GameSettings.values.fullscreen
 	super()
 
 

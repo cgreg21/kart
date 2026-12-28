@@ -17,6 +17,8 @@ func _draw() -> void:
 			_draw_track()
 		MainMenu.Screen.OPTIONS:
 			_heading("OPTIONS")
+		MainMenu.Screen.GRAPHICS:
+			_heading("GRAPHISMES")
 		MainMenu.Screen.LOADING:
 			draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.07, 0.14))
 			text(size / 2.0, "CHARGEMENT…", 40, PAPER, 0.5)

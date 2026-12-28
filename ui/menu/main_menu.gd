@@ -2,7 +2,7 @@ class_name MainMenu
 extends Node3D
 ## Menu principal : mode, puis kart, puis circuit. Le retour suit le chemin inverse.
 
-enum Screen { TITLE, KART, TRACK, OPTIONS, LOADING }
+enum Screen { TITLE, KART, TRACK, OPTIONS, GRAPHICS, LOADING }
 
 const RACE := "res://gameplay/race/race.tscn"
 const GRAND_PRIX := "res://gameplay/race/grand_prix.tscn"
@@ -58,7 +58,10 @@ func _build_lists(layer: CanvasLayer) -> void:
 	track.add_action("Retour", _back)
 	var options := OptionsMenu.new()
 	options.closed.connect(_open.bind(Screen.TITLE))
-	_lists = {Screen.TITLE: title, Screen.KART: kart, Screen.TRACK: track, Screen.OPTIONS: options}
+	options.graphics_asked.connect(_open.bind(Screen.GRAPHICS))
+	var graphics := GraphicsMenu.new()
+	graphics.closed.connect(_open.bind(Screen.OPTIONS))
+	_lists = {Screen.TITLE: title, Screen.KART: kart, Screen.TRACK: track, Screen.OPTIONS: options, Screen.GRAPHICS: graphics}
 	for key: Screen in _lists:
 		var list := _lists[key]
 		layer.add_child(list)
@@ -78,6 +81,8 @@ func _back() -> void:
 			_open(Screen.KART)
 		Screen.OPTIONS:
 			(_lists[Screen.OPTIONS] as OptionsMenu).close()
+		Screen.GRAPHICS:
+			(_lists[Screen.GRAPHICS] as GraphicsMenu).close()
 
 
 func _open(next: Screen) -> void:

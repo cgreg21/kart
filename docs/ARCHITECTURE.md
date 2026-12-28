@@ -47,6 +47,10 @@
 - **Menus** (`ui/menu`) : boutons natifs habillés par `MenuTheme`, donc clavier, manette et souris passent par le focus. `MainMenu` écrit
   `Race.chosen_kart` et `chosen_track`, puis ouvre la scène ; `PauseMenu` sert en course et dans le Physics Lab. `GameSettings` garde les
   réglages et ramène toute valeur aberrante dans ses bornes ; les tests n'y lisent jamais ceux du joueur.
+- **Graphismes** : `Graphics` contient les choix, les préréglages et leur application immédiate. `Daylight` (soleil, ciel) et
+  `RacingCameraRig` s'y abonnent par un groupe, donc un réglage changé en pause se voit tout de suite. `SpeedBlur` déduit le flou du
+  déplacement de la caméra, sous le HUD, en épargnant le kart suivi. Le rendu Mobile ne sait faire ni occlusion ambiante ni reflets
+  à l'écran (vérifié par comparaison d'images) : ils ne sont pas proposés.
 - **Terrain et ciel** : `ground.gdshader` est calé sur le monde, donc bas-côtés, sol et horizon se raccordent. `Scenery.island()` dessine
   le rivage ; la collision du sol reste un simple pavé. Le ciel est fixe : l'animer ferait recalculer ses reflets à chaque image.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :
@@ -90,6 +94,19 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
   Le décor coûte environ 2 ms de GPU. Sans effet mesurable : ciel en demi-définition, niveaux de détail du décor.
   Réserve connue : la qualité « Équilibrée » (810 lignes) rend 4 à 10 images/s, contre une image un peu moins nette.
   L'image remplit désormais un écran 16:10 (1440×900 en 3D au lieu de 1440×810) : 6 à 10 images/s. Le HUD : 2 à 3 images/s.
+- Coût des options graphiques, `tools/benchmark.sh mobile graphismes --fullscreen` : circuit 1, image figée, une option changée à la fois.
+  Référence (valeurs par défaut) : 62 à 64 images/s.
+
+  | Option | Images/s | Option | Images/s |
+  |---|---|---|---|
+  | Résolution « Écran » (3072×1920) | 49 à 51 | Halo léger | 61 |
+  | Netteté Fluide | 71 | Flou de mouvement léger | 61 |
+  | Netteté Équilibrée | 67 | Flou de mouvement fort | 60 |
+  | Netteté Très nette | 59 | Flou du lointain, léger ou fort | 53 |
+  | Sans anticrénelage | 65 | Ombres élevées | 59 |
+  | MSAA 4x | 59 | Couleurs vives | 62 |
+
+  Préréglages : Bas 67, Moyen 66, Élevé 61, Ultra 26 (trop lourd pour ce GPU).
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.
-- Allègements : MSAA 4x → 2x, halo supprimé, une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.
-- `core/render_scale.gd` plafonne la 3D (`GameSettings.HEIGHTS`) ; l'interface reste à pleine définition.
+- Allègements : MSAA 4x → 2x, halo coupé par défaut, une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.
+- `core/render_scale.gd` applique les réglages au lancement et plafonne la 3D (`Graphics.HEIGHTS`) ; l'interface suit la résolution choisie.

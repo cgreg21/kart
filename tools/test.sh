@@ -19,7 +19,7 @@ for code in "$logs"/*.code; do
 	grep -v '^Godot Engine\|^$' "${code%.code}"
 	[ "$(cat "$code")" = 0 ] || status=1
 	# Une erreur de script ne fait pas échouer Godot : on la traite comme un échec.
-	grep -q 'SCRIPT ERROR\|^ERROR' "${code%.code}" && status=1
+	grep -q 'SCRIPT ERROR\|SHADER ERROR\|^ERROR' "${code%.code}" && status=1
 done
 rm -r "$logs"
 exit $status

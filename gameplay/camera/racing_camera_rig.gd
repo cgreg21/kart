@@ -31,6 +31,11 @@ func _ready() -> void:
 	camera.far = 1500.0
 	add_child(camera)
 	camera.make_current()
+	add_to_group("camera_rigs")
+	Graphics.apply_camera(self)
+	var blur := SpeedBlur.new()
+	blur.rig = self
+	add_child(blur)
 	kart.teleported.connect(snap)
 	snap()
 

@@ -91,8 +91,21 @@ au prochain essai ; l'écart en secondes s'affiche en bas à gauche. Supprimer l
 
 ## Options
 
-Volumes (général, moteurs, effets), netteté de la 3D (Fluide 720 lignes, Équilibrée 810, Nette 900) et plein écran, depuis le menu
-principal ou la pause. Tout est gardé dans `user://settings.cfg` ; supprimer ce fichier rétablit les valeurs d'origine.
+Volumes (général, moteurs, effets), plein écran et « Graphismes avancés », depuis le menu principal ou la pause. Chaque réglage
+s'applique aussitôt et est gardé dans `user://settings.cfg` ; supprimer ce fichier rétablit les valeurs d'origine.
+
+| Graphismes avancés | Choix | Par défaut |
+|---|---|---|
+| Préréglage | Bas, Moyen, Élevé, Ultra ; « Personnalisé » dès qu'un réglage s'en écarte | |
+| Résolution | Écran, 1440p, 1080p, 900p, 720p : toute l'image, interface comprise | 1080p |
+| Netteté de la 3D | Fluide (720 lignes), Équilibrée (810), Nette (900), Très nette (1080), Maximale : la 3D seule | Nette |
+| Anticrénelage | Non, FXAA, SMAA, MSAA 2x, MSAA 4x | MSAA 2x |
+| Ombres | Non, Basses, Moyennes, Élevées | Moyennes |
+| Halo lumineux | Non, Léger, Fort | Non |
+| Flou de mouvement | Non, Léger, Fort : le décor file, le kart reste net | Léger |
+| Flou du lointain | Non, Léger, Fort | Non |
+| Couleurs | Naturelles, Vives | Naturelles |
+| Synchro verticale, images/s | Non, Oui | Oui, Non |
 
 ## Sons
 

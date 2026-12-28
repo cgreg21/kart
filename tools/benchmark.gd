@@ -1,11 +1,12 @@
 extends SceneTree
 ## Mesure les images/s en pilotage automatique, sans synchro verticale (fenêtre visible requise).
-##   godot --path . --disable-vsync --script res://tools/benchmark.gd -- [actuel|details]
+##   godot --path . --disable-vsync --script res://tools/benchmark.gd -- [actuel|details|graphismes]
+## « graphismes », avec BENCH_SCENE=race, chiffre chaque option du menu (BENCH_ONLY=glow : une seule).
 ## « details » coupe chaque effet tour à tour pour en connaître le coût.
 
 ## Plus d'une seconde : le moniteur de physique garde le pic du chargement pendant une seconde.
-const WARMUP := 1.5
-const DURATION := 2.6
+var _warmup := 1.5
+var _duration := 2.6
 ## Section de départ, modifiable par BENCH_SECTION. 7 = épingle, avec beaucoup de piste visible.
 var _section := int(OS.get_environment("BENCH_SECTION")) if OS.has_environment("BENCH_SECTION") else 7
 
@@ -67,21 +68,53 @@ func _measure_race() -> void:
 	race.random_seed = 1
 	root.add_child(race)
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	if "graphismes" in OS.get_cmdline_user_args():
+		await _measure_graphics(race)
+		return
 	await create_timer(4.0).timeout
 	await _measure("course, 12 karts")
+
+
+## Coût de chaque réglage graphique sur une même image figée, à pleine vitesse. Rien n'est enregistré.
+func _measure_graphics(race: Race) -> void:
+	_warmup = 0.8
+	_duration = 1.6
+	GameSettings.values = GameSettings.DEFAULTS.duplicate()
+	GameSettings.values.motion_blur = 0
+	while race.manager.time < 10.8:
+		await process_frame
+	paused = true
+	Graphics.apply_all(self)
+	await _measure("référence")
+	var reference := GameSettings.values.duplicate()
+	for change: Array in [["motion_blur", 1], ["glow", 1], ["depth_blur", 1], ["colors", 1], ["shadows", 3],
+			["antialiasing", 0], ["antialiasing", 4], ["quality", 0], ["quality", 1], ["quality", 3],
+			["resolution", 0], ["resolution", 3], ["motion_blur", 2], ["depth_blur", 2], ["preset", 0], ["preset", 1], ["preset", 2], ["preset", 3]]:
+		var key: String = change[0]
+		if OS.has_environment("BENCH_ONLY") and key != OS.get_environment("BENCH_ONLY"):
+			continue
+		if key == "preset":
+			Graphics.use_preset(change[1])
+		else:
+			GameSettings.values[key] = change[1]
+		Graphics.apply_all(self)
+		await _measure("%s : %s" % [key, Graphics.PRESETS[change[1]] if key == "preset" else Graphics.CHOICES[key][change[1]]])
+		GameSettings.values = reference.duplicate()
+	Graphics.apply_all(self)
+	await _measure("référence, à la fin")
 
 
 func _measure(title: String) -> void:
 	if _lab:
 		_lab.go_to_section(_section)
-	await create_timer(WARMUP).timeout
+	await create_timer(_warmup).timeout
 	var frames: Array[float] = []
 	var gpu := 0.0
 	var cpu := 0.0
 	var physics := 0.0
 	var start := Time.get_ticks_usec()
 	var last := start
-	while last - start < DURATION * 1e6:
+	while last - start < _duration * 1e6:
 		await process_frame
 		var now := Time.get_ticks_usec()
 		frames.append((now - last) / 1000.0)
@@ -92,5 +125,5 @@ func _measure(title: String) -> void:
 	var count := frames.size()
 	frames.sort()
 	print("%-20s %5.0f images/s | pire 1 %% : %5.1f ms | GPU %5.2f ms, rendu CPU %5.2f ms, physique %5.2f ms | %d appels" % [
-		title, count / DURATION, frames[int(count * 0.99)], gpu / count, cpu / count, physics / count,
+		title, count / _duration, frames[int(count * 0.99)], gpu / count, cpu / count, physics / count,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)])

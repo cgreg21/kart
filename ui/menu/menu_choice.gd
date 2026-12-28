@@ -9,6 +9,7 @@ const ARROW := 34.0
 ## Place réservée à la valeur, flèches comprises.
 const ROOM := 230.0
 
+## -1 : aucune des valeurs proposées.
 var value: int = 0
 var names: PackedStringArray = []
 var confirms: bool = false
@@ -45,11 +46,12 @@ func step(direction: int) -> void:
 
 func _draw() -> void:
 	var font := get_theme_font("font")
-	var baseline := size.y / 2.0 + 9.0
+	var baseline := size.y / 2.0 + get_theme_font_size("font_size") * 0.34
 	var middle := size.x - ROOM / 2.0
-	var label := names[value]
-	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-	draw_string(font, Vector2(middle - width / 2.0, baseline), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, HudWidget.PAPER)
+	var label := names[value] if value >= 0 else "Personnalisé"
+	var font_size := get_theme_font_size("font_size") - 3
+	var width := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	draw_string(font, Vector2(middle - width / 2.0, baseline), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, HudWidget.PAPER)
 	for side: float in [-1.0, 1.0]:
 		var tip := Vector2(middle + side * (ROOM / 2.0 - ARROW * 0.6), size.y / 2.0)
 		draw_colored_polygon([tip, tip + Vector2(-11.0 * side, -8.0), tip + Vector2(-11.0 * side, 8.0)], HudWidget.PAPER)

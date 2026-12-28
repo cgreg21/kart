@@ -1,10 +1,10 @@
 class_name GameSettings
 ## Réglages du joueur, gardés dans user://settings.cfg. Une valeur absente ou aberrante reprend celle par défaut.
 
-## Hauteur maximale de la 3D selon la qualité choisie (lignes).
-const HEIGHTS: Array[int] = [720, 810, 900]
 const VOLUME_STEPS := 10
-const DEFAULTS: Dictionary[String, int] = {"volume": 10, "engines": 10, "effects": 10, "quality": 2, "fullscreen": 0, "kart": 0, "track": 0, "difficulty": 1}
+const DEFAULTS: Dictionary[String, int] = {"volume": 10, "engines": 10, "effects": 10, "kart": 0, "track": 0, "difficulty": 1,
+	"resolution": 2, "quality": 2, "antialiasing": 3, "shadows": 2, "glow": 0, "motion_blur": 1, "depth_blur": 0, "colors": 0,
+	"fullscreen": 0, "vsync": 1, "show_fps": 0}
 const BUSES: Dictionary[String, StringName] = {"volume": &"Master", "engines": &"Engines", "effects": &"Effects"}
 
 static var path := "user://settings.cfg"
@@ -30,11 +30,9 @@ static func save_file() -> void:
 
 
 static func highest(key: String) -> int:
+	if key in Graphics.CHOICES:
+		return Graphics.CHOICES[key].size() - 1
 	match key:
-		"quality":
-			return HEIGHTS.size() - 1
-		"fullscreen":
-			return 1
 		"difficulty":
 			return Difficulty.NAMES.size() - 1
 		"kart":
@@ -48,15 +46,3 @@ static func apply_volumes() -> void:
 	for key: String in BUSES:
 		# Le carré suit mieux l'oreille qu'une échelle linéaire.
 		AudioServer.set_bus_volume_linear(AudioServer.get_bus_index(BUSES[key]), pow(float(values[key]) / VOLUME_STEPS, 2.0))
-
-
-static func apply_quality(window: Window) -> void:
-	window.scaling_3d_scale = scale_for(window.size.y)
-
-
-static func apply_fullscreen(window: Window) -> void:
-	window.mode = Window.MODE_FULLSCREEN if values.fullscreen else Window.MODE_WINDOWED
-
-
-static func scale_for(window_height: int) -> float:
-	return clampf(float(HEIGHTS[values.quality]) / maxf(window_height, 1.0), 0.25, 1.0)
