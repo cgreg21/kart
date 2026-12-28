@@ -4,8 +4,9 @@ extends Node3D
 ## Un modèle GLB remplacera les meshes en réutilisant les mêmes points d'ancrage.
 
 const LEVEL_COLORS: Array[Color] = [Color(0.8, 0.8, 0.8), Color(0.2, 0.55, 1.0), Color(1.0, 0.5, 0.05), Color(0.75, 0.2, 1.0)]
-const WHEEL_RADIUS := 0.27
 
+## Indice dans KartCatalog. À régler avant l'ajout à la scène.
+@export var model: int = 0
 @export var body_color: Color = Color(0.9, 0.16, 0.14)
 @export var suit_color: Color = Color(0.13, 0.42, 0.75)
 @export_range(0.0, 30.0, 0.5, "suffix:°") var lean_angle: float = 7.0
@@ -18,9 +19,11 @@ var _kart: KartController
 var _paint := PartMesh.material()
 var _chassis: Node3D
 var _wheels: Array[Node3D] = []
+var _wheel_radii: Array[float] = []
 var _sparks: Array[CPUParticles3D] = []
 var _flames: Array[CPUParticles3D] = []
-var _spin: float = 0.0
+## Distance roulée : chaque roue tourne selon son rayon.
+var _rolled: float = 0.0
 var _suspension: float = 0.0
 var _suspension_speed: float = 0.0
 var _lean: float = 0.0
@@ -92,13 +95,13 @@ func _process(delta: float) -> void:
 	_bubbles.emitting = _kart.in_water()
 
 	_wheel_fold = KartMath.damp(_wheel_fold, 1.0 if _kart.gravity.antigravity else 0.0, 9.0, delta)
-	_spin = wrapf(_spin - _kart.forward_speed / WHEEL_RADIUS * delta, 0.0, TAU)
+	_rolled += _kart.forward_speed * delta
 	var steer := -_kart.command.steer * 0.45
 	for i: int in _wheels.size():
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var steering := Basis(Vector3.UP, steer if i < 2 else 0.0)
 		var fold := Basis(Vector3.BACK, side * _wheel_fold * PI / 2.0)
-		_wheels[i].basis = steering * fold * Basis(Vector3.RIGHT, _spin)
+		_wheels[i].basis = steering * fold * Basis(Vector3.RIGHT, -fmod(_rolled / _wheel_radii[i], TAU))
 
 	for spark: CPUParticles3D in _sparks:
 		spark.emitting = drift.is_drifting() and _kart.grounded
@@ -140,63 +143,39 @@ func _build() -> void:
 	_chassis = Node3D.new()
 	add_child(_chassis)
 	var paint := body_color
-	var dark := Color(0.09, 0.09, 0.11)
-	var cream := Color(0.96, 0.92, 0.82)
-	_box(_chassis, Vector3(0.78, 0.2, 1.5), Vector3(0, 0.3, 0.05), dark)
-	_box(_chassis, Vector3(0.62, 0.24, 0.75), Vector3(0, 0.4, -0.62), paint, deg_to_rad(-9.0))
-	_box(_chassis, Vector3(1.02, 0.09, 0.26), Vector3(0, 0.27, -1.02), cream)
-	for side: float in [-1.0, 1.0]:
-		_box(_chassis, Vector3(0.2, 0.26, 0.72), Vector3(side * 0.5, 0.37, 0.12), paint)
-	_box(_chassis, Vector3(0.7, 0.52, 0.16), Vector3(0, 0.62, 0.5), dark, deg_to_rad(14.0))
-	_box(_chassis, Vector3(1.0, 0.06, 0.3), Vector3(0, 0.86, 0.86), paint, deg_to_rad(-8.0))
-	for side: float in [-1.0, 1.0]:
-		_box(_chassis, Vector3(0.05, 0.34, 0.12), Vector3(side * 0.36, 0.68, 0.84), dark)
-
-	# Pilote abstrait.
-	var suit := CapsuleMesh.new()
-	suit.radius = 0.24
-	suit.height = 0.72
-	_mesh(_chassis, suit, Vector3(0, 0.74, 0.18), suit_color)
-	var helmet := SphereMesh.new()
-	helmet.radius = 0.27
-	helmet.height = 0.52
-	_mesh(_chassis, helmet, Vector3(0, 1.22, 0.14), cream)
-	_box(_chassis, Vector3(0.4, 0.15, 0.16), Vector3(0, 1.23, -0.06), dark)
-
-	for z: float in [-0.7, 0.66]:
+	var dark := KartBody.DARK
+	var cream := KartBody.CREAM
+	_parts[_chassis] = PartMesh.new()
+	var body := KartBody.build(model, _parts[_chassis], paint, suit_color)
+	for axle: Array[float] in [body.front, body.rear]:
 		for side: float in [-1.0, 1.0]:
 			var pivot := Node3D.new()
-			pivot.position = Vector3(side * 0.62, WHEEL_RADIUS, z)
+			pivot.position = Vector3(side * axle[0], axle[2], axle[1])
 			add_child(pivot)
 			_wheels.append(pivot)
-			var tyre := CylinderMesh.new()
-			tyre.top_radius = WHEEL_RADIUS
-			tyre.bottom_radius = WHEEL_RADIUS
-			tyre.height = 0.26
-			tyre.radial_segments = 20
-			_mesh(pivot, tyre, Vector3.ZERO, dark, Vector3(0, 0, PI / 2.0))
-			_box(pivot, Vector3(0.28, 0.09, 0.36), Vector3.ZERO, cream) # Rend la rotation visible.
+			_wheel_radii.append(axle[2])
+			_parts[pivot] = PartMesh.new()
+			_parts[pivot].cylinder(axle[2], axle[2], axle[3], Vector3.ZERO, dark, Vector3(0, 0, PI / 2.0), 20)
+			_parts[pivot].box(Vector3(axle[3] + 0.02, axle[2] * 0.33, axle[2] * 1.33), Vector3.ZERO, cream) # Rend la rotation visible.
 
 	_wing = Node3D.new()
 	_wing.position = Vector3(0, 1.75, 0.3)
 	_chassis.add_child(_wing)
+	_parts[_wing] = PartMesh.new()
 	for side: float in [-1.0, 1.0]:
-		_box(_wing, Vector3(1.5, 0.05, 0.85), Vector3(side * 0.75, 0, 0), paint if side < 0.0 else cream)
-		_box(_wing, Vector3(0.05, 0.95, 0.05), Vector3(side * 0.3, -0.5, 0.2), dark)
+		_parts[_wing].box(Vector3(1.5, 0.05, 0.85), Vector3(side * 0.75, 0, 0), paint if side < 0.0 else cream)
+		_parts[_wing].box(Vector3(0.05, 0.95, 0.05), Vector3(side * 0.3, -0.5, 0.2), dark)
 	_shield = _translucent_sphere(1.5, ItemCatalog.COLORS[ItemCatalog.Kind.BUBBLE], 0.3)
 	_wave = _translucent_sphere(1.0, ItemCatalog.COLORS[ItemCatalog.Kind.WAVE], 0.35)
 	_bubbles = _particles(self, Vector3(0, 0.7, 0.9), Vector3(0, 1, 0.6), 0.07, 24, 2.5, 0.8)
 	(_bubbles.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.8, 0.95, 1.0)
 	_bubbles.spread = 40.0
 
+	for exhaust: Vector3 in body.exhausts:
+		_parts[_chassis].cylinder(0.06, 0.08, 0.34, exhaust, dark, Vector3(PI / 2.0, 0, 0), 12)
+		_flames.append(_particles(_chassis, exhaust + Vector3(0, 0, 0.2), Vector3(0, 0.05, 1), 0.16, 26, 6.0, 0.16))
 	for side: float in [-1.0, 1.0]:
-		var pipe := CylinderMesh.new()
-		pipe.top_radius = 0.08
-		pipe.bottom_radius = 0.06
-		pipe.height = 0.34
-		_mesh(_chassis, pipe, Vector3(side * 0.24, 0.46, 0.88), dark, Vector3(PI / 2.0, 0, 0))
-		_flames.append(_particles(_chassis, Vector3(side * 0.24, 0.46, 1.08), Vector3(0, 0.05, 1), 0.16, 26, 6.0, 0.16))
-		_sparks.append(_particles(self, Vector3(side * 0.62, 0.08, 0.86), Vector3(side * 0.5, 0.75, 1), 0.07, 22, 4.0, 0.3))
+		_sparks.append(_particles(self, Vector3(side * body.rear[0], 0.08, body.rear[1] + 0.2), Vector3(side * 0.5, 0.75, 1), 0.07, 22, 4.0, 0.3))
 
 
 func _translucent_sphere(radius: float, color: Color, alpha: float) -> MeshInstance3D:
@@ -243,19 +222,6 @@ func _particles(parent: Node3D, at: Vector3, direction: Vector3, size: float, am
 	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(particles)
 	return particles
-
-
-func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color, pitch: float = 0.0) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	_mesh(parent, mesh, at, color, Vector3(pitch, 0, 0))
-
-
-## Ajoute une primitive colorée au mesh unique de `parent`.
-func _mesh(parent: Node3D, mesh: PrimitiveMesh, at: Vector3, color: Color, turn: Vector3 = Vector3.ZERO) -> void:
-	if parent not in _parts:
-		_parts[parent] = PartMesh.new()
-	_parts[parent].add(mesh, at, color, turn)
 
 
 ## Un seul appel de rendu par groupe mobile : indispensable avec douze karts.

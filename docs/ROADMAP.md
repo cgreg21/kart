@@ -10,7 +10,7 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, Grand Prix. Reste : personnalisation |
+| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, Grand Prix, six karts. Reste : personnalisation par pièces |
 | 10 | Assets définitifs | À faire |
 | 11 | Menus et interface | À faire |
 | 12 | Multijoueur et optimisation | À faire |
@@ -69,6 +69,12 @@ Quatre courses simulées de 3 tours (graines 1 à 4), joueur remplacé par l'IA 
 
 Les boîtes reviennent en 1,5 s : à 4 s, le peloton les vidait avant le passage du dernier.
 
+## Équilibre des karts
+
+- Seul en piste, sans objet (`tests/test_karts.gd`) : 3,5 % au plus entre le plus rapide (Flèche) et le plus lent (Puce).
+- En course avec objets, quatre courses simulées de 2 tours, deux karts de chaque : rang moyen de 4,8 (Flèche) à 8,3 (Mastoc)
+  sur 12. L'échantillon est petit : l'incertitude est d'environ ± 1,2 place.
+
 ## Raccourcis
 
 Mesures de `tests/test_shortcuts.gd`, pilotage automatique, même tronçon par la route et par le chemin :
@@ -87,6 +93,7 @@ Mesures de `tests/test_shortcuts.gd`, pilotage automatique, même tronçon par l
 - L'IA garde une voie fixe : elle n'esquive pas les autres karts et n'a pas de niveaux de difficulté.
 - Un record de contre-la-montre reste valable après un changement de réglages, même si la conduite est devenue plus rapide.
 - Le fantôme ne montre ni étincelles ni flammes.
+- Le kart choisi n'est pas mémorisé entre deux lancements.
 - L'IA ne vise pas les boîtes et n'évite pas les pièges.
 - Le Grand Prix n'a que deux manches et n'est pas sauvegardé.
 - Pas de son.

@@ -27,6 +27,7 @@ var _done: bool = false
 func _ready() -> void:
 	process_physics_priority = 20 # Après RaceManager.
 	run.track_length = race.builder.distances[-1]
+	run.model = race.viewed.model
 	race.viewed.kart.items.held.resize(TURBINES)
 	race.viewed.kart.items.held.fill(ItemCatalog.Kind.TURBINE)
 	best = GhostRecording.load_from(race.ghost_path, run.track_length, race.laps)
@@ -89,6 +90,7 @@ func _create_ghost() -> void:
 	_ghost = (preload("res://gameplay/kart/kart.tscn") as PackedScene).instantiate() as KartController
 	_ghost_visuals = _ghost.get_node("Visuals") as KartVisuals
 	_ghost_visuals.translucent = true
+	_ghost_visuals.model = best.model
 	_ghost.collision_layer = 0
 	_ghost.collision_mask = 0
 	race.add_child(_ghost)

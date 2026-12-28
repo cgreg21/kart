@@ -28,6 +28,8 @@
   `KartController.take_hit()`, qui tient compte de la bulle et du répit. L'IA les utilise par `KartCommand`, comme le joueur.
 - **Circuits et Grand Prix** : `TrackCatalog` liste les circuits ; en ajouter un suffit pour qu'il entre dans le Grand Prix.
   `GrandPrix.current` garde points et grille quand la scène de course se recharge.
+- **Karts** : `KartCatalog` déduit un `KartStats` par kart à partir du réglage de base et de niveaux de 1 à 20 ; `KartBody`
+  dessine la silhouette. L'encombrement physique est le même pour tous.
 - **Raccourcis** : `RibbonBuilder.add_shortcut` relie deux points du tracé et ouvre les murs. `RouteTracker` convertit la position
   sur le chemin en position sur la piste : classement, tours et réapparitions n'ont pas à les connaître.
 - **Décor** : `Scenery` place des modèles provisoires sans collision, un `MultiMesh` par modèle, toujours aux mêmes endroits.
@@ -65,7 +67,7 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
 | Allégé, Mobile, sans plafond 3D | 152 | 37 |
 | **Allégé, Mobile, 3D plafonnée à 900 lignes** | **152** | **87** |
 
-- Course à 12 karts avec décor, plein écran : 87 images/s sur Circuit 1, 84 sur Lagune.
+- Course à 12 karts avec décor, plein écran : 84 à 90 images/s sur les deux circuits.
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.
 - Allègements : MSAA 4x → 2x, halo supprimé, une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.
 - `core/render_scale.gd` plafonne la 3D (`MAX_3D_HEIGHT`) ; l'interface reste à pleine définition.

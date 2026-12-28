@@ -13,6 +13,8 @@ const ANTIGRAVITY := 2
 var time: float = 0.0
 var lap_times: PackedFloat32Array = []
 var track_length: float = 0.0
+## Indice dans KartCatalog.
+var model: int = 0
 
 var _data: PackedFloat32Array = []
 
@@ -58,7 +60,7 @@ func save(path: String) -> void:
 	if file == null:
 		push_warning("Fantôme non enregistré : %s" % error_string(FileAccess.get_open_error()))
 		return
-	file.store_var({"version": VERSION, "time": time, "laps": lap_times, "track_length": track_length, "data": _data})
+	file.store_var({"version": VERSION, "time": time, "laps": lap_times, "track_length": track_length, "model": model, "data": _data})
 
 
 ## Retourne null si le fichier manque, est illisible ou correspond à un autre parcours.
@@ -74,6 +76,7 @@ static func load_from(path: String, expected_length: float, laps: int) -> GhostR
 	ghost.time = content.time
 	ghost.lap_times = content.laps
 	ghost.track_length = content.track_length
+	ghost.model = clampi(content.get("model", 0), 0, KartCatalog.NAMES.size() - 1) # Absent des premiers fantômes.
 	ghost._data = content.data
 	return ghost
 

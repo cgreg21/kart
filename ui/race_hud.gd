@@ -50,8 +50,7 @@ func _process(delta: float) -> void:
 	_lap.text = "Tour %d/%d   %s%s" % [clampi(racer.tracker.lap + 1, 1, race.manager.laps), race.manager.laps,
 		_time(racer.finish_time if racer.has_finished() else race.manager.time), "   PAUSE" if get_tree().paused else ""]
 	if race.manager.state == RaceManager.State.COUNTDOWN:
-		_lap.text = "%s\n%s" % [TrackCatalog.NAMES[race.track], "Grand Prix, manche %d/%d" % [race.track + 1, TrackCatalog.NAMES.size()] \
-				if race.grand_prix else "Page ↓ : autre circuit"]
+		_lap.text = _describe_choices()
 	_speed.text = "%d km/h" % roundi(absf(kart.forward_speed) * 3.6)
 	_charge.visible = kart.drift.is_drifting()
 	_charge.max_value = kart.stats.charge_thresholds[-1]
@@ -63,6 +62,17 @@ func _process(delta: float) -> void:
 	_results.visible = race.manager.state == RaceManager.State.FINISHED
 	if _results.visible:
 		_results.text = _describe_results()
+
+
+## Circuit et kart, avec leurs touches tant qu'il n'y a pas de menu.
+func _describe_choices() -> String:
+	var lines: PackedStringArray = [TrackCatalog.NAMES[race.track] + ("   Grand Prix, manche %d/%d" % [race.track + 1, TrackCatalog.NAMES.size()] \
+			if race.grand_prix else "   (Page ↓ : autre circuit)"), ""]
+	lines.append(KartCatalog.NAMES[race.viewed.model] + ("   (Page ↑ : autre kart)" if race.can_change_kart() else ""))
+	for i: int in KartCatalog.STATS.size():
+		var filled := roundi(KartCatalog.LEVELS[race.viewed.model][i] / 2.0)
+		lines.append("%-13s %s%s" % [KartCatalog.STATS[i], "●".repeat(filled), "○".repeat(10 - filled)])
+	return "\n".join(lines)
 
 
 ## Contre la montre, l'écart avec le fantôme remplace la place.

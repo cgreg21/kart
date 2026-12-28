@@ -24,6 +24,8 @@ const RESULTS_PATH := "user://results.jsonl"
 
 ## Circuit choisi en jeu ; survit au rechargement de la scène.
 static var chosen_track: int = -1
+## Kart du joueur, indice dans KartCatalog.
+static var chosen_kart: int = 0
 
 var builder: RibbonBuilder
 var manager := RaceManager.new()
@@ -86,7 +88,7 @@ func _save_result() -> void:
 	var file := FileAccess.open(RESULTS_PATH, FileAccess.READ_WRITE if FileAccess.file_exists(RESULTS_PATH) else FileAccess.WRITE)
 	file.seek_end()
 	file.store_line(JSON.stringify({"mode": "contre-la-montre" if time_trial else "grand prix" if grand_prix else "course",
-		"track": TrackCatalog.IDS[track], "date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
+		"track": TrackCatalog.IDS[track], "kart": KartCatalog.NAMES[viewed.model], "date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
 		"rank": viewed.rank, "lap": viewed.tracker.lap + 1, "time": snappedf(manager.time, 0.01),
 		"best_time": snappedf(manager.racers.map(func(r: Racer) -> float: return r.finish_time if r.has_finished() else INF).min(), 0.01) if viewed.has_finished() else null,
 		"hits": _hits, "respawns": viewed.respawns, "fps": Engine.get_frames_per_second()}))
@@ -103,10 +105,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("debug_next_section") and not grand_prix and manager.state != RaceManager.State.RACING:
 		chosen_track = (track + 1) % TrackCatalog.BUILDERS.size()
 		get_tree().reload_current_scene()
+	elif event.is_action_pressed("debug_prev_section") and can_change_kart():
+		chosen_kart = (chosen_kart + 1) % KartCatalog.NAMES.size()
+		get_tree().reload_current_scene()
 	elif event.is_action_pressed("debug_switch_scene"):
 		GrandPrix.current = null
 		get_tree().change_scene_to_file("res://tracks/physics_lab/physics_lab.tscn" if time_trial else \
 				"res://gameplay/race/time_trial.tscn" if grand_prix else "res://gameplay/race/grand_prix.tscn")
+
+
+## Hors course ; en Grand Prix, seulement avant la première manche.
+func can_change_kart() -> bool:
+	if grand_prix and (manager.state == RaceManager.State.FINISHED or not GrandPrix.current.grid.is_empty()):
+		return false
+	return manager.state != RaceManager.State.RACING
 
 
 ## Attribue les points de la manche. Vrai s'il faut recharger la scène (manche suivante ou nouveau Grand Prix).
@@ -139,6 +151,9 @@ func _create_racers() -> Array[Racer]:
 		racer.is_player = with_player and i == 0
 		racer.kart = (preload("res://gameplay/kart/kart.tscn") as PackedScene).instantiate() as KartController
 		var visuals := racer.kart.get_node("Visuals") as KartVisuals
+		racer.model = chosen_kart if racer.is_player else i % KartCatalog.NAMES.size()
+		racer.kart.stats = KartCatalog.stats(racer.model)
+		visuals.model = racer.model
 		visuals.body_color = COLORS[i % COLORS.size()]
 		visuals.suit_color = COLORS[(i + 4) % COLORS.size()]
 		racer.ai = AIController.new()

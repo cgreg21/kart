@@ -7,6 +7,8 @@ var kart: KartController
 var tracker: RouteTracker
 var ai: AIController
 var is_player: bool = false
+## Indice dans KartCatalog.
+var model: int = 0
 var rank: int = 1
 ## Négatif tant que l'arrivée n'est pas franchie.
 var finish_time: float = -1.0

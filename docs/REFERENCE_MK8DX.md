@@ -35,6 +35,23 @@ Le niveau 10 des tables sert de base, sauf mention contraire. Un taux `k` par im
 
 Durées données par un tutoriel de Nintendo, selon le wiki : 0,621, 1,674 et 2,633 s. Elles varient avec les statistiques du kart.
 
+Écarts entre karts, niveaux 1, 10 et 20 de la même page. Le projet n'en reprend que les rapports au niveau 10, interpolés
+entre ces trois points et appliqués à ses propres réglages :
+
+| Statistique | Niveau 1 | Niveau 10 | Niveau 20 |
+|---|---|---|---|
+| Vitesse au sol (150cc, sans pièce) | 7,525 | 7,75 | 8,00 |
+| Accélération relative | 0,0055 | 0,01 | 0,016 |
+| Plafond d'accélération | 0,035 | 0,08 | 0,13 |
+| Masse à pleine vitesse | 10 | 29 | 80 |
+| Braquage | 0,0065 | 0,011 | 0,014 |
+| Braquage en dérapage | 0,0145 | 0,019 | 0,022 |
+| Durée des mini-turbos (images) | 21, 72, 123 | 30, 90, 150 | 40, 110, 180 |
+| Vitesse des mini-turbos | × 1,055 | × 1,10 | × 1,15 |
+| Seuils de charge | 280, 590, 900 | 256, 542, 828 | 200, 430, 660 |
+
+La répartition des niveaux entre les six karts est propre au projet.
+
 Grand Prix (douze participants) :
 
 - barème 15, 12, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, selon le [Mario Kart Racing Wiki](https://mariokart.fandom.com/wiki/Mario_Kart_8_Deluxe) ;

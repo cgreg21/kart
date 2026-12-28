@@ -31,8 +31,22 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Replacer le kart ; recommencer en contre-la-montre | R | Back |
 | Section suivante, précédente (Physics Lab) | Page ↓, Page ↑ | Croix ↑, ↓ |
 | Changer de circuit, avant le départ ou après l'arrivée | Page ↓ | Croix ↑ |
+| Changer de kart, avant le départ ou après l'arrivée | Page ↑ | Croix ↓ |
 
 Développement : F1 télémétrie, F2, F3, F4, F7 variantes de vitesse, boost, caméra et accélération, F5 enregistrer, F6 rejouer, F8 pilote automatique.
+
+## Karts
+
+| Kart | Caractère | Vitesse | Accélération | Poids | Maniabilité | Mini-turbo |
+|---|---|---|---|---|---|---|
+| Comète | Équilibré | 10 | 10 | 10 | 10 | 10 |
+| Flèche | Monoplace rapide, lente à relancer | 15 | 5 | 11 | 6 | 6 |
+| Puce | Très vive, légère, lente en ligne droite | 6 | 18 | 3 | 17 | 14 |
+| Mastoc | Lourd et rapide, tourne large | 15 | 8 | 19 | 5 | 8 |
+| Rafale | Faite pour le dérapage | 9 | 9 | 8 | 13 | 17 |
+| Dune | Tout-terrain qui se relance bien | 10 | 15 | 14 | 11 | 9 |
+
+Niveaux de 1 à 20. En Grand Prix, le kart se choisit avant la première manche.
 
 ## Objets
 
