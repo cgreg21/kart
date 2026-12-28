@@ -4,7 +4,7 @@ class_name GameSettings
 ## Hauteur maximale de la 3D selon la qualité choisie (lignes).
 const HEIGHTS: Array[int] = [720, 810, 900]
 const VOLUME_STEPS := 10
-const DEFAULTS: Dictionary[String, int] = {"volume": 10, "engines": 10, "effects": 10, "quality": 2, "fullscreen": 0, "kart": 0, "track": 0}
+const DEFAULTS: Dictionary[String, int] = {"volume": 10, "engines": 10, "effects": 10, "quality": 2, "fullscreen": 0, "kart": 0, "track": 0, "difficulty": 1}
 const BUSES: Dictionary[String, StringName] = {"volume": &"Master", "engines": &"Engines", "effects": &"Effects"}
 
 static var path := "user://settings.cfg"
@@ -35,6 +35,8 @@ static func highest(key: String) -> int:
 			return HEIGHTS.size() - 1
 		"fullscreen":
 			return 1
+		"difficulty":
+			return Difficulty.NAMES.size() - 1
 		"kart":
 			return KartCatalog.NAMES.size() - 1
 		"track":

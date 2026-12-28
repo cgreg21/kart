@@ -44,9 +44,13 @@ func step(delta: float, command: KartCommand) -> void:
 	_was_pressed = command.use_item
 
 
+func can_pick_up() -> bool:
+	return roulette <= 0.0 and held.size() < SLOTS
+
+
 ## Lance le tirage si un emplacement est libre.
 func pick_up() -> void:
-	if roulette <= 0.0 and held.size() < SLOTS:
+	if can_pick_up():
 		roulette = ROULETTE_TIME
 		picked_up.emit()
 

@@ -68,6 +68,12 @@ Une boîte donne un objet tiré selon la place ; on peut en porter deux.
 
 Chaque course jouée ajoute une ligne à `user://results.jsonl` (place, temps, chocs reçus, images/s). Rien n'est envoyé.
 
+## Difficulté
+
+Facile, Normal ou Difficile, à côté du choix du kart. Les adversaires gardent la même physique et les mêmes objets que le joueur ;
+changent leur rythme, leur départ, leur délai pour utiliser un objet, et leur aptitude à voir les pièges. En Facile, ils ne
+cherchent pas les boîtes et ignorent les raccourcis.
+
 ## Raccourcis
 
 Deux chemins de terre par circuit, signalés par une pancarte en bois à flèche jaune. La terre freine : sans boost, on n'y gagne

@@ -32,7 +32,7 @@ func add_choice(label: String, names: PackedStringArray, value: int, changed: Ca
 ## Montre la liste et rend le focus à la dernière ligne utilisée.
 func open() -> void:
 	show()
-	(_last if _last else get_child(0) as Button).grab_focus()
+	(_last if _last and _last.visible else get_child(0) as Button).grab_focus()
 
 
 func _add(row: Button, label: String, action: Callable) -> Button:

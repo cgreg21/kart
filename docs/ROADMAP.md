@@ -69,6 +69,19 @@ Quatre courses simulées de 3 tours (graines 1 à 4), joueur remplacé par l'IA 
 
 Les boîtes reviennent en 1,5 s : à 4 s, le peloton les vidait avant le passage du dernier.
 
+## Niveaux de difficulté
+
+24 courses simulées de 2 tours (deux circuits, deux graines). Le « pilote » remplace le joueur : parti dernier, sans départ
+accéléré, il roule à 100 % ou 93 % de la vitesse possible. Valeurs estimées, faute de courses humaines en nombre suffisant.
+
+| Niveau | Places à 100 % | Places à 93 % | Meilleur adversaire |
+|---|---|---|---|
+| Facile | 1, 1, 1, 7 | 6, 9, 9, 10 | 111 à 114 s |
+| Normal | 1, 3, 3, 7 | 9, 11, 11, 12 | 107 à 109 s |
+| Difficile | 8, 11, 11, 12 | 12, 12, 12, 12 | 104 s |
+
+Aucune réapparition. Avant l'ajout des niveaux, les adversaires roulaient à 100 %, comme en Difficile.
+
 ## Équilibre des karts
 
 - Seul en piste, sans objet (`tests/test_karts.gd`) : 3,5 % au plus entre le plus rapide (Flèche) et le plus lent (Puce).
@@ -90,10 +103,9 @@ Mesures de `tests/test_shortcuts.gd`, pilotage automatique, même tronçon par l
 
 - Pas de demi-tour sur place ni d'assistance à la direction.
 - Pas d'interface pour reconfigurer les touches : passer par l'InputMap de l'éditeur.
-- L'IA garde une voie fixe : elle n'esquive pas les autres karts et n'a pas de niveaux de difficulté.
+- L'IA n'esquive pas les autres karts.
 - Un record de contre-la-montre reste valable après un changement de réglages, même si la conduite est devenue plus rapide.
 - Le fantôme ne montre ni étincelles ni flammes.
-- L'IA ne vise pas les boîtes et n'évite pas les pièges.
 - Le Grand Prix n'a que deux manches et n'est pas sauvegardé.
 - Défaut de Godot 4.8 : à des milliers d'images/s, changer le volume d'un son 3D peut faire planter le fil audio. Vu une fois dans les tests
   accélérés, reproduit hors du jeu. Les tests ne gardent donc le son que dans `test_audio`. Jamais vu à cadence normale, mais pas exclu.

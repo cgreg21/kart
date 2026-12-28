@@ -11,6 +11,7 @@ var _time: float = 0.0
 
 
 func _ready() -> void:
+	add_to_group("item_boxes")
 	collision_layer = 0
 	collision_mask = KartController.LAYER_KARTS
 	var shape := SphereShape3D.new()

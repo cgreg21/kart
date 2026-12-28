@@ -37,9 +37,9 @@ func _heading(title: String) -> void:
 
 func _draw_kart() -> void:
 	var model := GameSettings.values.kart
-	slab(Rect2(54, 352, 440, 190), INK, ACCENT)
-	text(Vector2(112, 388), KartCatalog.TAGLINES[model], 19)
-	stat_bars(Vector2(104, 420), model)
+	slab(Rect2(54, 408, 440, 190), INK, ACCENT)
+	text(Vector2(112, 444), KartCatalog.TAGLINES[model], 19)
+	stat_bars(Vector2(104, 476), model)
 
 
 func _draw_track() -> void:

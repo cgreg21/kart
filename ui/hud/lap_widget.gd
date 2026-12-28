@@ -22,9 +22,9 @@ func _draw_choices() -> void:
 	slab(Rect2(16, 16, 372, 58), INK, ACCENT)
 	text(Vector2(44, 42), TrackCatalog.NAMES[race.track].to_upper(), 25)
 	if race.grand_prix:
-		text(Vector2(40, 63), "GRAND PRIX  ·  MANCHE %d/%d" % [race.track + 1, TrackCatalog.NAMES.size()], 14, ACCENT, 0.0, 0)
+		text(Vector2(40, 63), "GRAND PRIX  ·  MANCHE %d/%d  ·  %s" % [race.track + 1, TrackCatalog.NAMES.size(), Difficulty.NAMES[Race.chosen_difficulty].to_upper()], 14, ACCENT, 0.0, 0)
 	else:
-		text(Vector2(40, 63), "CONTRE-LA-MONTRE" if race.time_trial else "COURSE  ·  %d TOURS" % race.manager.laps, 14, ACCENT, 0.0, 0)
+		text(Vector2(40, 63), "CONTRE-LA-MONTRE" if race.time_trial else "COURSE  ·  %d TOURS  ·  %s" % [race.manager.laps, Difficulty.NAMES[Race.chosen_difficulty].to_upper()], 14, ACCENT, 0.0, 0)
 	slab(Rect2(16, 84, 372, 172), INK, race.viewed.color)
 	text(Vector2(68, 116), KartCatalog.NAMES[race.viewed.model].to_upper(), 27, race.viewed.color.lightened(0.45))
 	stat_bars(Vector2(62, 142), race.viewed.model)

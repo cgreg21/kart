@@ -39,6 +39,8 @@ func test_shortcuts_pay_only_with_a_turbine() -> void:
 		race.laps = 99
 		race.random_seed = 1
 		add_child(race)
+		race.manager.skill = Difficulty.level(Difficulty.Level.HARD) # Plein gaz.
+		race.viewed.ai.skill.seeks_boxes = false # Un détour vers une boîte fausserait la mesure.
 		while race.manager.state != RaceManager.State.RACING:
 			await ticks(1)
 		for shortcut: RibbonBuilder.Cut in race.builder.shortcuts:

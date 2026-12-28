@@ -24,6 +24,7 @@
 - **Course** : `RaceManager` gère grille, départ, tours, classement et réapparitions ; `KartContacts` traite chocs et
   aspiration par paires, sans collision physique entre karts. `RouteTracker` donne la progression de chacun.
 - **IA** : `AIController` est une `CommandSource` comme les autres ; elle conduit avec la même physique que le joueur.
+  `Difficulty` ne règle que ses décisions. Dix fois par seconde, elle choisit sa voie : éviter un piège, sinon viser une boîte.
 - **Objets** : `ItemCatalog` décrit les tirages, `ItemController` porte et utilise les objets d'un kart. Tout choc passe par
   `KartController.take_hit()`, qui tient compte de la bulle et du répit. L'IA les utilise par `KartCommand`, comme le joueur.
 - **Circuits et Grand Prix** : `TrackCatalog` liste les circuits ; en ajouter un suffit pour qu'il entre dans le Grand Prix.

@@ -24,6 +24,8 @@ const RESULTS_PATH := "user://results.jsonl"
 
 ## Circuit choisi dans le menu ; survit au rechargement de la scène.
 static var chosen_track: int = -1
+## Niveau des adversaires.
+static var chosen_difficulty: Difficulty.Level = Difficulty.Level.NORMAL
 ## Kart du joueur, indice dans KartCatalog.
 static var chosen_kart: int = 0
 
@@ -58,6 +60,7 @@ func _ready() -> void:
 	builder = TrackCatalog.build(track, self, not time_trial)
 	manager.builder = builder
 	manager.laps = laps
+	manager.skill = Difficulty.level(chosen_difficulty)
 	add_child(manager)
 	add_child(player_input)
 	manager.prepare(_create_racers(), random_seed if random_seed != 0 else randi_range(1, 1000000))
@@ -92,7 +95,7 @@ func _save_result() -> void:
 	var file := FileAccess.open(RESULTS_PATH, FileAccess.READ_WRITE if FileAccess.file_exists(RESULTS_PATH) else FileAccess.WRITE)
 	file.seek_end()
 	file.store_line(JSON.stringify({"mode": "contre-la-montre" if time_trial else "grand prix" if grand_prix else "course",
-		"track": TrackCatalog.IDS[track], "kart": KartCatalog.NAMES[viewed.model], "date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
+		"difficulty": Difficulty.NAMES[chosen_difficulty], "track": TrackCatalog.IDS[track], "kart": KartCatalog.NAMES[viewed.model], "date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
 		"rank": viewed.rank, "lap": viewed.tracker.lap + 1, "time": snappedf(manager.time, 0.01),
 		"best_time": snappedf(manager.racers.map(func(r: Racer) -> float: return r.finish_time if r.has_finished() else INF).min(), 0.01) if viewed.has_finished() else null,
 		"hits": _hits, "respawns": viewed.respawns, "fps": Engine.get_frames_per_second()}))

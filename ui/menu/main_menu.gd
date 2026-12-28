@@ -19,6 +19,7 @@ var _scene: String = RACE
 var _stage := KartStage.new()
 var _card := MenuCard.new()
 var _map := TrackMap.new()
+var _difficulty: MenuChoice
 var _lists: Dictionary[Screen, MenuList] = {}
 
 
@@ -47,6 +48,8 @@ func _build_lists(layer: CanvasLayer) -> void:
 	title.add_action("Quitter", func() -> void: get_tree().quit())
 	var kart := MenuList.new()
 	kart.add_choice("Kart", KartCatalog.NAMES, GameSettings.values.kart, _on_kart_changed, _on_kart_confirmed)
+	_difficulty = kart.add_choice("Difficulté", Difficulty.NAMES, GameSettings.values.difficulty,
+			func(level: int) -> void: GameSettings.values.difficulty = level)
 	kart.add_action("Continuer", _on_kart_confirmed)
 	kart.add_action("Retour", _back)
 	var track := MenuList.new()
@@ -91,6 +94,7 @@ func _open(next: Screen) -> void:
 
 func _choose(scene: String) -> void:
 	_scene = scene
+	_difficulty.visible = scene != TIME_TRIAL # Seul en piste : pas d'adversaires.
 	_open(Screen.KART)
 
 
@@ -120,6 +124,7 @@ func _launch(scene: String) -> void:
 	GameSettings.save_file()
 	Race.chosen_kart = GameSettings.values.kart
 	Race.chosen_track = GameSettings.values.track
+	Race.chosen_difficulty = GameSettings.values.difficulty as Difficulty.Level
 	GrandPrix.current = null
 	_open(Screen.LOADING)
 	# Le chargement fige l'image : on laisse d'abord s'afficher l'écran d'attente.

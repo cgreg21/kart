@@ -2,6 +2,8 @@ class_name Racer
 extends RefCounted
 ## Un participant : kart, progression et résultat.
 
+const NOWHERE := -1000000
+
 var name: String
 var kart: KartController
 var tracker: RouteTracker
@@ -17,6 +19,15 @@ var respawns: int = 0
 ## Durée d'appui sur l'accélérateur avant le signal de départ.
 var start_hold: float = 0.0
 var stuck_time: float = 0.0
+## Meilleure progression atteinte, et temps passé sans la dépasser.
+var furthest: int = NOWHERE
+var idle_time: float = 0.0
+
+
+## Après une téléportation, la progression repart du nouveau point.
+func forget_progress() -> void:
+	furthest = NOWHERE
+	idle_time = 0.0
 
 
 ## Distance de classement, en échantillons de piste. Négative avant la ligne au premier tour.

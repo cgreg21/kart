@@ -3,6 +3,15 @@ extends CommandSource
 ## Pilote automatique : vise un point du tracé et dérape dans les virages serrés.
 ## Avec les valeurs par défaut il valide la piste ; en course, RaceManager règle voie et rythme.
 
+## Portée du regard (m), rafraîchi dix fois par seconde.
+const SIGHT := Vector2(4.0, 45.0)
+const LOOK_INTERVAL := 0.1
+## Une boîte trop décalée de la trajectoire ne vaut pas l'écart (m).
+const BOX_REACH := 5.0
+## Marge laissée au centre d'un piège (m), et vitesse de changement de voie (m/s).
+const TRAP_MARGIN := 2.8
+const SWERVE_SPEED := 9.0
+
 var kart: KartController
 var tracker: RouteTracker
 @export var use_drift: bool = true
@@ -11,10 +20,17 @@ var tracker: RouteTracker
 ## Part de la vitesse maximale recherchée.
 @export_range(0.5, 1.0, 0.01) var pace: float = 1.0
 
+var skill := Difficulty.level(Difficulty.Level.NORMAL)
 ## Raccourcis pris quand une Turbine est prête.
 var use_shortcuts: bool = true
 var detour: RibbonBuilder.Cut
 
+## Voie suivie en ce moment : `lane`, une boîte à prendre ou un écart devant un piège.
+var line: float = 0.0
+var _goal: float = 0.0
+var _look_time: float = 0.0
+## Pièges déjà aperçus -> vu à temps ou non.
+var _noticed: Dictionary[int, bool] = {}
 var _drifting: bool = false
 var _item_delay: float = 2.0
 var random := RandomNumberGenerator.new()
@@ -22,6 +38,11 @@ var random := RandomNumberGenerator.new()
 
 func fill(command: KartCommand, delta: float) -> void:
 	_update_detour()
+	_look_time -= delta
+	if _look_time <= 0.0:
+		_look_time = LOOK_INTERVAL
+		_goal = _choose_line()
+	line = move_toward(line, _goal, SWERVE_SPEED * delta)
 	var speed := maxf(kart.forward_speed, 0.0)
 	var near := _angle_to(8.0 + speed * 0.35)
 	var far := _angle_to(12.0 + speed * 0.9)
@@ -47,6 +68,48 @@ func fill(command: KartCommand, delta: float) -> void:
 func reset() -> void:
 	_drifting = false
 	detour = null
+	line = lane
+	_goal = lane
+
+
+## Voie à suivre : éviter un piège passe avant prendre une boîte.
+func _choose_line() -> float:
+	if detour:
+		return lane
+	var wanted := lane
+	if skill.seeks_boxes and kart.items.can_pick_up():
+		var closest := BOX_REACH
+		for box: Node in get_tree().get_nodes_in_group("item_boxes"):
+			var place := _on_track(box as Node3D)
+			if (box as Node3D).visible and is_finite(place) and absf(place - line) < closest:
+				closest = absf(place - line)
+				wanted = place
+	for trap: Node in get_tree().get_nodes_in_group("traps"):
+		var place := _on_track(trap as Node3D)
+		if is_finite(place) and absf(place - wanted) < TRAP_MARGIN and _notices(trap):
+			var side := 1.0 if wanted >= place else -1.0
+			var room := tracker.builder.segments[tracker.segment_index()].style.width / 2.0 - 1.5
+			if absf(place + side * TRAP_MARGIN) > room:
+				side = -side
+			wanted = place + side * TRAP_MARGIN
+	return wanted
+
+
+func _notices(trap: Node) -> bool:
+	var id := trap.get_instance_id()
+	if id not in _noticed:
+		_noticed[id] = random.randf() < skill.vigilance
+	return _noticed[id]
+
+
+## Écart latéral (m) d'un objet à l'axe de la piste, ou INF s'il n'est pas en vue.
+func _on_track(object: Node3D) -> float:
+	var offset := object.global_position - kart.global_position
+	if offset.length_squared() > SIGHT.y * SIGHT.y or offset.dot(kart.forward()) < SIGHT.x:
+		return INF
+	var sample := tracker.builder.samples[tracker.distance_ahead(tracker.index, offset.dot(kart.forward()))]
+	var local := sample.affine_inverse() * object.global_position
+	return local.x if absf(local.y) < 3.0 and absf(local.z) < 8.0 else INF
 
 
 func _update_detour() -> void:
@@ -54,18 +117,19 @@ func _update_detour() -> void:
 		if tracker.index >= detour.last or tracker.index < detour.first - 60:
 			detour = null
 	elif _has_turbine():
-		detour = _shortcut_within(18)
+		# Décidé trop tard, le kart manquerait l'entrée et finirait contre le poteau.
+		detour = _shortcut_within(30, 20)
 
 
 func _has_turbine() -> bool:
 	return not kart.items.held.is_empty() and kart.items.held[0] == ItemCatalog.Kind.TURBINE
 
 
-## Raccourci dont l'entrée se trouve à moins de `reach` échantillons devant.
-func _shortcut_within(reach: int) -> RibbonBuilder.Cut:
+## Raccourci dont l'entrée se trouve devant, entre `least` et `reach` échantillons.
+func _shortcut_within(reach: int, least: int = 1) -> RibbonBuilder.Cut:
 	if use_shortcuts:
 		for shortcut: RibbonBuilder.Cut in tracker.builder.shortcuts:
-			if shortcut.first > tracker.index and shortcut.first - tracker.index <= reach:
+			if shortcut.first - tracker.index >= least and shortcut.first - tracker.index <= reach:
 				return shortcut
 	return null
 
@@ -75,7 +139,7 @@ func _use_items(command: KartCommand, delta: float, curve: float) -> void:
 	command.use_item = false
 	command.look_back = false
 	if kart.items.held.is_empty():
-		_item_delay = random.randf_range(1.0, 4.0)
+		_item_delay = random.randf_range(skill.item_delay.x, skill.item_delay.y)
 		return
 	_item_delay -= delta
 	if _item_delay > 0.0:
@@ -101,7 +165,7 @@ func _use_items(command: KartCommand, delta: float, curve: float) -> void:
 	# Rien ne se présente : on finit par libérer l'emplacement.
 	command.use_item = command.use_item or _item_delay < -8.0
 	if command.use_item:
-		_item_delay = random.randf_range(1.0, 4.0)
+		_item_delay = random.randf_range(skill.item_delay.x, skill.item_delay.y)
 
 
 ## Un autre kart se trouve-t-il entre ces distances devant (ou derrière, en négatif) ?
@@ -119,7 +183,7 @@ func _rival_near(from: float, to: float, half_width: float) -> bool:
 ## Angle signé (rad, positif à droite) vers le tracé, `distance` mètres plus loin.
 func _angle_to(distance: float) -> float:
 	var target := _detour_target(distance) if detour else \
-			tracker.builder.samples[tracker.distance_ahead(tracker.index, distance)] * Vector3(lane, 0, 0)
+			tracker.builder.samples[tracker.distance_ahead(tracker.index, distance)] * Vector3(line, 0, 0)
 	var offset := (target - kart.global_position).slide(kart.up())
 	return -kart.forward().signed_angle_to(offset, kart.up())
 
@@ -133,7 +197,8 @@ func _detour_target(distance: float) -> Vector3:
 		position = roundi(float(position) * (path.size() - 1) / (detour.last - detour.first))
 	position += ahead
 	if position < 0:
-		return tracker.builder.samples[detour.first + position].origin
+		# Se range du bon côté de la route avant l'entrée.
+		return tracker.builder.samples[detour.first + position] * Vector3(detour.side * 4.0, 0, 0)
 	if position < path.size():
 		return path[position].origin
 	return tracker.builder.samples[(detour.last + position - path.size()) % tracker.builder.samples.size()] * Vector3(lane, 0, 0)

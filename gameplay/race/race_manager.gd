@@ -21,12 +21,13 @@ const MAX_AIR_TIME := 4.0
 ## Au-delà de cette distance au tracé, le kart a quitté le circuit.
 const OFF_TRACK := 32.0
 const STUCK_TIME := 2.5
-## Rythme minimal d'une IA très en avance sur le joueur.
-const MIN_PACE := 0.9
+## Une IA qui roule sans avancer sur le tracé (tombée sous la boucle, par exemple) est replacée.
+const IDLE_TIME := 6.0
 
 var builder: RibbonBuilder
 var racers: Array[Racer] = []
 var laps: int = 3
+var skill := Difficulty.level(Difficulty.Level.NORMAL)
 var state: State = State.WAITING
 var time: float = 0.0
 var contacts := KartContacts.new()
@@ -51,13 +52,16 @@ func prepare(race_racers: Array[Racer], random_seed: int = 1) -> void:
 		racer.tracker = RouteTracker.new(builder)
 		racer.ai.kart = racer.kart
 		racer.ai.tracker = racer.tracker
+		racer.kart.teleported.connect(racer.forget_progress)
+		racer.ai.skill = skill
+		racer.ai.use_shortcuts = skill.uses_shortcuts
 		racer.ai.lane = _random.randf_range(-3.5, 3.5)
 		racer.rank = i + 1
 		racer.kart.items.tracker = racer.tracker
 		racer.kart.items.random.seed = random_seed * 100 + i
 		racer.ai.random.seed = random_seed * 100 + i + 50
 		if not racer.is_player:
-			racer.start_hold = _random.randf_range(-0.6, -0.1) # Voir _step_countdown.
+			racer.start_hold = _random.randf_range(skill.start_delay.x, skill.start_delay.y) # Voir _step_countdown.
 		_place_on_grid(racer, i)
 		racer.kart.locked = true
 	time = 0.0
@@ -124,10 +128,15 @@ func _step_racer(racer: Racer, delta: float) -> void:
 	if not racer.is_player:
 		racer.ai.pace = _pace(racer)
 	racer.stuck_time = racer.stuck_time + delta if absf(kart.forward_speed) < 1.5 and kart.command.throttle > 0.0 else 0.0
+	racer.idle_time += delta
+	if racer.progress() > racer.furthest:
+		racer.furthest = racer.progress()
+		racer.idle_time = 0.0
 	var stranded := kart.global_position.y < FALL_LIMIT \
 			or (kart.air_time > MAX_AIR_TIME and not kart.glide.active) \
 			or racer.stuck_time > STUCK_TIME \
-			or racer.tracker.offset > OFF_TRACK
+			or racer.tracker.offset > OFF_TRACK \
+			or (racer.idle_time > IDLE_TIME and not racer.is_player)
 	if stranded:
 		respawn(racer)
 
@@ -139,13 +148,13 @@ func respawn(racer: Racer) -> void:
 	racer.kart.teleport(builder.samples[racer.tracker.index].translated_local(Vector3.UP * 0.1))
 
 
-## Régulation légère : l'IA très en avance lève le pied, celle en retard roule à fond.
+## Régulation légère : l'IA très en avance lève le pied, celle en retard donne tout ce que son niveau permet.
 func _pace(racer: Racer) -> float:
 	var reference := player()
 	if reference == null:
-		return 1.0
+		return skill.pace.y
 	var gap := racer.progress() - reference.progress()
-	return clampf(remap(gap, -20.0, 100.0, 1.0, MIN_PACE), MIN_PACE, 1.0)
+	return clampf(remap(gap, -20.0, 100.0, skill.pace.y, skill.pace.x), skill.pace.x, skill.pace.y)
 
 
 func _finish(racer: Racer) -> void:
