@@ -41,7 +41,7 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	tracker.step(delta, kart.global_position)
-	if kart.global_position.y < FALL_LIMIT or kart.air_time > MAX_AIR_TIME:
+	if kart.global_position.y < FALL_LIMIT or (kart.air_time > MAX_AIR_TIME and not kart.glide.active):
 		respawn()
 
 
@@ -122,12 +122,13 @@ func _lay_out_track() -> RibbonBuilder:
 	track.straight("Plafond", antigrav, 30.0, 0.0, 180.0)
 	track.straight("Retour à plat", antigrav, 120.0, 0.0, 360.0)
 	track.vertical_loop("Boucle", antigrav, 17.0, 18.0)
-	track.straight("Grand saut", elevated, 45.0, 4.0)
+	track.straight("Vol plané", elevated, 45.0, 4.0)
 	track.gap(9.0, 13.0)
-	track.straight("Réception", road, 70.0)
+	track.straight("Réception", road, 190.0)
 	track.turn("Virage relevé 90° R45", road, 90.0, 45.0, 24.0)
 	track.straight("Relance 2", road, 27.0)
 	track.turn("Virage 90° R50", road, 90.0, 50.0)
+	track.straight("Aquarium", road, 120.0)
 	track.straight("Obstacles", road, 80.0)
 	track.turn("Virage 90° R40 (2)", road, 90.0, 40.0)
 	track.turn("Grande courbe 180° R67", road, -180.0, 67.5)
@@ -141,7 +142,9 @@ func _add_props() -> void:
 	_add_boost_pad("Ligne droite", 0.6, 3.0, pad)
 	_add_boost_pad("Torsion vers le mur", 0.1, 0.0, pad)
 	_add_boost_pad("Retour à plat", 0.9, 0.0, pad)
-	_add_boost_pad("Grand saut", 0.45, 0.0, pad)
+	_add_boost_pad("Vol plané", 0.45, 0.0, pad)
+	_add_glide_gate("Vol plané", 0.85)
+	_add_water("Aquarium", 0.06, 0.94, 7.0)
 	for i: int in 6:
 		_add_pillar("Slalom", 0.12 + i * 0.15, -2.2 if i % 2 == 0 else 2.2)
 	_add_ramp("Tremplin", 0.3, 0.0, 7.0, 10.0, 1.9)
@@ -179,6 +182,46 @@ func _add_boost_pad(section: String, along: float, side: float, spec: BoostSpec)
 		pad.add_child(arrow)
 	pad.transform = _spot(section, along, side)
 	add_child(pad)
+
+
+func _add_glide_gate(section: String, along: float) -> void:
+	var gate := GlidePad.new()
+	_add_box_area(gate, Vector3(14, 5, 3), Vector3(0, 2, 0))
+	for part: Array in [[Vector3(0.4, 4, 0.4), Vector3(-6.6, 2, 0)], [Vector3(0.4, 4, 0.4), Vector3(6.6, 2, 0)], [Vector3(13.6, 0.4, 0.4), Vector3(0, 4, 0)]]:
+		var mesh := BoxMesh.new()
+		mesh.size = part[0]
+		var bar := _visual(mesh, Color(0.2, 0.8, 1.0), 1.2)
+		bar.position = part[1]
+		gate.add_child(bar)
+	gate.transform = _spot(section, along, 0.0)
+	add_child(gate)
+
+
+## Volume d'eau posé sur une section droite, entre deux positions relatives.
+func _add_water(section: String, from: float, to: float, height: float) -> void:
+	var start := _spot(section, from, 0.0)
+	var end := _spot(section, to, 0.0)
+	var size := Vector3(22, height, start.origin.distance_to(end.origin))
+	var water := WaterZone.new()
+	_add_box_area(water, size, Vector3.UP * height / 2.0)
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var volume := _visual(mesh, Color(0.15, 0.55, 0.85, 0.35))
+	(volume.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	volume.position.y = height / 2.0
+	volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	water.add_child(volume)
+	water.transform = Transform3D(start.basis, start.origin.lerp(end.origin, 0.5))
+	add_child(water)
+
+
+func _add_box_area(area: Area3D, size: Vector3, center: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size
+	var collision := CollisionShape3D.new()
+	collision.shape = box
+	collision.position = center
+	area.add_child(collision)
 
 
 func _add_pillar(section: String, along: float, side: float) -> void:

@@ -30,6 +30,9 @@ func _init() -> void:
 	_action("steer_left", [_key(KEY_A), _key(KEY_LEFT), _axis(JOY_AXIS_LEFT_X, -1.0), _button(JOY_BUTTON_DPAD_LEFT)], 0.0)
 	_action("steer_right", [_key(KEY_D), _key(KEY_RIGHT), _axis(JOY_AXIS_LEFT_X, 1.0), _button(JOY_BUTTON_DPAD_RIGHT)], 0.0)
 	_action("drift", [_key(KEY_SPACE), _key(KEY_SHIFT), _button(JOY_BUTTON_RIGHT_SHOULDER), _axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)], 0.5)
+	# Planeur : freiner ne sert pas en vol, la même touche cabre.
+	_action("glide_up", [_key(KEY_S), _key(KEY_DOWN), _axis(JOY_AXIS_LEFT_Y, 1.0)], 0.0)
+	_action("glide_down", [_key(KEY_Q), _axis(JOY_AXIS_LEFT_Y, -1.0)], 0.0)
 	_action("use_item", [_key(KEY_E), _button(JOY_BUTTON_LEFT_SHOULDER), _axis(JOY_AXIS_TRIGGER_LEFT, 1.0)], 0.5)
 	_action("look_back", [_key(KEY_C), _button(JOY_BUTTON_Y)])
 	_action("pause", [_key(KEY_ESCAPE), _button(JOY_BUTTON_START)])

@@ -31,6 +31,8 @@ func fill(command: KartCommand, delta: float) -> void:
 	command.steer = _steer
 	command.brake = 1.0 if Input.is_action_pressed("brake_reverse") else 0.0
 	command.throttle = 1.0 if Input.is_action_pressed("accelerate") or (auto_accelerate and command.brake == 0.0) else 0.0
+	command.pitch = KartMath.stick_response(Input.get_action_raw_strength("glide_up")
+			- Input.get_action_raw_strength("glide_down"), deadzone, curve_exponent)
 	command.drift = Input.is_action_pressed("drift")
 
 

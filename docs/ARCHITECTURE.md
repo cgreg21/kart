@@ -19,6 +19,8 @@
   Les jonctions de triangles ne peuvent donc pas accrocher le kart.
 - **L'antigravité est une propriété de `TrackSurface`**, pas une zone `Area3D`. Sur un ruban torsadé, un volume serait
   difficile à ajuster. En l'air, la dernière verticale est conservée.
+- **Vol plané et eau** : `GlidePad` arme le planeur, `GlideController` calcule la descente ; `WaterZone` compte les volumes
+  d'eau autour du kart et `KartStats` fournit les facteurs. La caméra change d'environnement sous l'eau.
 - **Boosts : le plus rapide gagne.** Rien ne s'additionne, ni vitesse ni durée.
 - **Caméra en lecture seule.** `RacingCameraRig` lit le kart interpolé à chaque image et amortit séparément cap,
   verticale, hauteur, décalage, inclinaison et FOV. Son `step(delta, …)` est appelable depuis les tests.

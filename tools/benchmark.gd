@@ -6,8 +6,8 @@ extends SceneTree
 ## Plus d'une seconde : le moniteur de physique garde le pic du chargement pendant une seconde.
 const WARMUP := 1.5
 const DURATION := 2.6
-## Section de départ : épingle, avec beaucoup de piste visible.
-const SECTION := 7
+## Section de départ, modifiable par BENCH_SECTION. 7 = épingle, avec beaucoup de piste visible.
+var _section := int(OS.get_environment("BENCH_SECTION")) if OS.has_environment("BENCH_SECTION") else 7
 
 var _lab: PhysicsLab
 var _sun: DirectionalLight3D
@@ -56,7 +56,7 @@ func _run() -> void:
 
 
 func _measure(title: String) -> void:
-	_lab.go_to_section(SECTION)
+	_lab.go_to_section(_section)
 	await create_timer(WARMUP).timeout
 	var frames: Array[float] = []
 	var gpu := 0.0

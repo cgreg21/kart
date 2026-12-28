@@ -7,7 +7,7 @@ const DIRECTORY := "user://runs"
 const COLUMNS := ["time", "throttle", "brake", "steer", "drift_held", "speed", "lateral_speed", "acceleration",
 	"yaw_rate_deg", "slip_deg", "drift_state", "charge", "charge_level", "boost_multiplier", "boost_remaining",
 	"grounded", "pos_x", "pos_y", "pos_z", "normal_x", "normal_y", "normal_z", "up_x", "up_y", "up_z",
-	"camera_x", "camera_y", "camera_z", "fov"]
+	"camera_x", "camera_y", "camera_z", "fov", "pitch", "gliding", "in_water"]
 
 var kart: KartController
 var camera_rig: RacingCameraRig
@@ -107,7 +107,8 @@ func _measure(time: float) -> Array:
 		kart.lateral_speed, kart.acceleration, rad_to_deg(kart.yaw_rate), rad_to_deg(kart.drift.slip_angle),
 		DriftController.State.keys()[kart.drift.state], kart.drift.charge, kart.drift.level,
 		kart.boost.speed_multiplier(), kart.boost.remaining(), int(kart.grounded), p.x, p.y, p.z,
-		n.x, n.y, n.z, g.x, g.y, g.z, c.x, c.y, c.z, camera_rig.camera.fov if camera_rig else 0.0]
+		n.x, n.y, n.z, g.x, g.y, g.z, c.x, c.y, c.z, camera_rig.camera.fov if camera_rig else 0.0,
+		command.pitch, int(kart.glide.active), int(kart.in_water())]
 
 
 func _write_csv(path: String) -> void:

@@ -25,6 +25,18 @@ ambient_light_sky_contribution = 0.25
 ambient_light_energy = 0.75
 tonemap_mode = 2
 
+[sub_resource type="Environment" id="underwater"]
+background_mode = 1
+background_color = Color(0.05, 0.32, 0.5, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.45, 0.75, 0.9, 1)
+ambient_light_energy = 0.9
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.07, 0.4, 0.58, 1)
+fog_density = 0.018
+fog_sky_affect = 1.0
+
 [node name="PhysicsLab" type="Node3D"]
 script = ExtResource("1")
 
@@ -48,6 +60,7 @@ command_source = NodePath("../PlayerInput")
 script = ExtResource("4")
 kart = NodePath("../Kart")
 settings = ExtResource("5")
+underwater = SubResource("underwater")
 
 [node name="HUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("lab")]
 process_mode = 3

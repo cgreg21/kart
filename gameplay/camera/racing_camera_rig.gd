@@ -5,6 +5,8 @@ extends Node3D
 
 @export var kart: KartController
 @export var settings: CameraSettings
+## Environnement appliqué quand le kart est sous l'eau.
+@export var underwater: Environment
 
 var camera: Camera3D
 ## 0 à 1 : intensité de l'effet de boost.
@@ -17,6 +19,7 @@ var _vertical_lag: float = 0.0
 var _side_offset: float = 0.0
 var _roll: float = 0.0
 var _clearance: float = INF
+var _glide: float = 0.0
 
 
 func _ready() -> void:
@@ -46,6 +49,7 @@ func snap() -> void:
 	_roll = 0.0
 	_clearance = INF
 	boost_amount = 0.0
+	_glide = 0.0
 	step(0.0, kart.global_transform, false)
 
 
@@ -58,8 +62,9 @@ func step(delta: float, target: Transform3D, look_back: bool) -> void:
 	var side := view.cross(_up).normalized()
 	var anchor := target.origin + _up * _vertical_lag
 	var pivot := anchor + _up * settings.look_height
-	var distance := settings.distance + settings.boost_distance * boost_amount
-	var wanted := anchor - view * distance + _up * settings.height
+	var distance := settings.distance + settings.boost_distance * boost_amount + settings.glide_distance * _glide
+	var height := settings.height + settings.glide_height * _glide
+	var wanted := anchor - view * distance + _up * height
 	var eye := _avoid_obstacles(delta, pivot, wanted)
 	var offset := -_side_offset if look_back else _side_offset
 	var focus := pivot + view * settings.look_ahead + side * offset
@@ -98,6 +103,8 @@ func _update_effects(delta: float) -> void:
 	var boosting := kart.boost.is_active()
 	boost_amount = KartMath.damp(boost_amount, 1.0 if boosting else 0.0,
 			settings.boost_attack if boosting else settings.boost_release, delta)
+	_glide = KartMath.damp(_glide, 1.0 if kart.glide.active else 0.0, settings.glide_response, delta)
+	camera.environment = underwater if kart.in_water() else null
 	var drifting := kart.drift.is_drifting()
 	var side := kart.command.steer * settings.steer_anticipation
 	var roll := 0.0

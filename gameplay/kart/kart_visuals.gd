@@ -21,6 +21,10 @@ var _suspension_speed: float = 0.0
 var _lean: float = 0.0
 var _wheel_fold: float = 0.0
 var _trick: float = 0.0
+var _wing: Node3D
+var _wing_open: float = 0.0
+var _glide_pitch: float = 0.0
+var _bubbles: CPUParticles3D
 
 
 func _ready() -> void:
@@ -56,6 +60,15 @@ func _process(delta: float) -> void:
 			clampf(_kart.acceleration * 0.0012, -0.06, 0.06),
 			smoothstep(0.0, 1.0, _trick) * TAU,
 			_lean * deg_to_rad(lean_angle))
+
+	var gliding := _kart.glide.active
+	_wing_open = KartMath.damp(_wing_open, 1.0 if gliding else 0.0, 12.0, delta)
+	_wing.visible = _wing_open > 0.02
+	_wing.scale = Vector3(maxf(_wing_open, 0.01), 1.0, lerpf(0.4, 1.0, _wing_open))
+	_glide_pitch = KartMath.damp(_glide_pitch, _kart.command.pitch if gliding else 0.0, 6.0, delta)
+	_chassis.rotation.x += deg_to_rad(14.0) * _glide_pitch
+	_chassis.rotation.z -= _kart.command.steer * _wing_open * deg_to_rad(16.0)
+	_bubbles.emitting = _kart.in_water()
 
 	_wheel_fold = KartMath.damp(_wheel_fold, 1.0 if _kart.gravity.antigravity else 0.0, 9.0, delta)
 	_spin = wrapf(_spin - _kart.forward_speed / WHEEL_RADIUS * delta, 0.0, TAU)
@@ -138,6 +151,16 @@ func _build() -> void:
 			tyre.radial_segments = 20
 			_mesh(pivot, tyre, Vector3.ZERO, dark).rotation.z = PI / 2.0
 			_box(pivot, Vector3(0.28, 0.09, 0.36), Vector3.ZERO, cream) # Rend la rotation visible.
+
+	_wing = Node3D.new()
+	_wing.position = Vector3(0, 1.75, 0.3)
+	_chassis.add_child(_wing)
+	for side: float in [-1.0, 1.0]:
+		_box(_wing, Vector3(1.5, 0.05, 0.85), Vector3(side * 0.75, 0, 0), paint if side < 0.0 else cream)
+		_box(_wing, Vector3(0.05, 0.95, 0.05), Vector3(side * 0.3, -0.5, 0.2), dark)
+	_bubbles = _particles(self, Vector3(0, 0.7, 0.9), Vector3(0, 1, 0.6), 0.07, 24, 2.5, 0.8)
+	(_bubbles.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.8, 0.95, 1.0)
+	_bubbles.spread = 40.0
 
 	for side: float in [-1.0, 1.0]:
 		var pipe := CylinderMesh.new()

@@ -8,6 +8,8 @@
 [ext_resource type="Script" path="res://gameplay/kart/kart_visuals.gd" id="6"]
 [ext_resource type="Resource" path="res://resources/kart_stats/default.tres" id="7"]
 
+[ext_resource type="Script" path="res://gameplay/kart/glide_controller.gd" id="8"]
+
 [sub_resource type="SphereShape3D" id="shape"]
 radius = 0.6
 
@@ -32,6 +34,9 @@ script = ExtResource("4")
 
 [node name="Gravity" type="Node" parent="."]
 script = ExtResource("5")
+
+[node name="Glide" type="Node" parent="."]
+script = ExtResource("8")
 
 [node name="Visuals" type="Node3D" parent="."]
 script = ExtResource("6")

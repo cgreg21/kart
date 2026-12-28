@@ -28,6 +28,10 @@ Le niveau 10 des tables sert de base, sauf mention contraire. Un taux `k` par im
 | Hors-piste (léger, moyen, lourd) | 0,7, 0,5, 0,3 | 0,5 |
 | Glisse sur bitume | 0,75 | 17 /s |
 | Glisse sur glace | 0,906 à 0,926 | adhérence × 0,3 (5,1 /s) |
+| Vitesse en vol | 8,05 contre 7,75 au sol | × 1,04 |
+| Vitesse sous l'eau | identique au sol | × 1,0 |
+| Direction sous l'eau | 0,013 contre 0,011 | × 1,18 |
+| Dérapage sous l'eau | 0,017 contre 0,019 | × 0,89 |
 
 Durées données par un tutoriel de Nintendo, selon le wiki : 0,621, 1,674 et 2,633 s. Elles varient avec les statistiques du kart.
 
@@ -43,4 +47,6 @@ Deux interprétations sont des hypothèses :
 - **Saut** : impulsion et gravité (environ 0,26 s en l'air).
 - **Freinage, marche arrière, retour après boost, chocs contre les murs.**
 - **Plaque accélératrice** : 0,9 s, × 1,35.
+- **Vol plané** : vitesses de descente, effet de l'assiette et virage.
+- **Sous l'eau** : inertie, adhérence et gravité.
 - **Toute la caméra.**

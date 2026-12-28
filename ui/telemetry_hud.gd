@@ -78,6 +78,7 @@ func _describe(kart: KartController) -> String:
 		"Charge           %4d  niveau %d" % [roundi(kart.drift.charge), kart.drift.level],
 		"Boost            %s" % boost_text,
 		"Sol              %s  %s" % ["oui" if kart.grounded else "non", kart.surface().surface_name if kart.surface() else "-"],
+		"Milieu           %s" % ("vol plané" if kart.glide.active else "eau" if kart.in_water() else "air libre"),
 		"Normale          %s" % _vector(kart.ground_normal),
 		"Gravité          %s" % _vector(-kart.gravity.up * kart.stats.gravity),
 		"Caméra           %s" % _vector(rig.global_position),

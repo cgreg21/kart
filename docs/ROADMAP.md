@@ -2,20 +2,19 @@
 
 | Phase | Contenu | État |
 |---|---|---|
-| 1 | Projet et Physics Lab | Fait, sauf la zone de vol plané (simple grand saut) |
+| 1 | Projet et Physics Lab | Fait |
 | 2 | Conduite normale | Première version, à calibrer |
 | 3 | Dérapages et mini-turbos | Première version, à calibrer |
 | 4 | Caméra dynamique | Première version, à calibrer |
-| 5 | Calibration comparative | **Prochaine étape** |
+| 5 | Calibration | Réglée au ressenti ; comparaison vidéo à faire. Vitesse et boosts gardés par défaut, sans choix explicite |
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision à faire |
-| 7 | Vol et conduite aquatique | À faire |
-| 8 | Système de course et IA | À faire |
+| 7 | Vol et conduite aquatique | Première version, à calibrer |
+| 8 | Système de course et IA | **Prochaine étape** |
 | 9 | Objets et gameplay avancé | À faire |
 | 10 | Assets définitifs | À faire |
 | 11 | Menus et interface | À faire |
 | 12 | Multijoueur et optimisation | À faire |
 
-Les phases 8 et suivantes attendent la validation des sensations de conduite.
 
 ## Phase 5 : à mesurer sur vidéo
 
@@ -42,7 +41,7 @@ Saut, freinage et caméra : aucune mesure publiée n'a été trouvée ; on compa
 saut de 14 images à 60 Hz et 0,27 m, arrêt freiné en 0,89 s et 13 m, roue libre 3,5 s,
 kart sur 22 % de la hauteur d'écran, horizon à 61 %, FOV de 67° (79° en boost).
 
-En cours : vitesse (F2), boosts (F3) et accélération (F7). Repères documentés pour les mini-turbos : × 1,08 à × 1,15.
+Variantes disponibles : vitesse (F2), boosts (F3) et accélération (F7). Repères documentés pour les mini-turbos : × 1,08 à × 1,15.
 
 | Réglage actuel | Vitesse de pointe | Distance gagnée |
 |---|---|---|

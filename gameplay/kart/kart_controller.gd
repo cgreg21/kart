@@ -32,6 +32,9 @@ var lateral_speed: float = 0.0
 var acceleration: float = 0.0
 var yaw_rate: float = 0.0
 
+## Nombre de WaterZone qui contiennent le kart.
+var water_zones: int = 0
+
 var _hop_lock: float = 0.0
 var _wall_slide: float = 0.0
 var _wall_contact: float = 0.0
@@ -45,11 +48,13 @@ var _drift_press_age: float = INF
 @onready var drift: DriftController = $Drift
 @onready var boost: BoostController = $Boost
 @onready var gravity: GravityController = $Gravity
+@onready var glide: GlideController = $Glide
 
 
 func _ready() -> void:
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	drift.stats = stats
+	glide.stats = stats
 	drift.hopped.connect(_on_hopped)
 	drift.drift_released.connect(_on_drift_released)
 
@@ -63,6 +68,7 @@ func _physics_process(delta: float) -> void:
 	boost.step(delta)
 	_update_ground(delta)
 	_update_trick(delta)
+	glide.step(delta, grounded, not grounded and not probe.hit)
 	drift.step(delta, command.steer, command.drift, grounded, forward_speed / stats.max_speed)
 	_update_orientation(delta)
 	_update_velocity(delta)
@@ -91,6 +97,7 @@ func teleport(target: Transform3D) -> void:
 	command = KartCommand.new()
 	drift.reset()
 	boost.reset()
+	glide.reset()
 	gravity.reset(ground_normal)
 	if command_source:
 		command_source.reset()
@@ -109,6 +116,10 @@ func up() -> Vector3:
 ## Direction du nez du kart, glisse comprise.
 func chassis_forward() -> Vector3:
 	return forward().rotated(up(), -drift.slip_angle)
+
+
+func in_water() -> bool:
+	return water_zones > 0
 
 
 func surface() -> TrackSurface:
@@ -172,7 +183,11 @@ func _update_orientation(delta: float) -> void:
 		steering_speed = maxf(forward_speed, stats.wall_escape_speed)
 	var normal_rate := stats.steer_rate(steering_speed) * command.steer
 	yaw_rate = drift.yaw_rate(command.steer, normal_rate)
-	if not grounded:
+	if in_water():
+		yaw_rate *= stats.water_drift_factor if drift.is_drifting() else stats.water_steer_factor
+	if glide.active:
+		yaw_rate = command.steer * deg_to_rad(stats.glide_steer_rate)
+	elif not grounded:
 		yaw_rate *= stats.air_steer_factor
 	if drift.state == DriftController.State.RECOVER:
 		# La trajectoire récupère une partie de l'angle de glisse qui se résorbe.
@@ -192,18 +207,30 @@ func _update_velocity(delta: float) -> void:
 	lateral_speed = velocity.dot(side)
 
 	var surface_factor := _last_surface.speed_factor if _last_surface else 1.0
+	var grip := drift.grip() * (_last_surface.grip_factor if _last_surface else 1.0)
+	var response_delta := delta
+	var fall_acceleration := stats.gravity
+	if in_water():
+		surface_factor *= stats.water_speed_ratio
+		grip *= stats.water_grip_factor
+		response_delta *= stats.water_response_factor
+		fall_acceleration *= stats.water_gravity_factor
 	if grounded:
-		_apply_grip(drift.grip() * (_last_surface.grip_factor if _last_surface else 1.0), delta)
-		forward_speed = stats.next_speed(forward_speed, command.throttle, command.brake, surface_factor, boost.current, delta)
+		_apply_grip(grip, delta)
+		forward_speed = stats.next_speed(forward_speed, command.throttle, command.brake, surface_factor, boost.current, response_delta)
 		forward_speed -= gravity.up.dot(ahead) * stats.gravity * stats.slope_influence * delta
 		vertical = 0.0
+	elif glide.active:
+		lateral_speed *= exp(-stats.glide_grip * delta)
+		forward_speed = stats.next_speed(forward_speed, 1.0, 0.0, glide.speed_factor(command.pitch), boost.current, delta)
+		vertical = glide.next_vertical_speed(vertical, command.pitch, delta)
 	else:
 		lateral_speed *= exp(-stats.air_grip * delta)
 		if boost.is_active():
 			forward_speed = stats.next_speed(forward_speed, 1.0, 0.0, 1.0, boost.current, delta)
 	velocity = ahead * forward_speed + side * lateral_speed + normal * vertical
-	if not grounded:
-		velocity -= gravity.up * stats.gravity * delta
+	if not grounded and not glide.active:
+		velocity -= gravity.up * fall_acceleration * delta
 		var fall := -velocity.dot(gravity.up)
 		if fall > stats.max_fall_speed:
 			velocity += gravity.up * (fall - stats.max_fall_speed)

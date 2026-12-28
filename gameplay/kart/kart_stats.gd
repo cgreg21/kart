@@ -95,6 +95,30 @@ extends Resource
 ## [E] Délai pour déclencher une figure après avoir quitté un tremplin.
 @export_range(0.05, 1.0, 0.01, "suffix:s") var trick_window: float = 0.35
 
+@export_group("Vol plané")
+## [D] Vitesse aérienne relative (8,05 contre 7,75).
+@export_range(0.5, 1.5, 0.01) var glide_speed_ratio: float = 1.04
+## [E] Vitesse perdue en cabrant, gagnée en piquant.
+@export_range(0.0, 0.5, 0.01) var glide_pitch_speed: float = 0.12
+## [E] Vitesse de descente : piqué, neutre, cabré.
+@export_range(0.0, 40.0, 0.1, "suffix:m/s") var glide_sink_dive: float = 13.0
+@export_range(0.0, 40.0, 0.1, "suffix:m/s") var glide_sink: float = 5.0
+@export_range(0.0, 40.0, 0.1, "suffix:m/s") var glide_sink_climb: float = 2.8
+@export_range(0.1, 20.0, 0.1, "suffix:/s") var glide_vertical_response: float = 1.8
+## [E]
+@export_range(5.0, 180.0, 1.0, "suffix:°/s") var glide_steer_rate: float = 42.0
+@export_range(0.0, 40.0, 0.1, "suffix:/s") var glide_grip: float = 3.5
+
+@export_group("Sous l'eau")
+## [D] La vitesse maximale est la même que sur route ; direction et dérapage diffèrent.
+@export_range(0.1, 1.5, 0.01) var water_speed_ratio: float = 1.0
+@export_range(0.1, 2.0, 0.01) var water_steer_factor: float = 1.18
+@export_range(0.1, 2.0, 0.01) var water_drift_factor: float = 0.89
+## [E] Accélérations et freinages amortis, adhérence et gravité réduites.
+@export_range(0.1, 1.5, 0.01) var water_response_factor: float = 0.85
+@export_range(0.1, 1.5, 0.01) var water_grip_factor: float = 0.6
+@export_range(0.1, 1.5, 0.01) var water_gravity_factor: float = 0.5
+
 @export_group("Collisions")
 ## [E]
 @export_range(0.0, 1.0, 0.01) var wall_restitution: float = 0.35

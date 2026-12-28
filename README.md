@@ -20,6 +20,7 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Accélérer | Z ou ↑ | A |
 | Freiner, reculer | S ou ↓ | B |
 | Direction | Q D ou ← → | Stick gauche, croix ← → |
+| Planeur : cabrer, piquer | S ou ↓, A (AZERTY) | Stick gauche vers soi, vers l'avant |
 | Saut, dérapage, figure | Espace ou Maj | RB ou RT |
 | Regarder derrière | C | Y |
 | Pause | Échap | Start |
