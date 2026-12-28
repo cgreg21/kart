@@ -49,6 +49,11 @@ Une boîte donne un objet tiré selon la place ; on peut en porter deux.
 
 Chaque course jouée ajoute une ligne à `user://results.jsonl` (place, temps, chocs reçus, images/s). Rien n'est envoyé.
 
+## Raccourcis
+
+Deux chemins de terre par circuit, signalés par une pancarte en bois à flèche jaune. La terre freine : sans boost, on n'y gagne
+rien ; avec une Turbine, 0,2 à 0,7 s. L'IA les prend quand elle a une Turbine.
+
 ## Grand Prix
 
 Le joueur part dernier à la première manche, puis à la place de son arrivée précédente. Barème : 15, 12, 10, 9, 8… 1 point.

@@ -10,6 +10,8 @@ var index: int = 0
 var lap: int = 0
 var lap_time: float = 0.0
 var last_lap_time: float = 0.0
+## Distance à l'axe de la piste, ou du raccourci emprunté.
+var offset: float = 0.0
 
 var _furthest: int = 0
 
@@ -29,6 +31,15 @@ func step(delta: float, position: Vector3) -> void:
 		if distance < best:
 			best = distance
 			best_index = candidate
+	for shortcut: RibbonBuilder.Cut in builder.shortcuts:
+		if index < shortcut.first - 5 or index > shortcut.last + 5:
+			continue
+		for i: int in shortcut.path.samples.size():
+			var distance := position.distance_squared_to(shortcut.path.samples[i].origin)
+			if distance < best:
+				best = distance
+				best_index = shortcut.main_index(i)
+	offset = sqrt(best)
 	# Le tour ne compte que si presque tout le tracé a été parcouru.
 	if best_index < index and index - best_index > count / 2:
 		if _furthest > count * 0.9:

@@ -59,4 +59,5 @@ Deux interprétations sont des hypothèses :
 - **Départ accéléré** : bornes d'appui (1,55 à 2,0 s), force et durée. Seul le repère « quand le 2 s'affiche » est documenté.
 - **Chocs entre karts, boost de collision antigravité et aspiration.**
 - **Objets** : tirages, vitesses, durées, rayons et effet des chocs. Ce sont des créations originales, sans valeur de référence.
+- **Raccourcis** : tracés et freinage de la terre, réglés par mesure dans le projet.
 - **Toute la caméra.**

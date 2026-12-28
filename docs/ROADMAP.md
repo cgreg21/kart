@@ -10,7 +10,7 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits, Grand Prix. Reste : personnalisation |
+| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, Grand Prix. Reste : personnalisation |
 | 10 | Assets définitifs | À faire |
 | 11 | Menus et interface | À faire |
 | 12 | Multijoueur et optimisation | À faire |
@@ -68,6 +68,17 @@ Quatre courses simulées de 3 tours (graines 1 à 4), joueur remplacé par l'IA 
 | Réapparitions | 0 |
 
 Les boîtes reviennent en 1,5 s : à 4 s, le peloton les vidait avant le passage du dernier.
+
+## Raccourcis
+
+Mesures de `tests/test_shortcuts.gd`, pilotage automatique, même tronçon par la route et par le chemin :
+
+| Raccourci | Route | Chemin | Route + Turbine | Chemin + Turbine |
+|---|---|---|---|---|
+| Circuit 1, premier virage | 10,43 s | 10,50 s | 9,84 s | 9,60 s |
+| Circuit 1, dernier virage | 10,80 s | 10,88 s | 10,21 s | 9,97 s |
+| Lagune, grande courbe | 10,18 s | 10,24 s | 9,59 s | 8,93 s |
+| Lagune, dernier virage | 9,18 s | 9,22 s | 8,61 s | 8,41 s |
 
 ## Limites connues
 

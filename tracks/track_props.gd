@@ -13,12 +13,7 @@ func _init(parent: Node3D, builder: RibbonBuilder) -> void:
 
 ## Repère local d'un point de section : `along` de 0 à 1, `side` en mètres.
 func spot(section: String, along: float, side: float, height: float = 0.0) -> Transform3D:
-	for segment: RibbonBuilder.Segment in _builder.segments:
-		if segment.name == section:
-			var index := roundi(lerpf(segment.first, segment.last, along))
-			return _builder.samples[index].translated_local(Vector3(side, height, 0))
-	push_error("Section inconnue : " + section)
-	return Transform3D.IDENTITY
+	return _builder.at(section, along).translated_local(Vector3(side, height, 0))
 
 
 func add_boost_pad(section: String, along: float, side: float, spec: BoostSpec) -> void:

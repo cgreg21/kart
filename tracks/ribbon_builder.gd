@@ -24,9 +24,23 @@ class Segment:
 	var first: int
 	var last: int
 
+## Chemin de terre qui relie deux points du tracé par l'intérieur d'un virage.
+class Cut:
+	## Échantillons du tracé principal où le chemin quitte et rejoint la piste.
+	var first: int
+	var last: int
+	## +1 : le chemin part à droite.
+	var side: float
+	var path: RibbonBuilder
+
+	## Échantillon du tracé équivalent à un point du chemin.
+	func main_index(path_index: int) -> int:
+		return roundi(lerpf(first, last, float(path_index) / (path.samples.size() - 1)))
+
 var samples: Array[Transform3D] = []
 var distances: PackedFloat32Array = []
 var segments: Array[Segment] = []
+var shortcuts: Array[Cut] = []
 ## Couleur des bas-côtés et du terrain.
 var offroad_color := Color(0.32, 0.5, 0.22)
 
@@ -116,7 +130,60 @@ func gap(length: float, drop: float) -> void:
 	_position += _flat(_heading) * length + Vector3.DOWN * drop
 
 
+## Point d'une section : `along` de 0 à 1.
+func at(section: String, along: float) -> Transform3D:
+	return samples[index_at(section, along)]
+
+
+func index_at(section: String, along: float) -> int:
+	for segment: Segment in segments:
+		if segment.name == section:
+			return roundi(lerpf(segment.first, segment.last, along))
+	push_error("Section inconnue : " + section)
+	return 0
+
+
+## À appeler une fois le tracé fini. Géométrie et freinage sont réglés par mesure (tests/test_shortcuts.gd) :
+## neutre à vitesse normale, gagnant avec une Turbine. `tension` : longueur d'élan (m) avant et après la coupe.
+func add_shortcut(from: String, from_along: float, to: String, to_along: float, side: float, tension: float,
+		speed_factor: float, width: float = 8.0) -> void:
+	var shortcut := Cut.new()
+	shortcut.first = index_at(from, from_along)
+	shortcut.last = index_at(to, to_along)
+	shortcut.side = side
+	var start := samples[shortcut.first]
+	var end := samples[shortcut.last]
+	# Posé juste au-dessus du bas-côté, à cheval sur le bord de la route.
+	var offset := Vector3(side * (segments[0].style.width / 2.0 + 2.5), 0.04, 0)
+	var curve := Curve3D.new()
+	curve.add_point(start * offset, Vector3.ZERO, -start.basis.z * tension)
+	curve.add_point(end * offset, end.basis.z * tension)
+	var style := Style.new()
+	style.surface_name = "raccourci"
+	style.color = offroad_color.lerp(Color(0.4, 0.24, 0.12), 0.75)
+	style.width = width
+	style.speed_factor = speed_factor
+	style.grip_factor = 0.7
+	style.shoulder = 0.0
+	style.marking = 0.0
+	var path := RibbonBuilder.new(Vector3.ZERO)
+	var length := curve.get_baked_length()
+	var count := ceili(length / STEP)
+	for i: int in count + 1:
+		path._add(curve.sample_baked(length * i / count, true), 0.0)
+	path._commit("Raccourci %d" % (shortcuts.size() + 1), style)
+	shortcut.path = path
+	shortcuts.append(shortcut)
+
+
 func build(parent: Node3D) -> void:
+	for shortcut: Cut in shortcuts:
+		var path := shortcut.path
+		var segment := path.segments[0]
+		var half := segment.style.width / 2.0
+		path._strip(parent, segment, -half, half, segment.style, 2)
+		for x: float in [-half, half]:
+			path._wall(parent, segment, x, _on_main_road.bind(shortcut))
 	for segment: Segment in segments:
 		var half := segment.style.width / 2.0
 		_strip(parent, segment, -half, half, segment.style, 4)
@@ -133,8 +200,26 @@ func build(parent: Node3D) -> void:
 			_strip(parent, segment, -edge, -half, grass, 1)
 			_strip(parent, segment, half, edge, grass, 1)
 		if segment.style.walls:
-			_wall(parent, segment, -edge)
-			_wall(parent, segment, edge)
+			_wall(parent, segment, -edge, _on_shortcut)
+			_wall(parent, segment, edge, _on_shortcut)
+
+
+## Les murs s'ouvrent là où un chemin croise la piste.
+func _on_shortcut(point: Vector3) -> bool:
+	for shortcut: Cut in shortcuts:
+		var reach := shortcut.path.segments[0].style.width / 2.0 + 0.6
+		for sample: Transform3D in shortcut.path.samples:
+			if sample.origin.distance_squared_to(point) < reach * reach:
+				return true
+	return false
+
+
+func _on_main_road(point: Vector3, shortcut: Cut) -> bool:
+	var edge := segments[0].style.width / 2.0 + segments[0].style.shoulder
+	for i: int in range(maxi(shortcut.first - 20, 0), mini(shortcut.last + 20, samples.size())):
+		if samples[i].origin.distance_squared_to(point) < edge * edge:
+			return true
+	return false
 
 
 func _flat(heading: float) -> Vector3:
@@ -209,7 +294,12 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 	parent.add_child(body, true)
 
 
-func _wall(parent: Node3D, segment: Segment, x: float) -> void:
+func _wall(parent: Node3D, segment: Segment, x: float, is_open: Callable) -> void:
+	var open: PackedByteArray = []
+	for i: int in range(segment.first, segment.last + 1):
+		open.append(1 if is_open.call(samples[i] * Vector3(x, 0, 0)) else 0)
+	if open.count(0) < 2:
+		return
 	var visual := SurfaceTool.new()
 	var solid := SurfaceTool.new()
 	for tool: SurfaceTool in [visual, solid]:
@@ -221,7 +311,7 @@ func _wall(parent: Node3D, segment: Segment, x: float) -> void:
 				tool.set_normal(samples[i].basis.x * -signf(x))
 				tool.set_uv(Vector2(y, distances[i]))
 				tool.add_vertex(samples[i] * Vector3(x, y, 0))
-		_index_grid(tool, segment.last - segment.first, 1)
+		_index_grid(tool, segment.last - segment.first, 1, open)
 	var body := StaticBody3D.new()
 	body.name = segment.name.validate_node_name() + "_wall"
 	body.collision_layer = KartController.LAYER_WALLS
@@ -234,9 +324,12 @@ func _wall(parent: Node3D, segment: Segment, x: float) -> void:
 	parent.add_child(body, true)
 
 
-func _index_grid(tool: SurfaceTool, rows: int, columns: int) -> void:
+## Les rangées marquées dans `open` sont laissées vides.
+func _index_grid(tool: SurfaceTool, rows: int, columns: int, open: PackedByteArray = []) -> void:
 	var stride := columns + 1
 	for row: int in rows:
+		if not open.is_empty() and (open[row] or open[row + 1]):
+			continue
 		for column: int in columns:
 			var a := row * stride + column
 			for index: int in [a, a + stride, a + 1, a + 1, a + stride, a + stride + 1]:

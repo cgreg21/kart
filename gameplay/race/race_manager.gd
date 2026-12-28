@@ -127,7 +127,7 @@ func _step_racer(racer: Racer, delta: float) -> void:
 	var stranded := kart.global_position.y < FALL_LIMIT \
 			or (kart.air_time > MAX_AIR_TIME and not kart.glide.active) \
 			or racer.stuck_time > STUCK_TIME \
-			or kart.global_position.distance_to(builder.samples[racer.tracker.index].origin) > OFF_TRACK
+			or racer.tracker.offset > OFF_TRACK
 	if stranded:
 		respawn(racer)
 

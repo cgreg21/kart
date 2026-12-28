@@ -15,7 +15,7 @@ const WHEEL_RADIUS := 0.27
 var translucent: bool = false
 
 var _kart: KartController
-var _paint := StandardMaterial3D.new()
+var _paint := PartMesh.material()
 var _chassis: Node3D
 var _wheels: Array[Node3D] = []
 var _sparks: Array[CPUParticles3D] = []
@@ -35,7 +35,7 @@ var _wave: MeshInstance3D
 var _wave_time: float = 0.0
 var _bubbles: CPUParticles3D
 ## Groupe mobile -> mesh en construction.
-var _parts: Dictionary[Node3D, SurfaceTool] = {}
+var _parts: Dictionary[Node3D, PartMesh] = {}
 
 
 func _ready() -> void:
@@ -254,21 +254,12 @@ func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color, pitch: float
 ## Ajoute une primitive colorée au mesh unique de `parent`.
 func _mesh(parent: Node3D, mesh: PrimitiveMesh, at: Vector3, color: Color, turn: Vector3 = Vector3.ZERO) -> void:
 	if parent not in _parts:
-		_parts[parent] = SurfaceTool.new()
-	var arrays := mesh.get_mesh_arrays()
-	var colors := PackedColorArray()
-	colors.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
-	colors.fill(color)
-	arrays[Mesh.ARRAY_COLOR] = colors
-	var colored := ArrayMesh.new()
-	colored.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_parts[parent].append_from(colored, 0, Transform3D(Basis.from_euler(turn), at))
+		_parts[parent] = PartMesh.new()
+	_parts[parent].add(mesh, at, color, turn)
 
 
 ## Un seul appel de rendu par groupe mobile : indispensable avec douze karts.
 func _commit_parts() -> void:
-	_paint.vertex_color_use_as_albedo = true
-	_paint.vertex_color_is_srgb = true
 	_paint.roughness = 0.5
 	if translucent:
 		_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
