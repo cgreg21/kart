@@ -85,7 +85,7 @@ func _frame(title: String, badge: String, rows: int, action: String) -> float:
 	text(corner + Vector2(28, 49), title, 32, PAPER)
 	if not badge.is_empty():
 		text(corner + Vector2(WIDTH - 24, 50), badge, 36, PAPER, 1.0)
-	text(corner + Vector2(WIDTH / 2.0, height - 16), "Entrée ou A : " + action, 17, FADED, 0.5, 0)
+	text(corner + Vector2(WIDTH / 2.0, height - 16), "Entrée ou A : %s   ·   Échap ou Start : menu" % action, 17, FADED, 0.5, 0)
 	return corner.y + 72.0
 
 

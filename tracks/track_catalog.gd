@@ -7,6 +7,10 @@ const NAMES: Array[String] = ["Circuit 1", "Lagune"]
 const IDS: Array[String] = ["circuit_one", "circuit_two"]
 
 
+static func ghost_path(index: int) -> String:
+	return "user://ghosts/%s.ghost" % IDS[index]
+
+
 static func build(index: int, parent: Node3D, with_items: bool) -> RibbonBuilder:
 	return BUILDERS[index].call("build", parent, with_items)
 

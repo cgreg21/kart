@@ -4,6 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --script res://tools/setup_project.gd
 
 func _init() -> void:
+	_setting("application/run/main_scene", "res://ui/menu/main_menu.tscn")
 	_setting("physics/common/physics_ticks_per_second", 120)
 	_setting("physics/common/max_physics_steps_per_frame", 16)
 	_setting("physics/common/physics_interpolation", true)
@@ -50,22 +51,23 @@ func _init() -> void:
 	_action("debug_variant_4", [_key(KEY_F7)])
 	_action("debug_record", [_key(KEY_F5)])
 	_action("debug_replay", [_key(KEY_F6)])
-	_action("debug_switch_scene", [_key(KEY_F9)])
 	_action("debug_autopilot", [_key(KEY_F8)])
 	_lay_out_buses()
 	quit(ProjectSettings.save())
 
 
-## Master porte un limiteur ; World, tous les sons de la piste, un filtre actif seulement sous l'eau.
+## Master porte un limiteur ; World réunit moteurs et effets, avec un filtre actif seulement sous l'eau.
 func _lay_out_buses() -> void:
 	while AudioServer.bus_count > 1:
 		AudioServer.remove_bus(1)
 	while AudioServer.get_bus_effect_count(0) > 0:
 		AudioServer.remove_bus_effect(0, 0)
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	AudioServer.add_bus()
-	AudioServer.set_bus_name(1, "World")
-	AudioServer.set_bus_send(1, "Master")
+	for bus: Array in [["World", "Master"], ["Engines", "World"], ["Effects", "World"]]:
+		var index := AudioServer.bus_count
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(index, bus[0])
+		AudioServer.set_bus_send(index, bus[1])
 	var muffled := AudioEffectLowPassFilter.new()
 	muffled.cutoff_hz = 600.0
 	AudioServer.add_bus_effect(1, muffled)

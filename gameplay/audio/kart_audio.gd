@@ -163,7 +163,7 @@ func _can_be_heard() -> bool:
 
 
 func _tune(player: AudioStreamPlayer3D) -> void:
-	player.bus = &"World"
+	player.bus = &"Engines" if player == _engine else &"Effects"
 	player.max_distance = 0.0 if close_up else HEARING
 	player.unit_size = 7.0
 	player.attenuation_model = ATTENUATION_DISABLED if close_up else ATTENUATION_INVERSE_DISTANCE

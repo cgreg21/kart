@@ -56,8 +56,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		recorder.toggle_recording()
 	elif event.is_action_pressed("debug_replay"):
 		recorder.replay_last()
-	elif event.is_action_pressed("debug_switch_scene"):
-		get_tree().change_scene_to_file("res://gameplay/race/race.tscn")
 	elif event.is_action_pressed("debug_autopilot"):
 		set_autopilot(kart.command_source != _autopilot)
 

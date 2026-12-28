@@ -10,6 +10,7 @@ const SHOTS: Dictionary[StringName, float] = {
 	&"glide": -7.0, &"splash": -5.0, &"spin": -5.0,
 	&"pickup": -11.0, &"ready": -10.0, &"launch": -6.0, &"drop": -6.0, &"shield": -9.0, &"pop": -6.0, &"wave": -3.0,
 	&"beep": -8.0, &"go": -7.0, &"lap": -8.0, &"last_lap": -7.0, &"finish": -6.0,
+	&"tick": -14.0, &"confirm": -9.0,
 }
 
 static var _cache: Dictionary[StringName, AudioStreamWAV] = {}

@@ -43,6 +43,9 @@
   dépend pas de la distance ; les autres se taisent au-delà de 45 m et le fantôme toujours. `RaceAudio` joue le compte à rebours, les tours
   et l'arrivée. `SoundBank` donne les fichiers et leurs niveaux. Le bus `World` porte le filtre sous-marin, `Master` un limiteur.
   Tous les niveaux sont estimés.
+- **Menus** (`ui/menu`) : boutons natifs habillés par `MenuTheme`, donc clavier, manette et souris passent par le focus. `MainMenu` écrit
+  `Race.chosen_kart` et `chosen_track`, puis ouvre la scène ; `PauseMenu` sert en course et dans le Physics Lab. `GameSettings` garde les
+  réglages et ramène toute valeur aberrante dans ses bornes ; les tests n'y lisent jamais ceux du joueur.
 - **Terrain et ciel** : `ground.gdshader` est calé sur le monde, donc bas-côtés, sol et horizon se raccordent. `Scenery.island()` dessine
   le rivage ; la collision du sol reste un simple pavé. Le ciel est fixe : l'animer ferait recalculer ses reflets à chaque image.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :
@@ -84,8 +87,8 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
 - Course à 12 karts avec décor, plein écran : 63 à 70 images/s sur les deux circuits, contre 85 à 90 avant le HUD dessiné. Écran : 50 Hz.
   Les karts détaillés (8 000 à 12 000 triangles) coûtent 5 à 7 images/s ; des niveaux de détail automatiques n'ont rien fait gagner.
   Le décor coûte environ 2 ms de GPU. Sans effet mesurable : ciel en demi-définition, niveaux de détail du décor.
-  Réserve connue : `MAX_3D_HEIGHT` à 810 rend 4 à 10 images/s, contre une image un peu moins nette.
+  Réserve connue : la qualité « Équilibrée » (810 lignes) rend 4 à 10 images/s, contre une image un peu moins nette.
   L'image remplit désormais un écran 16:10 (1440×900 en 3D au lieu de 1440×810) : 6 à 10 images/s. Le HUD : 2 à 3 images/s.
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.
 - Allègements : MSAA 4x → 2x, halo supprimé, une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.
-- `core/render_scale.gd` plafonne la 3D (`MAX_3D_HEIGHT`) ; l'interface reste à pleine définition.
+- `core/render_scale.gd` plafonne la 3D (`GameSettings.HEIGHTS`) ; l'interface reste à pleine définition.

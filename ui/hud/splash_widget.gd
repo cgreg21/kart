@@ -1,6 +1,6 @@
 class_name SplashWidget
 extends HudWidget
-## Annonces au centre : feux de départ, temps au tour, dernier tour, pause.
+## Annonces au centre : feux de départ, temps au tour, dernier tour.
 
 const RED := Color(1.0, 0.2, 0.16)
 const GREEN := Color(0.25, 0.95, 0.4)
@@ -47,10 +47,7 @@ func clear() -> void:
 func _draw() -> void:
 	var center := size / 2.0
 	if get_tree().paused:
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.1, 0.55))
-		text(center, "PAUSE", 84, PAPER, 0.5, 14)
-		text(center + Vector2(0, 44), "Échap ou Start : reprendre", 20, FADED, 0.5, 0)
-		return # Les annonces gelées passeraient sous le mot.
+		return # Le menu de pause prend la place.
 	if _lights > 0.0:
 		_draw_lights(Vector2(center.x, 180))
 	if _left > 0.0:

@@ -14,6 +14,9 @@ func _ready() -> void:
 	_add(SpeedWidget.new(), Control.PRESET_BOTTOM_RIGHT, Vector2(230, 220))
 	_add(ResultsWidget.new(), Control.PRESET_FULL_RECT)
 	_add(_splash, Control.PRESET_FULL_RECT)
+	# Pas de nouvel essai en Grand Prix : chaque manche compte.
+	add_child(PauseMenu.new("Abandonner le Grand Prix") if race.grand_prix else \
+			PauseMenu.new("Menu principal", func() -> void: get_tree().reload_current_scene()))
 	# La course finit de se préparer après ses enfants : on attend une image.
 	await get_tree().process_frame
 	race.manager.countdown_changed.connect(_splash.countdown)
@@ -24,12 +27,6 @@ func _ready() -> void:
 		race.trial.lap_completed.connect(func(number: int, time: float) -> void:
 			if number < race.manager.laps:
 				_splash.announce(HudWidget.format_time(time)))
-
-
-func _process(_delta: float) -> void:
-	# Le HUD tourne toujours : lui seul peut lever la pause.
-	if Input.is_action_just_pressed("pause"):
-		get_tree().paused = not get_tree().paused
 
 
 func _add(widget: HudWidget, preset: Control.LayoutPreset, area: Vector2 = Vector2.ZERO) -> void:

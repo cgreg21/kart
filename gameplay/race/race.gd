@@ -22,7 +22,7 @@ const RESULTS_PATH := "user://results.jsonl"
 ## Vide : un fichier par circuit.
 @export var ghost_path: String = ""
 
-## Circuit choisi en jeu ; survit au rechargement de la scène.
+## Circuit choisi dans le menu ; survit au rechargement de la scène.
 static var chosen_track: int = -1
 ## Kart du joueur, indice dans KartCatalog.
 static var chosen_kart: int = 0
@@ -54,7 +54,7 @@ func _ready() -> void:
 	elif chosen_track >= 0:
 		track = chosen_track
 	if ghost_path.is_empty():
-		ghost_path = "user://ghosts/%s.ghost" % TrackCatalog.IDS[track]
+		ghost_path = TrackCatalog.ghost_path(track)
 	builder = TrackCatalog.build(track, self, not time_trial)
 	manager.builder = builder
 	manager.laps = laps
@@ -106,23 +106,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_accept") and _can_restart():
 		if not grand_prix or close_round():
 			get_tree().reload_current_scene()
-	elif event.is_action_pressed("debug_next_section") and not grand_prix and manager.state != RaceManager.State.RACING:
-		chosen_track = (track + 1) % TrackCatalog.BUILDERS.size()
-		get_tree().reload_current_scene()
-	elif event.is_action_pressed("debug_prev_section") and can_change_kart():
-		chosen_kart = (chosen_kart + 1) % KartCatalog.NAMES.size()
-		get_tree().reload_current_scene()
-	elif event.is_action_pressed("debug_switch_scene"):
-		GrandPrix.current = null
-		get_tree().change_scene_to_file("res://tracks/physics_lab/physics_lab.tscn" if time_trial else \
-				"res://gameplay/race/time_trial.tscn" if grand_prix else "res://gameplay/race/grand_prix.tscn")
-
-
-## Hors course ; en Grand Prix, seulement avant la première manche.
-func can_change_kart() -> bool:
-	if grand_prix and (manager.state == RaceManager.State.FINISHED or not cup.grid.is_empty()):
-		return false
-	return manager.state != RaceManager.State.RACING
 
 
 ## Attribue les points de la manche. Vrai s'il faut recharger la scène (manche suivante ou nouveau Grand Prix).

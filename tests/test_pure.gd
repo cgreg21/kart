@@ -140,9 +140,8 @@ func test_charge_depends_on_stick() -> void:
 
 
 func test_render_scale_caps_3d_height() -> void:
-	var script := load("res://core/render_scale.gd") as GDScript
-	check_near(script.scale_for(720), 1.0, 0.0001, "fenêtre 720p")
-	check_near(script.scale_for(1920) * 1920.0, 900.0, 0.01, "plein écran plafonné")
+	check_near(GameSettings.scale_for(720), 1.0, 0.0001, "fenêtre 720p")
+	check_near(GameSettings.scale_for(1920) * 1920.0, 900.0, 0.01, "plein écran plafonné")
 
 
 ## Défaut relevé en course : après un boost, relâcher les gaz laissait le kart à sa vitesse maximale.

@@ -88,6 +88,16 @@ func shape(points: PackedVector2Array, color: Color) -> void:
 	draw_polyline(points, Color(color, color.a * 0.6), 1.2, true)
 
 
+## Cinq jauges de statistiques d'un kart, décalées selon l'inclinaison du panneau.
+func stat_bars(at: Vector2, model: int) -> void:
+	for i: int in KartCatalog.STATS.size():
+		var row := at + Vector2(-4.8, 24.0) * i
+		text(row + Vector2(0, 5), KartCatalog.STATS[i], 16, PAPER, 0.0, 0)
+		for step: int in 10:
+			var filled: bool = step < roundi(KartCatalog.LEVELS[model][i] / 2.0)
+			slab(Rect2(row + Vector2(122 + step * 17, -8), Vector2(17, 14)), ACCENT if filled else Color(1, 1, 1, 0.14))
+
+
 func disc(center: Vector2, radius: float, color: Color) -> void:
 	draw_circle(center, radius, color)
 	draw_arc(center, radius, 0.0, TAU, 32, Color(color, color.a * 0.7), 1.4, true)

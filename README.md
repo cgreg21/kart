@@ -5,7 +5,7 @@ Prototype de course de karts arcade sous Godot 4.8 (GDScript typé). Priorité a
 ## Lancer
 
 ```sh
-godot --path .          # jouer dans le Physics Lab (F9 : course, Grand Prix, puis contre-la-montre)
+godot --path .          # menu principal
 godot --path . res://gameplay/race/race.tscn         # course directe, 3 tours contre 11 IA
 godot --path . res://gameplay/race/grand_prix.tscn   # Grand Prix : tous les circuits, classement par points
 godot --path . res://gameplay/race/time_trial.tscn   # contre-la-montre avec fantôme
@@ -27,12 +27,11 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Saut, dérapage, figure | Espace ou Maj | RB ou RT |
 | Utiliser l'objet | E | LB ou LT |
 | Regarder derrière ; maintenu, lance le Palet vers l'arrière | C | Y |
-| Pause | Échap | Start |
+| Pause et menu | Échap | Start |
+| Menus : choisir, régler, valider, revenir | Flèches, Entrée, Échap, ou souris | Croix ou stick, A, B |
 | Couper, rétablir le son | M | Clic du stick droit |
 | Replacer le kart ; recommencer en contre-la-montre | R | Back |
 | Section suivante, précédente (Physics Lab) | Page ↓, Page ↑ | Croix ↑, ↓ |
-| Changer de circuit, avant le départ ou après l'arrivée | Page ↓ | Croix ↑ |
-| Changer de kart, avant le départ ou après l'arrivée | Page ↑ | Croix ↓ |
 
 Développement : F1 télémétrie, F2, F3, F4, F7 variantes de vitesse, boost, caméra et accélération, F5 enregistrer, F6 rejouer, F8 pilote automatique.
 
@@ -52,7 +51,7 @@ Tour et temps en haut à gauche, objets en haut au centre (l'anneau bleu est la 
 | Rafale | Faite pour le dérapage | 9 | 9 | 8 | 13 | 17 |
 | Dune | Tout-terrain qui se relance bien | 10 | 15 | 14 | 11 | 9 |
 
-Niveaux de 1 à 20. En Grand Prix, le kart se choisit avant la première manche.
+Niveaux de 1 à 20. Le dernier kart et le dernier circuit choisis dans le menu sont retenus.
 
 ## Objets
 
@@ -83,6 +82,11 @@ Quitter la scène abandonne le Grand Prix en cours.
 
 Trois tours seul, avec trois Turbines et sans boîtes. Le meilleur trajet de chaque circuit est gardé dans `user://ghosts` et rejoué en fantôme
 au prochain essai ; l'écart en secondes s'affiche en bas à gauche. Supprimer le fichier efface le record.
+
+## Options
+
+Volumes (général, moteurs, effets), netteté de la 3D (Fluide 720 lignes, Équilibrée 810, Nette 900) et plein écran, depuis le menu
+principal ou la pause. Tout est gardé dans `user://settings.cfg` ; supprimer ce fichier rétablit les valeurs d'origine.
 
 ## Sons
 

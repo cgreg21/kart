@@ -31,17 +31,15 @@ func _ready() -> void:
 	_charge.custom_minimum_size = Vector2(260, 12)
 	_charge.add_theme_stylebox_override("fill", _charge_style)
 	add_child(_charge)
+	add_child(PauseMenu.new("Menu principal", func() -> void: lab.go_to_section(0)))
 	_charge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 28)
 
 
 func _process(_delta: float) -> void:
 	if Input.is_action_just_pressed("debug_hud"):
 		_telemetry.visible = not _telemetry.visible
-	# Le HUD tourne toujours : lui seul peut lever la pause.
-	if Input.is_action_just_pressed("pause"):
-		get_tree().paused = not get_tree().paused
 	var kart := lab.kart
-	var mode := "   PAUSE" if get_tree().paused else ""
+	var mode := ""
 	if lab.recorder.recording:
 		mode = "   ● REC"
 	elif lab.recorder.replaying:

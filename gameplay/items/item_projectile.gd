@@ -50,7 +50,7 @@ func _ready() -> void:
 func _hum() -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = SoundBank.loop(&"hum")
-	player.bus = &"World"
+	player.bus = &"Effects"
 	player.pitch_scale = 1.5 if _target else 0.8
 	player.volume_db = -6.0
 	player.unit_size = 5.0

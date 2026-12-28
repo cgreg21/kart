@@ -101,6 +101,8 @@ func _make_items() -> void:
 
 
 func _make_race() -> void:
+	_save("tick", _render(0.08, func(t: float, _i: int) -> float: return _bell(t, 1480.0, 0.015)))
+	_save("confirm", _render(0.3, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 880.0], [0.05, 1319.0]], 0.08)))
 	_save("beep", _render(0.35, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 440.0]], 0.16)))
 	_save("go", _render(0.9, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 880.0], [0.0, 1109.0], [0.0, 1319.0]], 0.35)))
 	_save("lap", _render(0.6, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 880.0], [0.12, 1175.0]], 0.2)))
