@@ -17,6 +17,10 @@ var shade: float = 0.0
 ## Balancement au vent en mètres, lu par scenery.gdshader ; négatif : saut vertical.
 var sway: float = 0.0
 
+## Os de chaque anneau des pièces ajoutées ensuite, une seule valeur pour une pièce rigide ; 6,3 = 70 % de l'os 6 et 30 % du 7.
+## Vide : mesh sans squelette. À fixer avant la première pièce : le format doit rester commun.
+var bones: PackedFloat32Array = []
+
 var _tool := SurfaceTool.new()
 
 
@@ -257,6 +261,15 @@ func _append(arrays: Array, color: Color, at: Vector3, turn: Vector3) -> PartMes
 	uvs.fill(Vector2((finish + 0.5) / Finish.size(), sway))
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	if not bones.is_empty():
+		var indices: PackedInt32Array = []
+		var weights: PackedFloat32Array = []
+		for i: int in count:
+			var bone := bones[i * bones.size() / count]
+			indices.append_array([floori(bone), ceili(bone), 0, 0])
+			weights.append_array([1.0 - fmod(bone, 1.0), fmod(bone, 1.0), 0.0, 0.0])
+		arrays[Mesh.ARRAY_BONES] = indices
+		arrays[Mesh.ARRAY_WEIGHTS] = weights
 	arrays[Mesh.ARRAY_TANGENT] = null # Inutile sans relief, et le format doit rester commun.
 	var part := ArrayMesh.new()
 	part.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)

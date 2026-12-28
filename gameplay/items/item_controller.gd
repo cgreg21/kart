@@ -101,7 +101,7 @@ func _wave() -> void:
 	for node: Node in get_tree().get_nodes_in_group("karts"):
 		var other := node as KartController
 		if other != _kart and other.global_position.distance_to(_kart.global_position) < WAVE_RADIUS:
-			other.take_hit()
+			other.take_hit(_kart)
 	for node: Node in get_tree().get_nodes_in_group("items"):
 		if (node as Node3D).global_position.distance_to(_kart.global_position) < WAVE_RADIUS:
 			Explosion.blast(node.get_parent(), (node as Node3D).global_position, _kart.up(), 0.5)

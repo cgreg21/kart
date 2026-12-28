@@ -75,6 +75,7 @@ func _ready() -> void:
 		trial = TimeTrial.new()
 		trial.race = self
 		add_child(trial)
+	manager.racer_finished.connect(func(racer: Racer) -> void: (racer.kart.get_node("Visuals") as KartVisuals).celebrate())
 	if with_player:
 		viewed.kart.spun_out.connect(func() -> void: _hits += 1)
 		manager.racer_finished.connect(func(racer: Racer) -> void:

@@ -28,8 +28,9 @@ func water(color: Color = Color(0.08, 0.5, 0.68)) -> void:
 	for lake: Rect2 in _builder.lakes:
 		_lake_bed(lake)
 	var tool := _begin()
-	for lake: Rect2 in _builder.lakes:
-		_flat(tool, lake, WATER)
+	for i: int in _builder.lakes.size(): # Deux lacs qui se recouvrent n'ont qu'une surface.
+		for piece: Rect2 in _builder.carve(_builder.lakes[i], _builder.lakes.slice(0, i)):
+			_flat(tool, piece, WATER)
 	for trench: Rect2 in _builder.trenches:
 		for piece: Rect2 in _builder.carve(trench, _builder.lakes):
 			_flat(tool, piece, WATER)
@@ -127,6 +128,70 @@ func stone_bridge(section: String, color: Color = STONE) -> void:
 		previous = row
 		previous_along = along
 	_place(tool, _stone(color))
+
+
+## Quai pavé, au ras du sol ; purement visuel.
+func quay(area: Rect2, color: Color = STONE) -> void:
+	var tool := _begin()
+	var a := area.position
+	var b := area.end
+	var height := GROUND + 0.04
+	_quad(tool, [Vector3(a.x, height, a.y), Vector3(b.x, height, a.y), Vector3(a.x, height, b.y), Vector3(b.x, height, b.y)], Vector3.UP,
+			[a, Vector2(b.x, a.y), Vector2(a.x, b.y), b])
+	_quad(tool, [Vector3(b.x, BED, a.y), Vector3(b.x, BED, b.y), Vector3(b.x, height, a.y), Vector3(b.x, height, b.y)], Vector3.RIGHT,
+			[Vector2(a.y, BED), Vector2(b.y, BED), Vector2(a.y, height), Vector2(b.y, height)])
+	var paving := _stone(color)
+	paving.set_shader_parameter("fringe", Vector4(a.x, a.y, b.x, b.y)) # L'herbe gagne les dalles, sauf côté eau.
+	paving.set_shader_parameter("turf_color", _builder.offroad_color)
+	paving.set_shader_parameter("turf_dry", _builder.patch_color)
+	_place(tool, paving, false)
+
+
+## Aqueduc en travers de la route : une grande arche au-dessus de la chaussée, deux petites de chaque côté. Sans collision.
+func aqueduct(section: String, place: float, color: Color = STONE) -> void:
+	const TOP := 15.0
+	const DEPTH := 4.6
+	const PIER := 3.4
+	const FINE := 0.5
+	var sample := _builder.at(section, place)
+	var frame := Transform3D(Basis.looking_at(-Vector3(sample.basis.z.x, 0, sample.basis.z.z).normalized()), Vector3(sample.origin.x, 0, sample.origin.z))
+	var main := _builder.segment_named(section).style.width / 2.0 + _builder.segment_named(section).style.shoulder + 1.6
+	# Arches : centre, demi-ouverture, hauteur de la clé.
+	var arches: Array[Vector3] = [Vector3(0, main, 12.8)]
+	var piers: Array[float] = []
+	for side: float in [-1.0, 1.0]:
+		piers.append(side * (main + PIER / 2.0))
+		for i: int in 2:
+			arches.append(Vector3(side * (main + PIER + 5.0 + i * (10.0 + PIER * 0.8)), 5.0, 10.5))
+	var half := main + PIER * 2.6 + 20.0
+	var tool := _begin()
+	var previous: Array[Vector3] = []
+	var count := ceili(half * 2.0 / FINE)
+	for i: int in count + 1:
+		var x := lerpf(-half, half, float(i) / count)
+		var ground := _terrain(frame * Vector3(x, 0, 0)) - 0.5
+		var low := ground
+		for arch: Vector3 in arches:
+			var reach := absf(x - arch.x) / arch.y
+			if reach < 1.0:
+				var spring := arch.z - minf(arch.y, 8.5)
+				low = maxf(ground, lerpf(spring, arch.z, sqrt(1.0 - reach * reach))) if reach < 0.985 else ground
+		var row: Array[Vector3] = []
+		for face: float in [-1.0, 1.0]:
+			row.append_array([frame * Vector3(x, low, face * DEPTH / 2.0), frame * Vector3(x, TOP, face * DEPTH / 2.0)])
+		if i > 0:
+			var from := x - half * 2.0 / count
+			for face: int in 2:
+				var a := face * 2
+				_quad(tool, [previous[a], row[a], previous[a + 1], row[a + 1]], frame.basis.z * (face * 2.0 - 1.0),
+						[Vector2(from, previous[a].y), Vector2(x, row[a].y), Vector2(from, TOP), Vector2(x, TOP)])
+			_quad(tool, [previous[0], row[0], previous[2], row[2]], Vector3.DOWN,
+					[Vector2(from + previous[0].y, 0), Vector2(x + row[0].y, 0), Vector2(from + previous[0].y, DEPTH), Vector2(x + row[0].y, DEPTH)])
+			_quad(tool, [previous[1], row[1], previous[3], row[3]], Vector3.UP,
+					[Vector2(from, 0), Vector2(x, 0), Vector2(from, DEPTH), Vector2(x, DEPTH)])
+		previous = row
+	_place(tool, _stone(color))
+	_scenery.single(RivieraModels.aqueduct_trim(half, TOP, DEPTH, piers), frame)
 
 
 ## Pont suspendu : deux pylônes, câbles porteurs et suspentes, tablier mince.
@@ -253,11 +318,11 @@ func _overgrow(rings: Array[Array], meshes: Array[Mesh]) -> void:
 ## Altitude du terrain, lacs compris. `outward` : regarde un peu plus loin dans cette direction.
 func _terrain(at: Vector3, outward: Vector3 = Vector3.ZERO) -> float:
 	var point := Vector2(at.x + outward.x * 0.1, at.z + outward.z * 0.1)
+	var shore := 0.0
 	for lake: Rect2 in _builder.lakes:
 		if lake.has_point(point):
-			var shore := minf(minf(point.x - lake.position.x, lake.end.x - point.x), minf(point.y - lake.position.y, lake.end.y - point.y))
-			return lerpf(GROUND, BED, smoothstep(0.0, BANK, shore))
-	return GROUND
+			shore = maxf(shore, minf(minf(point.x - lake.position.x, lake.end.x - point.x), minf(point.y - lake.position.y, lake.end.y - point.y)))
+	return lerpf(GROUND, BED, smoothstep(0.0, BANK, shore))
 
 
 ## Grille calée sur les bords du lac, de ses berges et des tranchées qui le traversent.
@@ -279,6 +344,7 @@ func _lake_bed(lake: Rect2) -> void:
 	tool.index()
 	tool.generate_normals()
 	var material := _builder.ground_material(_builder.offroad_color.lerp(Color(0.62, 0.55, 0.38), 0.7))
+	_builder.blend_shore(material, GROUND - 0.25)
 	material.set_shader_parameter("patch_color", Color(0.5, 0.45, 0.32))
 	material.set_shader_parameter("wet_below", WATER)
 	_place(tool, material, false)
@@ -286,12 +352,15 @@ func _lake_bed(lake: Rect2) -> void:
 
 func _cuts(from: float, to: float, axis: int) -> Array[float]:
 	var result: Array[float] = [from, to]
-	for step: int in range(1, 4):
-		result.append_array([from + BANK * step / 3.0, to - BANK * step / 3.0])
+	var edges: Array[float] = []
+	for lake: Rect2 in _builder.lakes: # Berges des lacs qui se recouvrent.
+		for step: int in 4:
+			edges.append_array([lake.position[axis] + BANK * step / 3.0, lake.end[axis] - BANK * step / 3.0])
 	for hole: Rect2 in _builder.trenches:
-		for edge: float in [hole.position[axis], hole.end[axis]]:
-			if edge > from and edge < to:
-				result.append(edge)
+		edges.append_array([hole.position[axis], hole.end[axis]])
+	for edge: float in edges:
+		if edge > from and edge < to and edge not in result:
+			result.append(edge)
 	result.sort()
 	return result
 

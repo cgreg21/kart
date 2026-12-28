@@ -24,22 +24,33 @@
   l'envol : le kart plane déjà, et la figure faite au bord est payée à l'ouverture. La caméra change d'environnement quand son œil
   entre dans une `WaterZone`, pas quand le kart y entre.
 - **Course** : `RaceManager` gère grille, départ, tours, classement et réapparitions ; `KartContacts` traite chocs et
-  aspiration par paires, sans collision physique entre karts. `RouteTracker` donne la progression de chacun.
+  aspiration par paires, sans collision physique entre karts. `KartController.draft` (0 à 1) est la charge de l'aspiration ;
+  elle se vide en 0,6 s au lieu de retomber d'un coup. `RouteTracker` donne la progression de chacun.
 - **IA** : `AIController` est une `CommandSource` comme les autres ; elle conduit avec la même physique que le joueur.
   `Difficulty` ne règle que ses décisions. Dix fois par seconde, elle choisit sa voie : éviter un piège, sinon viser une boîte.
 - **Objets** : `ItemCatalog` décrit les tirages, `ItemController` porte et utilise les objets d'un kart. Tout choc passe par
-  `KartController.take_hit()`, qui tient compte de la bulle et du répit. L'IA les utilise par `KartCommand`, comme le joueur.
+  `KartController.take_hit(by)`, qui tient compte de la bulle et du répit et prévient le lanceur (`item_hit`). L'IA les utilise par `KartCommand`, comme le joueur.
 - **Circuits et Grand Prix** : `TrackCatalog` liste les circuits ; en ajouter un suffit pour qu'il entre dans le Grand Prix.
   `GrandPrix.current` garde points et grille quand la scène de course se recharge.
 - **Karts** : `KartCatalog` déduit un `KartStats` par kart à partir du réglage de base et de niveaux de 1 à 20 ; `KartBody`
   dessine carrosserie, roues, planeur et pilote. L'encombrement physique est le même pour tous.
+- **Pilote animé** : `KartBody.crew` contient pilote, volant et queue dans un mesh à part ; `KartDriver`, un `Skeleton3D` de dix os, l'anime sans
+  fichier d'animation. Un ressort incline le buste selon l'accélération latérale et longitudinale ; chaque bras est orienté et étiré
+  de l'épaule vers la main voulue, qui suit la jante. `PartMesh.bones` donne l'os de chaque anneau, une valeur fractionnaire mélangeant
+  deux os : la queue plie sans cassure. Pose figée au-delà de 70 m. Toutes les amplitudes sont estimées à l'œil.
 - **Formes et matières** : `PartMesh` assemble primitives et surfaces lisses (`loft`, `tube`, `lathe`, `arch`) en un seul mesh. La matière
-  de chaque pièce (`finish` : mat, peinture, métal, phare, feu) passe par l'UV : un kart garde un seul matériau et cinq appels de rendu.
+  de chaque pièce (`finish` : mat, peinture, métal, phare, feu) passe par l'UV : un kart garde un seul matériau et six appels de rendu.
 - **Raccourcis** : `RibbonBuilder.add_shortcut` relie deux points du tracé et ouvre les murs. `RouteTracker` convertit la position
   sur le chemin en position sur la piste : classement, tours et réapparitions n'ont pas à les connaître.
 - **Décor** : `Scenery` place les modèles de `SceneryModels` sans collision et toujours aux mêmes endroits, un `MultiMesh` par modèle et
   par carré de 130 m. `scenery.gdshader` anime tout sans script : vent, bateaux et public selon l'UV. Le test `test_scenery`
-  refuse tout élément sur la route ou un raccourci.
+  refuse tout élément sur la route ou un raccourci. `RivieraModels` contient ceux du circuit 1 (villas, aqueducs, citronniers, falaises).
+- **Fondus entre surfaces** : `turf.gdshaderinc` calcule la couleur du terrain en un point du monde et un bord irrégulier (`ragged`). Les raccourcis
+  (`dirt.gdshader`, transparent sur ses bords ouverts et à ses bouts), le quai (`fringe` de `stone.gdshader`) et les rivages
+  (`RibbonBuilder.blend_shore`) s'en servent : ils peignent la même herbe que ce qu'ils recouvrent, donc la limite ne se voit pas.
+- **Herbe des bas-côtés** : `VergeGrass` plante les touffes par tronçons de 24 m : frange au bord du vibreur, brins au milieu, herbe haute au
+  pied des barrières, fleurs. `verge_grass.gdshader` reprend la teinte de `ground.gdshader` (à garder identiques), ajoute le vent
+  et rentre chaque touffe dans le sol avant 62 m. Aucune sur le sable (`RibbonBuilder.grassy`) ni en antigravité.
 - **Objets de piste** : `ItemModels` partage un mesh par objet entre tous ses exemplaires ; `arrows.gdshader` anime plaques et tremplins.
   Les zones de contact n'ont pas changé.
 - **Sons** : `KartAudio` (nœud `Audio` de chaque kart) traduit signaux et état en sons, sans rien modifier. Le kart suivi (`close_up`) ne
@@ -63,9 +74,12 @@
 - **Effets** (`gameplay/effects`) : purement visuels, ils lisent le kart sans agir sur lui. `KartEffects` gère fumée, poussière, étincelles,
   flammes et traces d'un kart ; `SkidMarks` dessine les traces de tous les karts en un appel, 3 072 tronçons recyclés, effacés en 14 s ;
   `Explosion` est lancée par les objets et se supprime seule ; `Puffs` fournit textures et matières communes. `TrackSurface.dust` décide
-  entre gomme et poussière. Fumée coupée au-delà de 80 m de la caméra. Toutes ces valeurs sont estimées à l'œil.
+  entre gomme et poussière. `KartGroundProbe.wheels` donne la surface sous
+  chaque roue : seules celles qui sont dans l'herbe ou le sable en projettent. `WaterTrail` est le sillage, dessiné quand le pilote est sous
+  l'eau (`WaterZone.contains`). Halos des roues en antigravité, hélice et ailerons sont dans `KartVisuals`. L'écume du rivage vient de
+  `water_surface.gdshader`, qui compare la profondeur de l'eau à celle du décor. Fumée coupée au-delà de 80 m de la caméra. Toutes ces valeurs sont estimées à l'œil.
 - **Ouvrages** : le terrain est un plan percé. Un circuit déclare `dig(section)` (tranchée) et `lakes` ; `RibbonBuilder.carve()` découpe
-  collisions et prairie en rectangles autour. Une tranchée doit donc suivre un axe du monde. `Landmarks` ajoute eau, parois, coraux, ponts
+  collisions et prairie en rectangles autour. Une tranchée doit donc suivre un axe du monde. Des lacs qui se recouvrent n'en font qu'un. `Landmarks` ajoute eau, parois, coraux, ponts
   et tunnels, sans collision ; `TrackProps.flood()` pose la zone de conduite sous-marine. Quand une route perd ses bas-côtés,
   une barrière oblique ferme l'écart. Un pont ou une plongée est une ligne droite avec une seule bosse, positive ou négative.
 - **Figures de piste** : `leap()` fait un tremplin de toute la largeur suivi d'un vide (`Style.trick` autorise la figure) ; `straight(…, roll)` fait

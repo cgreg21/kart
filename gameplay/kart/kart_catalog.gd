@@ -3,8 +3,8 @@ class_name KartCatalog
 ## [D] Les écarts relatifs entre niveaux viennent des tables de la référence (niveaux 1, 10 et 20,
 ## interpolés). [E] La répartition des niveaux par kart est propre au projet.
 
-const NAMES: Array[String] = ["Comète", "Flèche", "Puce", "Mastoc", "Rafale", "Dune"]
-const TAGLINES: Array[String] = ["Équilibrée en tout", "Monoplace rapide, lente à relancer", "Très vive, légère, lente en ligne droite",
+const NAMES: Array[String] = ["K-01 Classic", "Flèche", "Puce", "Mastoc", "Rafale", "Dune"]
+const TAGLINES: Array[String] = ["Équilibré en tout, avec Niko au volant", "Monoplace rapide, lente à relancer", "Très vive, légère, lente en ligne droite",
 	"Lourd et rapide, tourne large", "Faite pour le dérapage", "Tout-terrain qui se relance bien"]
 const STATS: Array[String] = ["Vitesse", "Accélération", "Poids", "Maniabilité", "Mini-turbo"]
 const LEVELS: Array[Array] = [

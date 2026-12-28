@@ -54,6 +54,8 @@ var shortcuts: Array[Cut] = []
 ## Couleur des bas-côtés et du terrain.
 var offroad_color := Color(0.29, 0.55, 0.13)
 var patch_color := Color(0.5, 0.68, 0.17)
+## Barrières à socle de pierre, sauf en antigravité.
+var stone_walls := false
 ## Faux sur le sable.
 var grassy := true
 ## Bandes de tonte sur les bas-côtés : 0 pour du sable.
@@ -260,7 +262,10 @@ func build(parent: Node3D) -> void:
 		var path := shortcut.path
 		var segment := path.segments[0]
 		var half := segment.style.width / 2.0
-		path._strip(parent, segment, -half, half, segment.style, 2)
+		var dirt := path._strip(parent, segment, -half, half, segment.style, 2)
+		dirt.mesh = _dirt_mesh(shortcut)
+		dirt.material_override = _dirt_material(segment.style)
+		dirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for x: float in [-half, half]:
 			path._wall(parent, segment, x, _on_main_road.bind(shortcut))
 	for segment: Segment in segments:
@@ -281,17 +286,41 @@ func build(parent: Node3D) -> void:
 			for from: float in [-edge, half]:
 				var verge := ground_material(offroad_color.lightened(0.04))
 				verge.set_shader_parameter("mown", mown)
+				verge.set_shader_parameter("kerb", half if grassy else 0.0)
 				verge.set_shader_parameter("wall", edge if segment.style.walls else 0.0)
 				_strip(parent, segment, from, from + segment.style.shoulder, grass, 1).material_override = verge
 		if segment.style.walls:
-			_wall(parent, segment, -edge, _on_shortcut)
-			_wall(parent, segment, edge, _on_shortcut)
+			_wall(parent, segment, -edge, on_shortcut)
+			_wall(parent, segment, edge, on_shortcut)
+	if grassy:
+		parent.add_child(VergeGrass.new(self))
 	for i: int in segments.size():
 		_funnel(parent, segments[i], segments[(i + 1) % segments.size()])
 
 
+## Dessin d'un chemin : la surface de conduite, avec ce qu'il faut à dirt.gdshader pour fondre ses bords.
+func _dirt_mesh(shortcut: Cut) -> Mesh:
+	const COLUMNS := 8
+	var path := shortcut.path
+	var half := path.segments[0].style.width / 2.0
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i: int in path.samples.size():
+		var sample := path.samples[i]
+		for column: int in COLUMNS + 1:
+			var x := lerpf(-half, half, float(column) / COLUMNS)
+			var open := _on_main_road(sample * Vector3(signf(x) * half, 0, 0), shortcut)
+			tool.set_normal(sample.basis.y)
+			tool.set_uv(Vector2(x, path.distances[i]))
+			tool.set_uv2(Vector2(minf(path.distances[i], path.distances[-1] - path.distances[i]), 0))
+			tool.set_color(Color(1.0 if open else 0.0, 0, 0))
+			tool.add_vertex(sample * Vector3(x, 0, 0))
+	_index_grid(tool, path.samples.size() - 1, COLUMNS)
+	return tool.commit()
+
+
 ## Les murs s'ouvrent là où un chemin croise la piste.
-func _on_shortcut(point: Vector3) -> bool:
+func on_shortcut(point: Vector3) -> bool:
 	for shortcut: Cut in shortcuts:
 		var reach := shortcut.path.segments[0].style.width / 2.0 + 0.6
 		for sample: Transform3D in shortcut.path.samples:
@@ -426,7 +455,7 @@ func _funnel(parent: Node3D, wide: Segment, narrow: Segment) -> void:
 	for side: float in [-1.0, 1.0]:
 		var a := start * Vector3(side * from, 0, 0)
 		var b := end * Vector3(side * to, 0, 0)
-		if _on_shortcut(a) or _on_shortcut(b):
+		if on_shortcut(a) or on_shortcut(b):
 			continue
 		var back := end.basis.x * side * WALL_DEPTH
 		var body := StaticBody3D.new()
@@ -509,7 +538,31 @@ func ground_material(color: Color) -> ShaderMaterial:
 	material.set_shader_parameter("grain", preload("res://tracks/grain.tres"))
 	material.set_shader_parameter("base_color", color)
 	material.set_shader_parameter("patch_color", patch_color)
+	material.set_shader_parameter("lawn", 1.0 if grassy else 0.0)
 	return material
+
+
+func _dirt_material(style: Style) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://tracks/dirt.gdshader")
+	material.render_priority = -2 # Sous les traces de pneus et l'ombre des karts.
+	material.set_shader_parameter("noise", preload("res://tracks/noise.tres"))
+	material.set_shader_parameter("grain", preload("res://tracks/grain.tres"))
+	material.set_shader_parameter("base_color", style.color)
+	material.set_shader_parameter("turf_color", offroad_color.lightened(0.04))
+	material.set_shader_parameter("turf_dry", patch_color)
+	material.set_shader_parameter("lawn", 1.0 if grassy else 0.0)
+	material.set_shader_parameter("half_width", style.width / 2.0)
+	return material
+
+
+## Rivage : le terrain voisin descend en langues jusqu'à l'altitude `level`.
+func blend_shore(material: ShaderMaterial, level: float) -> void:
+	material.set_shader_parameter("lawn", 0.0)
+	material.set_shader_parameter("turf_above", level)
+	material.set_shader_parameter("turf_color", offroad_color)
+	material.set_shader_parameter("turf_dry", patch_color)
+	material.set_shader_parameter("turf_lawn", 1.0 if grassy else 0.0)
 
 
 func _barrier_material(style: Style) -> ShaderMaterial:
@@ -518,6 +571,7 @@ func _barrier_material(style: Style) -> ShaderMaterial:
 	material.set_shader_parameter("accent_color", Color(0.25, 0.75, 1.0) if style.antigravity else barrier_color)
 	material.set_shader_parameter("base_color", Color(0.3, 0.35, 0.6) if style.antigravity else Color(0.93, 0.93, 0.95))
 	material.set_shader_parameter("glow", 0.35 if style.antigravity else 0.0)
+	material.set_shader_parameter("masonry", 1.0 if stone_walls and not style.antigravity else 0.0)
 	return material
 
 

@@ -10,7 +10,7 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix, six karts. Karts aux carrosseries galbées, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
+| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix, six karts. Karts aux carrosseries galbées, pilotes animés, premier kart et premier circuit refaits d'après planches (K-01 et Niko, côte méditerranéenne), herbe en relief, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
 | 10 | Assets définitifs | À faire |
 | 11 | Menus et interface | HUD de course, menu principal, choix du kart, de la difficulté et du circuit, options, graphismes avancés, pause. Reste : touches configurables |
 | 12 | Multijoueur et optimisation | À faire |
@@ -40,6 +40,7 @@ Séquences à 60 images/s, kart et statistiques connus :
 | 2026-12-28 | Essai des variantes : caméra « réactive », saut et freinage actuels | Cap 7,5 → 12 /s, verticale 7 → 10 /s, anticipation 4 → 7 /s |
 | 2026-12-28 | Défaut trouvé en course : après un boost, relâcher les gaz ne ralentissait pas le kart | `next_speed` vise la vitesse demandée |
 | 2026-12-28 | Comparaison avec des vidéos | Choc : arrêt net de 1,5 s (1,0 s et 35 % de vitesse avant) ; aile ouverte après 0,55 s ; départ parfait 1,2 → 1,75 s ; contacts plus vifs ; caméra plus haute, sans zoom de vitesse |
+| 2026-12-28 | « Petit boost d'aspiration » | Portée 3-13 → 2-14 m, charge 1,4 → 0,9 s, qui se vide en 0,6 s ; boost de 1,0 s à × 1,12. Valeurs estimées |
 
 Saut et freinage : aucune mesure publiée n'a été trouvée ; on compare donc des variantes en roulant
 (`tools/calibration_panel.gd`). Réglages actuels relevés par `tests/test_calibration.gd` :

@@ -102,7 +102,10 @@ Deux interprétations sont des hypothèses :
 - **Vol plané** : vitesses de descente, effet de l'assiette et virage.
 - **Sous l'eau** : inertie, adhérence et gravité.
 - **Départ accéléré** : bornes d'appui (1,55 à 2,0 s) et force. Seul le repère « quand le 2 s'affiche » est documenté.
-- **Boost de collision antigravité et aspiration** ; part de la masse dans les chocs entre karts.
+- **Aspiration** : distance, durée de charge (0,9 s) et boost (1,0 s, × 1,12). Les guides décrivent « quelques secondes » derrière un kart et un
+  boost léger, sans chiffres.
+- **Animations du pilote** : gestes et amplitudes, imaginés pour ce projet.
+- **Boost de collision antigravité** ; part de la masse dans les chocs entre karts.
 - **Objets** : tirages, vitesses, durées, rayons et répit après un choc. Ce sont des créations originales, sans valeur de référence.
 - **Raccourcis** : tracés et freinage de la terre, réglés par mesure dans le projet.
 - **Caméra** : amortissements, anticipation et inclinaison. Seul le cadrage est mesuré.

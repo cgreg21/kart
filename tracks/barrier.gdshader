@@ -5,12 +5,20 @@ render_mode cull_disabled;
 uniform vec3 base_color : source_color = vec3(0.93, 0.93, 0.95);
 uniform vec3 accent_color : source_color = vec3(0.88, 0.16, 0.14);
 uniform float glow = 0.0;
+// 1 : socle en pierres de taille sous des blocs peints.
+uniform float masonry = 0.0;
+uniform vec3 stone_color : source_color = vec3(0.86, 0.73, 0.54);
 
 void fragment() {
 	float panel = fract(UV.y / 6.0);
 	vec3 color = base_color;
 	float soft = fwidth(UV.x) + 0.0001;
 	color = mix(color, mix(accent_color, base_color, step(0.5, panel)), smoothstep(0.42 - soft, 0.42 + soft, UV.x));
+	vec2 block = vec2(UV.y / 1.5 + 0.5 * step(0.12, UV.x), (UV.x + 0.3) / 0.42);
+	float tint = fract(sin(dot(floor(block), vec2(12.9898, 78.233))) * 43758.5453);
+	vec2 joint = min(fract(block), 1.0 - fract(block)) * vec2(1.5, 0.42);
+	vec3 stones = stone_color * (0.8 + 0.3 * tint) * mix(0.65, 1.0, smoothstep(0.015, 0.05 + fwidth(UV.y), min(joint.x, joint.y)));
+	color = mix(color, stones, masonry * (1.0 - smoothstep(0.42 - soft, 0.42 + soft, UV.x)));
 	float seam = fwidth(UV.y) + 0.0001;
 	color *= 1.0 - 0.3 * (1.0 - smoothstep(0.05, 0.05 + seam, abs(fract(UV.y / 3.0) - 0.5) * 3.0)) * step(seam, 0.5);
 	color *= mix(0.5, 1.0, smoothstep(-0.2, 0.35, UV.x)); // Ombre de contact au pied.

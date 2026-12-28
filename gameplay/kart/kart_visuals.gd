@@ -24,6 +24,7 @@ var translucent: bool = false
 var _kart: KartController
 var _paint := PartMesh.material(true)
 var _chassis: Node3D
+var _driver: KartDriver
 var _wheels: Array[Node3D] = []
 var _wheel_radii: Array[float] = []
 ## Distance roulée : chaque roue tourne selon son rayon.
@@ -61,6 +62,7 @@ func _ready() -> void:
 	_commit_parts()
 	if not _kart.is_node_ready():
 		await _kart.ready
+	_driver.listen()
 	_kart.landed.connect(func(speed: float) -> void: _suspension_speed -= minf(speed, 14.0) * 0.16)
 	_kart.trick_performed.connect(func() -> void: _trick = 1.0)
 	_kart.spun_out.connect(func() -> void: _spin_out = 1.0)
@@ -113,6 +115,7 @@ func _process(delta: float) -> void:
 		var fold := Basis(Vector3.BACK, side * _wheel_fold * PI / 2.0)
 		_wheels[i].basis = steering * fold * Basis(Vector3.RIGHT, -fmod(_rolled / _wheel_radii[i], TAU))
 	_time += delta
+	_driver.animate(delta, _suspension)
 	_update_halos()
 	_update_diving(delta)
 
@@ -167,6 +170,11 @@ func _rumble() -> float:
 	return sin(_rolled * 5.3) * sin(_rolled * 1.9) * 0.0075 * loose
 
 
+## Arrivée : le pilote lève les bras.
+func celebrate() -> void:
+	_driver.raise(KartDriver.LEFT_ARM | KartDriver.RIGHT_ARM, 3.0, true)
+
+
 func set_opacity(alpha: float) -> void:
 	_paint.albedo_color.a = alpha
 
@@ -183,6 +191,8 @@ func _build() -> void:
 	add_child(_chassis)
 	_parts[_chassis] = PartMesh.new()
 	var body := KartBody.build(model, _parts[_chassis], body_color, suit_color)
+	_driver = KartDriver.new(_kart, body, _paint)
+	_chassis.add_child(_driver)
 	for axle: Array[float] in [body.front, body.rear]:
 		for side: float in [-1.0, 1.0]:
 			var pivot := Node3D.new()
@@ -283,7 +293,8 @@ func _commit_parts() -> void:
 		var instance := MeshInstance3D.new()
 		instance.mesh = _parts[parent].commit()
 		instance.material_override = _paint
-		if translucent:
-			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(instance)
 	_parts.clear()
+	if translucent:
+		for instance: GeometryInstance3D in find_children("*", "MeshInstance3D", true, false):
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

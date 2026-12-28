@@ -10,6 +10,8 @@ signal trick_performed
 signal teleported
 signal bumped(other: KartController)
 signal spun_out
+## Un objet lancé par ce kart vient de toucher `victim`.
+signal item_hit(victim: KartController)
 
 const LAYER_TRACK := 1
 const LAYER_WALLS := 2
@@ -147,8 +149,8 @@ func stall(duration: float) -> void:
 	_stall = duration
 
 
-## Touché par un objet. Le bouclier ou le répit qui suit un premier choc protègent.
-func take_hit() -> void:
+## Touché par un objet de `by`. Le bouclier ou le répit qui suit un premier choc protègent.
+func take_hit(by: KartController = null) -> void:
 	if _immunity > 0.0 or items.absorb_hit():
 		return
 	drift.cancel()
@@ -158,6 +160,8 @@ func take_hit() -> void:
 	stall(stats.hit_spin_time)
 	_immunity = stats.hit_spin_time + stats.hit_immunity
 	spun_out.emit()
+	if by and by != self:
+		by.item_hit.emit(self)
 
 
 ## Choc avec un autre kart : change la vitesse et relâche brièvement l'adhérence.

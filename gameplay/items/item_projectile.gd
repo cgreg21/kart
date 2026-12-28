@@ -115,7 +115,7 @@ func _check_hits() -> void:
 		if kart == _owner and _age < OWNER_GRACE:
 			continue
 		if kart.global_position.distance_to(global_position) < HIT_RADIUS:
-			kart.take_hit()
+			kart.take_hit(_owner)
 			_explode()
 			return
 	for node: Node in get_tree().get_nodes_in_group("traps"):

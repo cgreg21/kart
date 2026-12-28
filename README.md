@@ -44,7 +44,7 @@ Tour et temps en haut à gauche, objets en haut au centre (l'anneau bleu est la 
 
 | Kart | Caractère | Vitesse | Accélération | Poids | Maniabilité | Mini-turbo |
 |---|---|---|---|---|---|---|
-| Comète | Équilibré | 10 | 10 | 10 | 10 | 10 |
+| K-01 Classic | Équilibré, conduit par Niko | 10 | 10 | 10 | 10 | 10 |
 | Flèche | Monoplace rapide, lente à relancer | 15 | 5 | 11 | 6 | 6 |
 | Puce | Très vive, légère, lente en ligne droite | 6 | 18 | 3 | 17 | 14 |
 | Mastoc | Lourd et rapide, tourne large | 15 | 8 | 19 | 5 | 8 |
@@ -76,7 +76,7 @@ cherchent pas les boîtes et ignorent les raccourcis.
 
 ## Circuits
 
-- **Circuit 1**, campagne, 2,2 km : tunnel sous une colline, pont de pierre sur un lac, deux sauts, mur antigravité prolongé en vrille, vol plané, passage sous
+- **Circuit 1**, côte méditerranéenne, 2,2 km : village et port, aqueducs fleuris, tunnel sous une colline, pont de pierre sur un lac, deux sauts, mur antigravité prolongé en vrille, vol plané, passage sous
   le même lac, boucle verticale avant l'arrivée.
 - **Lagune**, île, 2,1 km : plongée entre les coraux, pont suspendu, tremplin, double boucle, grotte, falaise antigravité, grand saut, vrille, long vol
   au-dessus du sable.
@@ -84,7 +84,18 @@ cherchent pas les boîtes et ignorent les raccourcis.
 Sur un tremplin, appuyer sur dérapage au moment de décoller fait une figure et donne un boost à l'atterrissage, ou à l'ouverture de
 l'aile avant un vol. Un panneau lumineux orange annonce un tremplin, bleu un vol, cyan une zone antigravité.
 Touché par un objet, le kart s'arrête net et reste immobile 1,5 s.
-Sous l'eau, la vitesse de pointe ne change pas : le kart répond plus mollement, adhère moins et retombe plus lentement.
+Sous l'eau, la vitesse de pointe ne change pas : le kart répond plus mollement, adhère moins et retombe plus lentement. Une hélice et deux
+ailerons se déplient ; un sillage n'apparaît qu'une fois le kart entièrement immergé.
+
+## Aspiration
+
+Rester 0,9 s juste derrière un kart (2 à 14 m) fait apparaître des filets d'air, puis donne un petit boost d'une seconde.
+
+## Le pilote
+
+Mains et épaules suivent le volant ; la force centrifuge pousse le corps, la tête et la queue de Niko vers l'extérieur du virage.
+Le pilote lève les bras sur une figure et à l'arrivée, lance ses objets, brandit les poings quand il touche quelqu'un, foudroie du regard
+le kart qui le heurte, se débat quand il est touché, flotte un peu en antigravité et sous l'eau, où Niko baisse ses lunettes.
 
 ## Raccourcis
 

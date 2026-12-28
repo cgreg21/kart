@@ -35,6 +35,24 @@ func parent() -> Node3D:
 	return _parent
 
 
+## Un modèle unique, à une place exacte.
+func single(mesh: Mesh, place: Transform3D) -> void:
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = _material
+	instance.transform = place
+	_parent.add_child(instance)
+
+
+## Relief posé hors de la piste : le reste du décor l'évite.
+func landform(mesh: Mesh, at: Vector2, size: float, radius: float, yaw: float = 0.0) -> void:
+	single(mesh, _standing(at, yaw, size))
+	for x: int in range(-5, 6):
+		for z: int in range(-5, 6):
+			if Vector2(x, z).length() <= 5.0:
+				_occupied.append(at + Vector2(x, z) * radius / 5.0)
+
+
 ## Bosquets : `count` groupes de `size` exemplaires dans un rayon de `radius` mètres.
 func groves(mesh: Mesh, count: int, size: int, radius: float, clearance: float = 20.0, around: float = 70.0) -> void:
 	var area := _bounds.grow(around)
@@ -140,12 +158,13 @@ func meadow() -> void:
 	_plane(_builder.ground_material(_builder.offroad_color), -0.7)
 
 
-## Île au contour irrégulier, lagon et pleine mer. `margin` : plage (m) au-delà du tracé.
-func island(margin: float) -> void:
+## Île au contour irrégulier, lagon et pleine mer. `margin` : plage (m) au-delà du tracé ; `beach` : couleur du rivage.
+func island(margin: float, beach: Color = _builder.offroad_color) -> void:
 	_beach = margin
-	var sand := _builder.ground_material(_builder.offroad_color)
+	var sand := _builder.ground_material(beach)
 	sand.set_shader_parameter("wet_below", -1.35)
-	_disc(margin, 0.9, GROUND + 0.02, sand)
+	_builder.blend_shore(sand, GROUND - 0.2)
+	_disc(margin, 0.9, GROUND + 0.02, _builder.ground_material(_builder.offroad_color))
 	_ring_mesh(margin, [Vector2(0.9, GROUND + 0.02), Vector2(0.96, -0.9), Vector2(1.03, -2.4)], sand)
 	_ring_mesh(margin, [Vector2(0.97, -1.3), Vector2(1.12, -1.3), Vector2(1.45, -1.3)], _sea_material())
 	_plane(_sea_material(), -1.42)
