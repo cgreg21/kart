@@ -24,6 +24,8 @@
 - **Course** : `RaceManager` gère grille, départ, tours, classement et réapparitions ; `KartContacts` traite chocs et
   aspiration par paires, sans collision physique entre karts. `RouteTracker` donne la progression de chacun.
 - **IA** : `AIController` est une `CommandSource` comme les autres ; elle conduit avec la même physique que le joueur.
+- **Objets** : `ItemCatalog` décrit les tirages, `ItemController` porte et utilise les objets d'un kart. Tout choc passe par
+  `KartController.take_hit()`, qui tient compte de la bulle et du répit. L'IA les utilise par `KartCommand`, comme le joueur.
 - **Boosts : le plus rapide gagne.** Rien ne s'additionne, ni vitesse ni durée.
 - **Caméra en lecture seule.** `RacingCameraRig` lit le kart interpolé à chaque image et amortit séparément cap,
   verticale, hauteur, décalage, inclinaison et FOV. Son `step(delta, …)` est appelable depuis les tests.

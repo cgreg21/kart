@@ -7,6 +7,7 @@ func _race(with_player: bool, kart_count: int = 12, laps: int = 1) -> Race:
 	race.with_player = with_player
 	race.kart_count = kart_count
 	race.laps = laps
+	race.random_seed = 1
 	add_child(race)
 	return race
 
@@ -112,6 +113,9 @@ func test_slipstream() -> void:
 
 func test_player_finish_ends_the_race() -> void:
 	var race := _race(true)
+	for child: Node in race.get_children():
+		if child is ItemBox: # On mesure ici le rythme de l'IA, pas la chance aux objets.
+			child.queue_free()
 	var player := race.manager.player()
 	player.kart.command_source = player.ai
 	var limit := 0

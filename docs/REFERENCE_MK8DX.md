@@ -51,4 +51,5 @@ Deux interprétations sont des hypothèses :
 - **Sous l'eau** : inertie, adhérence et gravité.
 - **Départ accéléré** : bornes d'appui (1,55 à 2,0 s), force et durée. Seul le repère « quand le 2 s'affiche » est documenté.
 - **Chocs entre karts, boost de collision antigravité et aspiration.**
+- **Objets** : tirages, vitesses, durées, rayons et effet des chocs. Ce sont des créations originales, sans valeur de référence.
 - **Toute la caméra.**

@@ -7,10 +7,10 @@
 | 3 | Dérapages et mini-turbos | Première version, à calibrer |
 | 4 | Caméra dynamique | Première version, à calibrer |
 | 5 | Calibration | Réglée au ressenti ; comparaison vidéo à faire. Vitesse et boosts gardés par défaut, sans choix explicite |
-| 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision à faire |
+| 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | **Prochaine étape** |
+| 9 | Objets et gameplay avancé | Objets : première version, six objets. Reste : contre-la-montre, fantômes, Grand Prix, personnalisation |
 | 10 | Assets définitifs | À faire |
 | 11 | Menus et interface | À faire |
 | 12 | Multijoueur et optimisation | À faire |
@@ -55,9 +55,24 @@ Variantes disponibles : vitesse (F2), boosts (F3) et accélération (F7). Repèr
 Limite à respecter : avec un mini-turbo bleu à × 1,22, enchaîner les zigzags atteint 0,99 fois la ligne droite.
 Au-delà, l'exploit réapparaît.
 
+## Équilibre des objets
+
+Quatre courses simulées de 3 tours (graines 1 à 4), joueur remplacé par l'IA et sans départ accéléré :
+
+| Mesure | Résultat |
+|---|---|
+| Objets utilisés par course | 59 à 71 |
+| Chocs reçus par kart et par course | 1,8 à 3,4 en moyenne, 7 au plus |
+| Écart entre le premier et le dernier | 4 à 7 s |
+| Place du joueur simulé | 10e, 10e, 2e, 8e, à 0,4 à 5,6 s du premier |
+| Réapparitions | 0 |
+
+Les boîtes reviennent en 1,5 s : à 4 s, le peloton les vidait avant le passage du dernier.
+
 ## Limites connues
 
 - Pas de demi-tour sur place ni d'assistance à la direction.
 - Pas d'interface pour reconfigurer les touches : passer par l'InputMap de l'éditeur.
 - L'IA garde une voie fixe : elle n'esquive pas les autres karts et n'a pas de niveaux de difficulté.
+- L'IA ne vise pas les boîtes et n'évite pas les pièges.
 - Pas de son.

@@ -7,7 +7,7 @@ Prototype de course de karts arcade sous Godot 4.8 (GDScript typé). Priorité a
 ```sh
 godot --path .          # jouer dans le Physics Lab (F9 : basculer vers la course)
 godot --path . res://gameplay/race/race.tscn   # course directe, 3 tours contre 11 IA
-tools/test.sh           # tests headless, environ 10 s
+tools/test.sh           # tests headless, environ 35 s
 tools/test.sh test_lab  # un seul fichier
 FPS=30 tools/test.sh    # même physique, affichage simulé à 30 images/s
 ```
@@ -23,13 +23,28 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Direction | Q D ou ← → | Stick gauche, croix ← → |
 | Planeur : cabrer, piquer | S ou ↓, A (AZERTY) | Stick gauche vers soi, vers l'avant |
 | Saut, dérapage, figure | Espace ou Maj | RB ou RT |
-| Regarder derrière | C | Y |
+| Utiliser l'objet | E | LB ou LT |
+| Regarder derrière ; maintenu, lance le Palet vers l'arrière | C | Y |
 | Pause | Échap | Start |
 | Replacer le kart | R | Back |
 | Section suivante, précédente | Page ↓, Page ↑ | Croix ↑, ↓ |
 
 Développement : F1 télémétrie, F2, F3, F4, F7 variantes de vitesse, boost, caméra et accélération, F5 enregistrer, F6 rejouer, F8 pilote automatique.
-L'action `use_item` est déjà mappée mais n'a pas encore d'effet.
+
+## Objets
+
+Une boîte donne un objet tiré selon la place ; on peut en porter deux.
+
+| Objet | Effet |
+|---|---|
+| Turbine | Boost d'une seconde, même hors piste |
+| Palet | File tout droit et rebondit sur les murs |
+| Frelon | Suit la piste jusqu'au kart qui précède |
+| Gelée | Piège posé derrière soi |
+| Bulle | Encaisse un choc, pendant 8 s au plus |
+| Onde | Fait déraper les karts à moins de 10 m, détruit pièges et projectiles |
+
+Chaque course jouée ajoute une ligne à `user://results.jsonl` (place, temps, chocs reçus, images/s). Rien n'est envoyé.
 
 ## Documentation
 

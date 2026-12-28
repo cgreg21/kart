@@ -25,6 +25,10 @@ var _trick: float = 0.0
 var _wing: Node3D
 var _wing_open: float = 0.0
 var _glide_pitch: float = 0.0
+var _shield: MeshInstance3D
+var _spin_out: float = 0.0
+var _wave: MeshInstance3D
+var _wave_time: float = 0.0
 var _bubbles: CPUParticles3D
 ## Groupe mobile -> mesh en construction.
 var _parts: Dictionary[Node3D, SurfaceTool] = {}
@@ -43,12 +47,21 @@ func _ready() -> void:
 	_kart.drift.charge_level_changed.connect(_on_level_changed)
 	_kart.boost.boost_started.connect(_on_boost_started)
 	_kart.boost.boost_ended.connect(_set_flames.bind(false))
+	_kart.spun_out.connect(func() -> void: _spin_out = 1.0)
+	_kart.items.shield_changed.connect(func(active: bool) -> void: _shield.visible = active)
+	_kart.items.used.connect(func(kind: ItemCatalog.Kind) -> void:
+		if kind == ItemCatalog.Kind.WAVE:
+			_wave_time = 1.0)
 	_kart.teleported.connect(_on_teleported)
 
 
 func _process(delta: float) -> void:
 	var drift := _kart.drift
-	rotation.y = -drift.slip_angle
+	_spin_out = move_toward(_spin_out, 0.0, delta / _kart.stats.hit_spin_time)
+	rotation.y = -drift.slip_angle + smoothstep(0.0, 1.0, _spin_out) * TAU * 2.0
+	_wave_time = move_toward(_wave_time, 0.0, delta / 0.4)
+	_wave.visible = _wave_time > 0.0
+	_wave.scale = Vector3.ONE * lerpf(ItemController.WAVE_RADIUS, 0.5, _wave_time)
 
 	# Suspension : ressort amorti intégré par petits pas pour rester stable à bas FPS.
 	var steps := maxi(ceili(delta * 120.0), 1)
@@ -162,6 +175,8 @@ func _build() -> void:
 	for side: float in [-1.0, 1.0]:
 		_box(_wing, Vector3(1.5, 0.05, 0.85), Vector3(side * 0.75, 0, 0), paint if side < 0.0 else cream)
 		_box(_wing, Vector3(0.05, 0.95, 0.05), Vector3(side * 0.3, -0.5, 0.2), dark)
+	_shield = _translucent_sphere(1.5, ItemCatalog.COLORS[ItemCatalog.Kind.BUBBLE], 0.3)
+	_wave = _translucent_sphere(1.0, ItemCatalog.COLORS[ItemCatalog.Kind.WAVE], 0.35)
 	_bubbles = _particles(self, Vector3(0, 0.7, 0.9), Vector3(0, 1, 0.6), 0.07, 24, 2.5, 0.8)
 	(_bubbles.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.8, 0.95, 1.0)
 	_bubbles.spread = 40.0
@@ -174,6 +189,21 @@ func _build() -> void:
 		_mesh(_chassis, pipe, Vector3(side * 0.24, 0.46, 0.88), dark, Vector3(PI / 2.0, 0, 0))
 		_flames.append(_particles(_chassis, Vector3(side * 0.24, 0.46, 1.08), Vector3(0, 0.05, 1), 0.16, 26, 6.0, 0.16))
 		_sparks.append(_particles(self, Vector3(side * 0.62, 0.08, 0.86), Vector3(side * 0.5, 0.75, 1), 0.07, 22, 4.0, 0.3))
+
+
+func _translucent_sphere(radius: float, color: Color, alpha: float) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	var instance := TrackProps.visual(mesh, Color(color, alpha))
+	var material := instance.material_override as StandardMaterial3D
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.position.y = 0.6
+	instance.visible = false
+	add_child(instance)
+	return instance
 
 
 func _particles(parent: Node3D, at: Vector3, direction: Vector3, size: float, amount: int, speed: float, life: float) -> CPUParticles3D:

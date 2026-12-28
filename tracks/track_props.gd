@@ -33,7 +33,7 @@ func add_boost_pad(section: String, along: float, side: float, spec: BoostSpec) 
 	for i: int in 3:
 		var chevron := PrismMesh.new()
 		chevron.size = Vector3(3.6, 1.4, 0.04)
-		var arrow := _visual(chevron, Color(1.0, 0.72, 0.1), 1.6)
+		var arrow := visual(chevron, Color(1.0, 0.72, 0.1), 1.6)
 		arrow.position = Vector3(0, 0.05, 1.7 - i * 1.7)
 		arrow.rotation.x = -PI / 2.0
 		pad.add_child(arrow)
@@ -47,7 +47,7 @@ func add_glide_gate(section: String, along: float) -> void:
 	for part: Array in [[Vector3(0.4, 4, 0.4), Vector3(-6.6, 2, 0)], [Vector3(0.4, 4, 0.4), Vector3(6.6, 2, 0)], [Vector3(13.6, 0.4, 0.4), Vector3(0, 4, 0)]]:
 		var mesh := BoxMesh.new()
 		mesh.size = part[0]
-		var bar := _visual(mesh, Color(0.2, 0.8, 1.0), 1.2)
+		var bar := visual(mesh, Color(0.2, 0.8, 1.0), 1.2)
 		bar.position = part[1]
 		gate.add_child(bar)
 	gate.transform = spot(section, along, 0.0)
@@ -63,7 +63,7 @@ func add_water(section: String, from: float, to: float, height: float) -> void:
 	_add_box_area(water, size, Vector3.UP * height / 2.0)
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	var volume := _visual(mesh, Color(0.15, 0.55, 0.85, 0.35))
+	var volume := visual(mesh, Color(0.15, 0.55, 0.85, 0.35))
 	(volume.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	volume.position.y = height / 2.0
 	volume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -107,7 +107,7 @@ func _add_obstacle(mesh: Mesh, shape: Shape3D, at: Transform3D, color: Color) ->
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	body.add_child(collision)
-	body.add_child(_visual(mesh, color))
+	body.add_child(visual(mesh, color))
 	body.transform = at
 	_parent.add_child(body)
 
@@ -124,7 +124,7 @@ func add_ramp(section: String, along: float, side: float, width: float, length: 
 	var collision := CollisionShape3D.new()
 	collision.shape = mesh.create_convex_shape()
 	body.add_child(collision)
-	body.add_child(_visual(mesh, Color(0.2, 0.65, 0.95)))
+	body.add_child(visual(mesh, Color(0.2, 0.65, 0.95)))
 	body.transform = spot(section, along, side, height / 2.0).rotated_local(Vector3.UP, PI / 2.0)
 	_parent.add_child(body)
 
@@ -142,7 +142,7 @@ func add_offroad_patch(section: String, along: float, side: float, width: float,
 	shape.size = mesh.size
 	collision.shape = shape
 	body.add_child(collision)
-	body.add_child(_visual(mesh, Color(0.55, 0.42, 0.25)))
+	body.add_child(visual(mesh, Color(0.55, 0.42, 0.25)))
 	body.transform = spot(section, along, side)
 	_parent.add_child(body)
 
@@ -151,7 +151,7 @@ func add_arch(at: Transform3D) -> void:
 	for part: Array in [[Vector3(0.6, 7, 0.6), Vector3(-7.8, 3.5, 0)], [Vector3(0.6, 7, 0.6), Vector3(7.8, 3.5, 0)], [Vector3(16.2, 1.4, 0.6), Vector3(0, 7, 0)]]:
 		var mesh := BoxMesh.new()
 		mesh.size = part[0]
-		var instance := _visual(mesh, Color(0.95, 0.3, 0.25))
+		var instance := visual(mesh, Color(0.95, 0.3, 0.25))
 		instance.transform = at.translated_local(part[1])
 		_parent.add_child(instance)
 
@@ -169,12 +169,20 @@ func add_ground(center: Vector3, size: Vector2) -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	body.add_child(collision)
-	body.add_child(_visual(mesh, Color(0.27, 0.42, 0.2)))
+	body.add_child(visual(mesh, Color(0.27, 0.42, 0.2)))
 	body.position = center + Vector3.DOWN * 1.35
 	_parent.add_child(body)
 
 
-func _visual(mesh: Mesh, color: Color, emission: float = 0.0) -> MeshInstance3D:
+## Rangée de boîtes à objets en travers de la piste.
+func add_item_row(section: String, along: float, count: int = 5, spacing: float = 3.2) -> void:
+	for i: int in count:
+		var box := ItemBox.new()
+		box.transform = spot(section, along, (i - (count - 1) / 2.0) * spacing)
+		_parent.add_child(box)
+
+
+static func visual(mesh: Mesh, color: Color, emission: float = 0.0) -> MeshInstance3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
 	material.roughness = 0.8

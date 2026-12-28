@@ -9,6 +9,7 @@ signal wall_hit(impact_speed: float)
 signal trick_performed
 signal teleported
 signal bumped(other: KartController)
+signal spun_out
 
 const LAYER_TRACK := 1
 const LAYER_WALLS := 2
@@ -41,6 +42,7 @@ var held_throttle: float = 0.0
 var water_zones: int = 0
 
 var _stall: float = 0.0
+var _immunity: float = 0.0
 var _hop_lock: float = 0.0
 var _wall_slide: float = 0.0
 var _wall_contact: float = 0.0
@@ -55,9 +57,11 @@ var _drift_press_age: float = INF
 @onready var boost: BoostController = $Boost
 @onready var gravity: GravityController = $Gravity
 @onready var glide: GlideController = $Glide
+@onready var items: ItemController = $Items
 
 
 func _ready() -> void:
+	add_to_group("karts")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	drift.stats = stats
 	glide.stats = stats
@@ -70,12 +74,14 @@ func _physics_process(delta: float) -> void:
 		command_source.fill(command, delta)
 	held_throttle = command.throttle
 	_stall = maxf(_stall - delta, 0.0)
+	_immunity = maxf(_immunity - delta, 0.0)
 	if locked or _stall > 0.0:
 		command.from_array([0.0, 0.0, 0.0, 0.0])
 	var previous_speed := forward_speed
 	_wall_slide = maxf(_wall_slide - delta, 0.0)
 	_wall_contact = maxf(_wall_contact - delta, 0.0)
 	boost.step(delta)
+	items.step(delta, command)
 	_update_ground(delta)
 	_update_trick(delta)
 	glide.step(delta, grounded, not grounded and not probe.hit)
@@ -97,6 +103,7 @@ func teleport(target: Transform3D) -> void:
 	acceleration = 0.0
 	yaw_rate = 0.0
 	_stall = 0.0
+	_immunity = 0.0
 	_hop_lock = 0.0
 	_wall_slide = 0.0
 	_wall_contact = 0.0
@@ -132,6 +139,18 @@ func chassis_forward() -> Vector3:
 ## Moteur calé : les commandes sont ignorées pendant `duration`.
 func stall(duration: float) -> void:
 	_stall = duration
+
+
+## Touché par un objet. Le bouclier ou le répit qui suit un premier choc protègent.
+func take_hit() -> void:
+	if _immunity > 0.0 or items.absorb_hit():
+		return
+	drift.cancel()
+	boost.reset()
+	velocity *= stats.hit_speed_kept
+	stall(stats.hit_spin_time)
+	_immunity = stats.hit_spin_time + stats.hit_immunity
+	spun_out.emit()
 
 
 ## Choc avec un autre kart : change la vitesse et relâche brièvement l'adhérence.

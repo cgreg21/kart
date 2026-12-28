@@ -8,6 +8,7 @@ var _lap: Label
 var _speed: Label
 var _center: Label
 var _results: Label
+var _items: Label
 var _charge := ProgressBar.new()
 var _charge_style := StyleBoxFlat.new()
 var _center_time: float = 0.0
@@ -19,6 +20,7 @@ func _ready() -> void:
 	_speed = _label(32, Control.PRESET_BOTTOM_RIGHT)
 	_center = _label(120, Control.PRESET_CENTER)
 	_results = _label(24, Control.PRESET_CENTER)
+	_items = _label(40, Control.PRESET_CENTER_TOP)
 	var panel := StyleBoxFlat.new()
 	panel.bg_color = Color(0.05, 0.07, 0.12, 0.8)
 	panel.set_corner_radius_all(12)
@@ -48,11 +50,24 @@ func _process(delta: float) -> void:
 	_charge.max_value = kart.stats.charge_thresholds[-1]
 	_charge.value = kart.drift.charge
 	_charge_style.bg_color = KartVisuals.LEVEL_COLORS[kart.drift.level]
+	_show_items(kart.items)
 	_center_time -= delta
 	_center.visible = _center_time > 0.0
 	_results.visible = race.manager.state == RaceManager.State.FINISHED
 	if _results.visible:
 		_results.text = _describe_results()
+
+
+## Objet prêt en couleur, puis l'objet en réserve.
+func _show_items(items: ItemController) -> void:
+	var texts: PackedStringArray = []
+	for kind: ItemCatalog.Kind in items.held:
+		texts.append("[ %s ]" % ItemCatalog.NAMES[kind].to_upper())
+	if items.roulette > 0.0:
+		var shown := int(items.roulette * 12.0) % ItemCatalog.NAMES.size()
+		texts.append("[ %s… ]" % ItemCatalog.NAMES[shown])
+	_items.text = "  ".join(texts)
+	_items.modulate = ItemCatalog.COLORS[items.held[0]] if not items.held.is_empty() else Color(1, 1, 1, 0.7)
 
 
 func _on_countdown(number: int) -> void:
@@ -90,8 +105,8 @@ func _label(size: int, preset: Control.LayoutPreset) -> Label:
 	label.add_theme_constant_override("outline_size", maxi(size / 5, 5))
 	add_child(label)
 	label.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, 20)
-	label.grow_horizontal = Control.GROW_DIRECTION_BOTH if preset == Control.PRESET_CENTER else \
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH if preset in [Control.PRESET_CENTER, Control.PRESET_CENTER_TOP] else \
 			Control.GROW_DIRECTION_BEGIN if preset == Control.PRESET_BOTTOM_RIGHT else Control.GROW_DIRECTION_END
 	label.grow_vertical = Control.GROW_DIRECTION_BOTH if preset == Control.PRESET_CENTER else \
-			Control.GROW_DIRECTION_END if preset == Control.PRESET_TOP_LEFT else Control.GROW_DIRECTION_BEGIN
+			Control.GROW_DIRECTION_END if preset in [Control.PRESET_TOP_LEFT, Control.PRESET_CENTER_TOP] else Control.GROW_DIRECTION_BEGIN
 	return label

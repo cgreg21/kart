@@ -15,6 +15,8 @@ static func build(parent: Node3D) -> RibbonBuilder:
 	props.add_boost_pad("Montée du mur", 0.5, 0.0, pad)
 	props.add_boost_pad("Envol", 0.3, 0.0, pad)
 	props.add_glide_gate("Envol", 0.8)
+	for row: Array in [["Départ", 0.45], ["Descente courte", 0.5], ["Traverse", 0.15], ["Réception", 0.8]]:
+		props.add_item_row(row[0], row[1])
 	return track
 
 

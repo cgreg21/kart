@@ -36,6 +36,7 @@ func _run() -> void:
 func _capture_race(folder: String, duration: float) -> void:
 	var race := (load("res://gameplay/race/race.tscn") as PackedScene).instantiate() as Race
 	race.with_player = false
+	race.random_seed = 1
 	root.add_child(race)
 	RenderingServer.render_loop_enabled = false
 	for shot: int in int(duration / 3.0):

@@ -53,6 +53,9 @@ func prepare(race_racers: Array[Racer], random_seed: int = 1) -> void:
 		racer.ai.tracker = racer.tracker
 		racer.ai.lane = _random.randf_range(-3.5, 3.5)
 		racer.rank = i + 1
+		racer.kart.items.tracker = racer.tracker
+		racer.kart.items.random.seed = random_seed * 100 + i
+		racer.ai.random.seed = random_seed * 100 + i + 50
 		if not racer.is_player:
 			racer.start_hold = _random.randf_range(-0.6, -0.1) # Voir _step_countdown.
 		_place_on_grid(racer, i)
@@ -161,7 +164,10 @@ func _update_ranks() -> void:
 			return a.has_finished() and (not b.has_finished() or a.finish_time < b.finish_time)
 		return a.progress() > b.progress())
 	for i: int in order.size():
-		(order[i] as Racer).rank = i + 1
+		var racer := order[i] as Racer
+		racer.rank = i + 1
+		racer.kart.items.standing = float(i) / maxi(order.size() - 1, 1)
+		racer.kart.items.target_ahead = (order[i - 1] as Racer).kart if i > 0 else null
 
 
 ## Deux files en quinconce derrière la ligne.

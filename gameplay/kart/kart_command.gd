@@ -9,10 +9,13 @@ var steer: float = 0.0
 var drift: bool = false
 ## Assiette du planeur : -1 = piquer, +1 = cabrer.
 var pitch: float = 0.0
+var use_item: bool = false
+var look_back: bool = false
 
 
 func to_array() -> Array:
-	return [throttle, brake, steer, 1.0 if drift else 0.0, pitch]
+	return [throttle, brake, steer, 1.0 if drift else 0.0, pitch,
+		1.0 if use_item else 0.0, 1.0 if look_back else 0.0]
 
 
 func from_array(values: Array) -> void:
@@ -20,4 +23,7 @@ func from_array(values: Array) -> void:
 	brake = values[1]
 	steer = values[2]
 	drift = values[3] > 0.5
-	pitch = values[4] if values.size() > 4 else 0.0 # Absent des anciens enregistrements.
+	# Champs absents des anciens enregistrements.
+	pitch = values[4] if values.size() > 4 else 0.0
+	use_item = values.size() > 5 and values[5] > 0.5
+	look_back = values.size() > 6 and values[6] > 0.5

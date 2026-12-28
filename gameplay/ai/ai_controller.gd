@@ -12,9 +12,11 @@ var tracker: RouteTracker
 @export_range(0.5, 1.0, 0.01) var pace: float = 1.0
 
 var _drifting: bool = false
+var _item_delay: float = 2.0
+var random := RandomNumberGenerator.new()
 
 
-func fill(command: KartCommand, _delta: float) -> void:
+func fill(command: KartCommand, delta: float) -> void:
 	var speed := maxf(kart.forward_speed, 0.0)
 	var near := _angle_to(8.0 + speed * 0.35)
 	var far := _angle_to(12.0 + speed * 0.9)
@@ -34,10 +36,52 @@ func fill(command: KartCommand, _delta: float) -> void:
 	elif kart.drift.state != DriftController.State.HOP and kart.command.drift:
 		_drifting = false
 	command.drift = _drifting
+	_use_items(command, delta, absf(far))
 
 
 func reset() -> void:
 	_drifting = false
+
+
+## Attend un moment, puis utilise l'objet dès que la situation s'y prête.
+func _use_items(command: KartCommand, delta: float, curve: float) -> void:
+	command.use_item = false
+	command.look_back = false
+	if kart.items.held.is_empty():
+		_item_delay = random.randf_range(1.0, 4.0)
+		return
+	_item_delay -= delta
+	if _item_delay > 0.0:
+		return
+	match kart.items.held[0]:
+		ItemCatalog.Kind.TURBINE:
+			command.use_item = curve < deg_to_rad(12.0) and kart.grounded
+		ItemCatalog.Kind.PUCK:
+			var behind := _rival_near(-18.0, -3.0, 2.0)
+			command.use_item = behind or _rival_near(4.0, 25.0, 2.0)
+			command.look_back = behind
+		ItemCatalog.Kind.JELLY:
+			command.use_item = _rival_near(-20.0, -3.0, 4.0)
+		ItemCatalog.Kind.WAVE:
+			command.use_item = _rival_near(-7.0, 7.0, 7.0)
+		_:
+			command.use_item = true
+	# Rien ne se présente : on finit par libérer l'emplacement.
+	command.use_item = command.use_item or _item_delay < -8.0
+	if command.use_item:
+		_item_delay = random.randf_range(1.0, 4.0)
+
+
+## Un autre kart se trouve-t-il entre ces distances devant (ou derrière, en négatif) ?
+func _rival_near(from: float, to: float, half_width: float) -> bool:
+	for node: Node in get_tree().get_nodes_in_group("karts"):
+		if node == kart:
+			continue
+		var offset := (node as KartController).global_position - kart.global_position
+		var along := offset.dot(kart.forward())
+		if along > from and along < to and (offset - kart.forward() * along).length() < half_width:
+			return true
+	return false
 
 
 ## Angle signé (rad, positif à droite) vers le tracé, `distance` mètres plus loin.

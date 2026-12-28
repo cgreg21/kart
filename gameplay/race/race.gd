@@ -7,10 +7,14 @@ const COLORS: Array[Color] = [Color(0.9, 0.16, 0.14), Color(0.15, 0.45, 0.9), Co
 	Color(0.55, 0.35, 0.2), Color(0.85, 0.87, 0.9), Color(0.25, 0.27, 0.32), Color(0.65, 0.85, 0.2)]
 const NAMES: Array[String] = ["Joueur", "Azur", "Citron", "Menthe", "Prune", "Mandarine", "Rose", "Lagon", "Noisette", "Givre", "Ombre", "Pomme"]
 
+const RESULTS_PATH := "user://results.jsonl"
+
 @export var kart_count: int = 12
 @export var laps: int = 3
 ## Sans joueur, toutes les places sont tenues par l'IA (tests).
 @export var with_player: bool = true
+## 0 : tirages différents à chaque course.
+@export var random_seed: int = 0
 
 var builder: RibbonBuilder
 var manager := RaceManager.new()
@@ -19,6 +23,9 @@ var player_input := PlayerInput.new()
 ## Participant suivi par la caméra et le HUD : le joueur, sinon le dernier de la grille.
 var viewed: Racer
 
+## Nombre de fois où le joueur a été touché.
+var _hits: int = 0
+
 
 func _ready() -> void:
 	builder = CircuitOne.build(self)
@@ -26,13 +33,36 @@ func _ready() -> void:
 	manager.laps = laps
 	add_child(manager)
 	add_child(player_input)
-	manager.prepare(_create_racers())
+	manager.prepare(_create_racers(), random_seed if random_seed != 0 else randi_range(1, 1000000))
 	camera_rig = RacingCameraRig.new()
 	viewed = manager.racers[-1]
 	camera_rig.kart = viewed.kart
 	camera_rig.settings = preload("res://resources/camera/default.tres")
 	camera_rig.underwater = preload("res://resources/camera/underwater.tres")
 	add_child(camera_rig)
+	if with_player:
+		viewed.kart.spun_out.connect(func() -> void: _hits += 1)
+		manager.racer_finished.connect(func(racer: Racer) -> void:
+			if racer.is_player:
+				_save_result())
+
+
+## Quitter une course entamée enregistre aussi où l'on en était.
+func _exit_tree() -> void:
+	if with_player and manager.state == RaceManager.State.RACING and manager.time > 10.0:
+		_save_result()
+
+
+## Une ligne JSON par course, pour régler la difficulté. Jamais écrit pendant les tests.
+func _save_result() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var file := FileAccess.open(RESULTS_PATH, FileAccess.READ_WRITE if FileAccess.file_exists(RESULTS_PATH) else FileAccess.WRITE)
+	file.seek_end()
+	file.store_line(JSON.stringify({"date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
+		"rank": viewed.rank, "lap": viewed.tracker.lap + 1, "time": snappedf(manager.time, 0.01),
+		"best_time": snappedf(manager.racers.map(func(r: Racer) -> float: return r.finish_time if r.has_finished() else INF).min(), 0.01) if viewed.has_finished() else null,
+		"hits": _hits, "respawns": viewed.respawns, "fps": Engine.get_frames_per_second()}))
 
 
 func _unhandled_input(event: InputEvent) -> void:
