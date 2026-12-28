@@ -10,8 +10,8 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix, six karts. Karts aux carrosseries galbées, pilotes animés, premier kart et premier circuit refaits d'après planches (K-01 et Niko, côte méditerranéenne), herbe en relief, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
-| 10 | Assets définitifs | À faire |
+| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix, six karts. Karts aux carrosseries galbées, pilotes animés, premier kart, pilote au visage animé et roues sculptés dans Blender d'après planches (K-01 et Niko), premier circuit refait (côte méditerranéenne), herbe en relief, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
+| 10 | Assets définitifs | Commencé : K-01 et Niko. Reste : les cinq autres karts et leurs pilotes |
 | 11 | Menus et interface | HUD de course, menu principal, choix du kart, de la difficulté et du circuit, options, graphismes avancés, pause. Reste : touches configurables |
 | 12 | Multijoueur et optimisation | À faire |
 

@@ -1,0 +1,45 @@
+class_name KartSculpt
+extends RefCounted
+## Modèles sculptés dans Blender (tools/blender) : maillage GLB et ses textures cuites, rangés dans assets/karts.
+## Les pièces dont la couleur de sommet a le rouge à 0 prennent la couleur d'équipe.
+
+const FOLDER := "res://assets/karts/"
+const SHADER := preload("res://gameplay/kart/kart_sculpt.gdshader")
+
+
+## Maillage prêt à l'emploi ; avec son `skin` s'il a un squelette.
+static func instance(name: String, team: Color) -> MeshInstance3D:
+	var scene := _scene(name)
+	var source := scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var result := MeshInstance3D.new()
+	result.mesh = source.mesh
+	result.skin = source.skin
+	result.material_override = _material(name, team)
+	scene.free()
+	return result
+
+
+## Position de chaque os de KartDriver.Bone dans le modèle.
+static func joints(name: String) -> PackedVector3Array:
+	var scene := _scene(name)
+	var skeleton := scene.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var result: PackedVector3Array = []
+	for bone: String in KartDriver.Bone:
+		result.append(skeleton.get_bone_global_rest(skeleton.find_bone(bone)).origin)
+	scene.free()
+	return result
+
+
+static func _scene(name: String) -> Node:
+	return (load(FOLDER + name + ".glb") as PackedScene).instantiate()
+
+
+static func _material(name: String, team: Color) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = SHADER
+	material.set_shader_parameter("team", team)
+	for map: String in ["couleur", "matiere", "relief", "lueur"]:
+		var path := FOLDER + name + "_" + map + ".png"
+		if ResourceLoader.exists(path):
+			material.set_shader_parameter(map, load(path))
+	return material

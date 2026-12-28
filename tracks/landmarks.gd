@@ -339,6 +339,8 @@ func _lake_bed(lake: Rect2) -> void:
 			for corner: Vector2 in [cell.position, Vector2(cell.end.x, cell.position.y), Vector2(cell.position.x, cell.end.y), cell.end]:
 				var at := Vector3(corner.x, 0, corner.y)
 				at.y = _terrain(at)
+				if is_equal_approx(at.y, GROUND): # Au ras de l'île (Scenery.island) : sinon un jour laisse voir la mer.
+					at.y += 0.02
 				corners.append(at)
 			_quad(tool, corners, Vector3.UP, [])
 	tool.index()

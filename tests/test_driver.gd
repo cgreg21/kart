@@ -67,3 +67,34 @@ func test_reactions() -> void:
 	kart.bump(Vector3.ZERO, victim)
 	_animate(driver, 0.3)
 	check(driver._glance < -0.4, "regarde le kart qui l'a heurté, à droite")
+
+
+func _open(driver: KartDriver, bone: KartDriver.Bone) -> float:
+	return driver.get_bone_pose_position(bone).y - driver.get_bone_rest(bone).origin.y
+
+
+func test_face_shows_feelings() -> void:
+	add_floor()
+	var kart := add_kart()
+	await ticks(30)
+	var driver := _driver(kart)
+	check(driver._face != null, "le premier pilote a un visage animé")
+	_animate(driver, 0.5)
+	var calm := _open(driver, KartDriver.Bone.JAW)
+	driver.raise(KartDriver.LEFT_ARM, 1.0, true)
+	_animate(driver, 0.5)
+	check(_open(driver, KartDriver.Bone.JAW) < calm - 0.02, "joie : bouche grande ouverte")
+	check(_open(driver, KartDriver.Bone.BROW_LEFT) > 0.008, "joie : sourcils levés")
+	_animate(driver, 1.0)
+	kart.water_zones = 1
+	_animate(driver, 1.0)
+	check(_open(driver, KartDriver.Bone.JAW) > KartFace.JAW_TRAVEL * 0.9, "sous l'eau : bouche fermée")
+	kart.water_zones = 0
+	var blinks := 0
+	var closed := false
+	for i: int in 600:
+		driver.animate(1.0 / 60.0, 0.0)
+		var now := driver.get_bone_pose_rotation(KartDriver.Bone.LIDS).get_angle() < KartFace.LIDS_OPEN * 0.5
+		blinks += 1 if now and not closed else 0
+		closed = now
+	check(blinks >= 2 and blinks <= 9, "%d clignements en 10 s" % blinks)

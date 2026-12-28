@@ -96,6 +96,8 @@ Rester 0,9 s juste derrière un kart (2 à 14 m) fait apparaître des filets d'a
 Mains et épaules suivent le volant ; la force centrifuge pousse le corps, la tête et la queue de Niko vers l'extérieur du virage.
 Le pilote lève les bras sur une figure et à l'arrivée, lance ses objets, brandit les poings quand il touche quelqu'un, foudroie du regard
 le kart qui le heurte, se débat quand il est touché, flotte un peu en antigravité et sous l'eau, où Niko baisse ses lunettes.
+Niko a aussi un visage animé : il cligne des yeux, regarde vers le virage, se concentre en dérapage, jubile au boost, grimace au choc,
+s'étonne en antigravité et retient son souffle sous l'eau.
 
 ## Raccourcis
 

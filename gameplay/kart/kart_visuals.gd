@@ -1,7 +1,6 @@
 class_name KartVisuals
 extends Node3D
-## Kart procédural. Purement cosmétique : lit le KartController, ne le modifie pas. Particules et traces : KartEffects.
-## Un modèle GLB remplacera les meshes en réutilisant les mêmes points d'ancrage.
+## Assemble et anime le kart : caisse, roues, pilote, équipements. Purement cosmétique : lit le KartController, ne le modifie pas. Particules et traces : KartEffects.
 
 const LEVEL_COLORS: Array[Color] = [Color(0.8, 0.8, 0.8), Color(0.2, 0.55, 1.0), Color(1.0, 0.5, 0.05), Color(0.75, 0.2, 1.0)]
 
@@ -191,7 +190,9 @@ func _build() -> void:
 	add_child(_chassis)
 	_parts[_chassis] = PartMesh.new()
 	var body := KartBody.build(model, _parts[_chassis], body_color, suit_color)
-	_driver = KartDriver.new(_kart, body, _paint)
+	if body.sculpted_chassis:
+		_chassis.add_child(_sculpt(body.sculpted_chassis))
+	_driver = KartDriver.new(_kart, body, _paint if translucent or not body.sculpted_driver else null)
 	_chassis.add_child(_driver)
 	for axle: Array[float] in [body.front, body.rear]:
 		for side: float in [-1.0, 1.0]:
@@ -200,18 +201,20 @@ func _build() -> void:
 			add_child(pivot)
 			_wheels.append(pivot)
 			_wheel_radii.append(axle[2])
-			_parts[pivot] = PartMesh.new()
-			KartBody.build_wheel(model, _parts[pivot], axle[2], axle[3], body_color)
+			if body.sculpted_wheel:
+				var wheel := _sculpt(body.sculpted_wheel)
+				wheel.scale = Vector3(axle[3], axle[2], axle[2])
+				pivot.add_child(wheel)
+			else:
+				_parts[pivot] = PartMesh.new()
+				KartBody.build_wheel(model, _parts[pivot], axle[2], axle[3], body_color)
 
 	_wing = Node3D.new()
 	_wing.position = Vector3(0, 1.75, 0.3)
 	_chassis.add_child(_wing)
 	_parts[_wing] = PartMesh.new()
 	KartBody.build_glider(_parts[_wing], body_color)
-	var back := 0.0
-	for exhaust: Vector3 in body.exhausts:
-		back = maxf(back, exhaust.z)
-	_propeller = _mobile(Vector3(0, 0.52, back + 0.34))
+	_propeller = _mobile(Vector3(0, 0.52, body.stern + 0.34))
 	KartBody.build_propeller(_parts[_propeller], body_color)
 	for side: float in [-1.0, 1.0]:
 		_fins.append(_mobile(Vector3(side * 0.52, 0.44, 0.02)))
@@ -222,6 +225,13 @@ func _build() -> void:
 	_wave = _translucent_sphere(1.0, ItemCatalog.COLORS[ItemCatalog.Kind.WAVE], 0.35)
 	if not translucent:
 		add_child(KartEffects.new(_kart, body, _chassis))
+
+
+func _sculpt(name: String) -> MeshInstance3D:
+	var instance := KartSculpt.instance(name, body_color)
+	if translucent:
+		instance.material_override = _paint
+	return instance
 
 
 ## Pièce mobile rangée au départ, fixée au châssis.
@@ -290,8 +300,11 @@ func _commit_parts() -> void:
 		_paint.emission_texture = null # Lueur unie : les parties sombres resteraient invisibles sur le bitume.
 		_paint.emission = Color(0.2, 0.45, 0.75)
 	for parent: Node3D in _parts:
+		var mesh := _parts[parent].commit()
+		if mesh.get_surface_count() == 0: # Remplacé par un modèle sculpté.
+			continue
 		var instance := MeshInstance3D.new()
-		instance.mesh = _parts[parent].commit()
+		instance.mesh = mesh
 		instance.material_override = _paint
 		parent.add_child(instance)
 	_parts.clear()

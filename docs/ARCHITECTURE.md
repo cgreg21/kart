@@ -34,10 +34,12 @@
   `GrandPrix.current` garde points et grille quand la scène de course se recharge.
 - **Karts** : `KartCatalog` déduit un `KartStats` par kart à partir du réglage de base et de niveaux de 1 à 20 ; `KartBody`
   dessine carrosserie, roues, planeur et pilote. L'encombrement physique est le même pour tous.
-- **Pilote animé** : `KartBody.crew` contient pilote, volant et queue dans un mesh à part ; `KartDriver`, un `Skeleton3D` de dix os, l'anime sans
+- **Pilote animé** : `KartBody.crew` contient pilote, volant et queue dans un mesh à part ; `KartDriver`, un `Skeleton3D`, l'anime sans
   fichier d'animation. Un ressort incline le buste selon l'accélération latérale et longitudinale ; chaque bras est orienté et étiré
   de l'épaule vers la main voulue, qui suit la jante. `PartMesh.bones` donne l'os de chaque anneau, une valeur fractionnaire mélangeant
-  deux os : la queue plie sans cassure. Pose figée au-delà de 70 m. Toutes les amplitudes sont estimées à l'œil.
+  deux os : la queue plie sans cassure. Pose figée au-delà de 70 m.
+  `KartFace` anime le visage de Niko avec sept os : mâchoire, coins de la bouche, sourcils, yeux et paupières. Chaque humeur est une liste de
+  cinq valeurs ; `KartDriver._mood()` choisit laquelle. Les autres pilotes portent une visière. Toutes les amplitudes sont estimées à l'œil.
 - **Formes et matières** : `PartMesh` assemble primitives et surfaces lisses (`loft`, `tube`, `lathe`, `arch`) en un seul mesh. La matière
   de chaque pièce (`finish` : mat, peinture, métal, phare, feu) passe par l'UV : un kart garde un seul matériau et six appels de rendu.
 - **Raccourcis** : `RibbonBuilder.add_shortcut` relie deux points du tracé et ouvre les murs. `RouteTracker` convertit la position
@@ -76,8 +78,8 @@
   `Explosion` est lancée par les objets et se supprime seule ; `Puffs` fournit textures et matières communes. `TrackSurface.dust` décide
   entre gomme et poussière. `KartGroundProbe.wheels` donne la surface sous
   chaque roue : seules celles qui sont dans l'herbe ou le sable en projettent. `WaterTrail` est le sillage, dessiné quand le pilote est sous
-  l'eau (`WaterZone.contains`). Halos des roues en antigravité, hélice et ailerons sont dans `KartVisuals`. L'écume du rivage vient de
-  `water_surface.gdshader`, qui compare la profondeur de l'eau à celle du décor. Fumée coupée au-delà de 80 m de la caméra. Toutes ces valeurs sont estimées à l'œil.
+  l'eau (`WaterZone.contains`). Halos des roues en antigravité, hélice et ailerons sont dans `KartVisuals`. L'écume est peinte sur les
+  berges elles-mêmes, au niveau de l'eau (`foam()` dans `caustics.gdshaderinc`) : la calculer dans l'eau à partir de la profondeur coûtait 8 images/s. Fumée coupée au-delà de 80 m de la caméra. Toutes ces valeurs sont estimées à l'œil.
 - **Ouvrages** : le terrain est un plan percé. Un circuit déclare `dig(section)` (tranchée) et `lakes` ; `RibbonBuilder.carve()` découpe
   collisions et prairie en rectangles autour. Une tranchée doit donc suivre un axe du monde. Des lacs qui se recouvrent n'en font qu'un. `Landmarks` ajoute eau, parois, coraux, ponts
   et tunnels, sans collision ; `TrackProps.flood()` pose la zone de conduite sous-marine. Quand une route perd ses bas-côtés,
@@ -107,10 +109,19 @@
 Pour comparer deux réglages : F5, rouler, F5, modifier la ressource, relancer, F6. Le même jeu de commandes est rejoué
 et un second CSV (`…_replay.csv`) est écrit à côté du premier, dans `user://runs`.
 
-## Remplacer le kart provisoire
+## Modèles sculptés (Blender)
 
-`KartVisuals` construit des surfaces procédurales et ne fait que lire le contrôleur. Un modèle GLB (avant vers -Z, origine au sol,
-quatre roues séparées) peut le remplacer sans toucher au gameplay.
+Le K-01, sa roue et Niko sont sculptés par des scripts Python lancés dans Blender 5.3, d'après les planches du projet :
+
+- `tools/blender/volumes.py` décrit les formes par leur distance signée et les fond entre elles ; `studio.py` en tire un maillage allégé,
+  le déplie, peint les textures (couleur, ombre/rugosité/métal, relief, lueur), pose les poids du squelette et exporte.
+- `niko.py`, `k01.py` et `roue.py` contiennent les modèles. `tools/blender/build.sh niko k01 roue` les reconstruit sans fenêtre, en deux minutes
+  environ par modèle ; `blender --python tools/blender/live.py` montre la construction à l'écran.
+- Résultat versionné : `assets/karts/*.glb` et leurs PNG, plus un `.blend` par modèle. Le `.blend` se retouche à la main, mais le script l'écrase.
+- Dans le jeu, `KartSculpt` charge un modèle et `kart_sculpt.gdshader` l'affiche. Les pièces dont la couleur de sommet a le rouge à 0 prennent la
+  couleur d'équipe. La roue, de rayon 1, est mise à l'échelle de chaque essieu. Le fantôme garde son matériau uni.
+- Pour sculpter un autre kart : mêmes scripts, puis `sculpted_chassis`, `sculpted_wheel` et `sculpted_driver` dans `KartBody`.
+  Avant vers -Z, origine au sol, os nommés comme `KartDriver.Bone`. Le gameplay n'en dépend pas.
 
 ## Performances
 
@@ -147,6 +158,9 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
   Circuits avec ouvrages et figures, course à 12 karts : 82 et 83 images/s au premier virage, 87 dans la double boucle, 94 entre pont et mur.
   Après le travail sur l'eau, le bitume, l'herbe et les panneaux : 74 à 80 images/s sur quatre passages, GPU 7,2 à 7,9 ms,
   1 % d'images au-delà de 17 à 21 ms.
+  Avec la côte refaite, l'herbe en relief et les modèles sculptés : 65 et 67 images/s sur le circuit 1 (GPU 9,5 à 10 ms), 75 et 82 sur le circuit 2 ;
+  1 % d'images au-delà de 17 à 26 ms. L'herbe coûte environ 1 ms ; les modèles sculptés (42 000 triangles par K-01), rien de mesurable.
+  À éviter : lire la profondeur ou l'image de l'écran dans un shader de décor, 8 images/s de perdues.
 
   Préréglages : Bas 67, Moyen 66, Élevé 61, Ultra 26 (trop lourd pour ce GPU).
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.

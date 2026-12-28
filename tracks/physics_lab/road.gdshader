@@ -85,7 +85,7 @@ void fragment() {
 		vec3 kerb = mix(line_color, kerb_color, step(0.5, fract(UV.y / 3.0))) * (1.0 - 0.35 * joint);
 		color = mix(color, kerb, on_kerb);
 
-		ALBEDO = color;
+		ALBEDO = mix(color, vec3(0.97, 1.0, 1.0), foam(noise, world, TIME));
 		ROUGHNESS = mix(surface_roughness - 0.14 * rubber, 0.35, on_kerb);
 		SPECULAR = 0.45;
 		vec2 slope = bumps * 0.28 * coarse * (1.0 - on_kerb);

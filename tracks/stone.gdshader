@@ -36,6 +36,7 @@ void fragment() {
 		float green = 1.0 - smoothstep(0.5, 1.1, inside - 1.6 * joint);
 		ALBEDO = mix(ALBEDO, turf(noise, grain, world.xz, turf_color, turf_dry, 1.0), green);
 	}
+	ALBEDO = mix(ALBEDO, vec3(0.97, 1.0, 1.0), foam(noise, world, TIME));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
 	if (world.y < WATER_LEVEL) EMISSION = caustics(noise, world, TIME) * 0.7;

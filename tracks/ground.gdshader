@@ -38,7 +38,7 @@ void fragment() {
 	color *= 1.0 + mown * 0.13 * (step(0.5, fract(UV.y / 12.0)) * 2.0 - 1.0);
 	color *= mix(1.0, smoothstep(-0.25, 1.1, wall - abs(UV.x)), 0.55 * step(0.1, wall));
 	color *= mix(0.72, 1.0, smoothstep(wet_below, wet_below + 0.5, world.y));
-	ALBEDO = color;
+	ALBEDO = mix(color, vec3(0.97, 1.0, 1.0), foam(noise, world, TIME));
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
 	if (world.y < WATER_LEVEL) EMISSION = caustics(noise, world, TIME);

@@ -1,9 +1,16 @@
 extends TestCase
-## Carrosseries procédurales : surfaces saines, encombrement et budget de triangles.
+## Carrosseries : surfaces saines, encombrement et budget de triangles.
 
 
-func _triangles(mesh: Mesh) -> int:
+func _triangles(mesh: ArrayMesh) -> int:
 	return mesh.surface_get_array_index_len(0) / 3
+
+
+func _sculpt(name: String) -> ArrayMesh:
+	var instance := KartSculpt.instance(name, Color.RED)
+	var mesh := instance.mesh as ArrayMesh
+	instance.free()
+	return mesh
 
 
 func test_surfaces_face_outwards() -> void:
@@ -35,16 +42,16 @@ func test_every_model_fits() -> void:
 		var label := KartCatalog.NAMES[model]
 		var parts := PartMesh.new()
 		var body := KartBody.build(model, parts, Color.RED, Color.BLUE)
-		var mesh := parts.commit()
-		var crew := body.crew.commit()
+		var mesh := _sculpt(body.sculpted_chassis) if body.sculpted_chassis else parts.commit()
+		var crew := _sculpt(body.sculpted_driver) if body.sculpted_driver else body.crew.commit()
 		var triangles := _triangles(mesh) + _triangles(crew)
 		var bounds := mesh.get_aabb().merge(crew.get_aabb())
 		for axle: Array[float] in [body.front, body.rear]:
 			var wheel := PartMesh.new()
 			KartBody.build_wheel(model, wheel, axle[2], axle[3], Color.RED)
-			triangles += 2 * _triangles(wheel.commit())
+			triangles += 2 * _triangles(_sculpt(body.sculpted_wheel) if body.sculpted_wheel else wheel.commit())
 			check(axle[0] - axle[3] / 2.0 > 0.35, "%s : roues dégagées de l'axe" % label)
-		check(triangles < 14500, "%s : %d triangles" % [label, triangles])
+		check(triangles < (45000 if body.sculpted_chassis else 14500), "%s : %d triangles" % [label, triangles])
 		check(bounds.position.y > 0.05, "%s : la caisse ne touche pas le sol (%.2f m)" % [label, bounds.position.y])
 		check(bounds.size.x < 2.1 and bounds.size.z < 3.1 and bounds.end.y < 1.9, "%s : encombrement %s" % [label, bounds.size])
 		check(not body.exhausts.is_empty(), "%s : échappement" % label)

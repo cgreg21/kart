@@ -4,8 +4,9 @@ extends Skeleton3D
 ## l'extérieur du virage. Réagit aux figures, objets, chocs, antigravité et plongées.
 ## Purement cosmétique : lit le KartController. Animé par KartVisuals, au rythme de l'affichage.
 
-enum Bone { ROOT, TORSO, HEAD, LEFT, RIGHT, WHEEL, TAIL, TAIL_MIDDLE, TAIL_TIP, GOGGLES }
-const PARENTS: Array[int] = [-1, Bone.ROOT, Bone.TORSO, Bone.TORSO, Bone.TORSO, Bone.ROOT, Bone.ROOT, Bone.TAIL, Bone.TAIL_MIDDLE, Bone.HEAD]
+enum Bone { ROOT, TORSO, HEAD, LEFT, RIGHT, WHEEL, TAIL, TAIL_MIDDLE, TAIL_TIP, GOGGLES, JAW, CORNERS, BROW_LEFT, BROW_RIGHT, EYE_LEFT, EYE_RIGHT, LIDS }
+const PARENTS: Array[int] = [-1, Bone.ROOT, Bone.TORSO, Bone.TORSO, Bone.TORSO, Bone.ROOT, Bone.ROOT, Bone.TAIL, Bone.TAIL_MIDDLE, Bone.HEAD,
+		Bone.HEAD, Bone.HEAD, Bone.HEAD, Bone.HEAD, Bone.HEAD, Bone.HEAD, Bone.HEAD]
 ## Bras levés : combinaison de ces valeurs.
 const LEFT_ARM := 1
 const RIGHT_ARM := 2
@@ -50,10 +51,16 @@ var _throw_back: bool = false
 ## De 0 à 1 : antigravité, plongée.
 var _float: float = 0.0
 var _dive: float = 0.0
+## Visage expressif, seulement pour les pilotes sculptés ; les autres portent une visière.
+var _face: KartFace
+var _angry := false
+## Grimace après un choc, de 1 à 0.
+var _wince: float = 0.0
 var _tail_phase: float = 0.0
 var _tail: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 
 
+## `material` : remplace celui du modèle ; obligatoire pour les pilotes procéduraux.
 func _init(kart: KartController, body: KartBody, material: Material) -> void:
 	_kart = kart
 	_joints = body.joints
@@ -63,10 +70,16 @@ func _init(kart: KartController, body: KartBody, material: Material) -> void:
 			set_bone_parent(bone, PARENTS[bone])
 			set_bone_rest(bone, Transform3D(Basis.IDENTITY, _joints[bone] - _joints[PARENTS[bone]]))
 	reset_bone_poses()
-	var instance := MeshInstance3D.new()
-	instance.mesh = body.crew.commit()
-	instance.material_override = material
-	instance.skin = create_skin_from_rest_transforms()
+	var instance: MeshInstance3D
+	if body.sculpted_driver:
+		instance = KartSculpt.instance(body.sculpted_driver, body.team)
+		_face = KartFace.new(self)
+	else:
+		instance = MeshInstance3D.new()
+		instance.mesh = body.crew.commit()
+		instance.skin = create_skin_from_rest_transforms()
+	if material:
+		instance.material_override = material
 	add_child(instance)
 	instance.skeleton = NodePath("..")
 
@@ -80,7 +93,9 @@ func listen() -> void:
 	_kart.spun_out.connect(func() -> void:
 		_dizzy = 1.0
 		_raise_time = 0.0)
-	_kart.wall_hit.connect(func(speed: float) -> void: _tilt_speed.x -= clampf(speed * 0.25, 0.8, 3.5))
+	_kart.wall_hit.connect(func(speed: float) -> void:
+		_tilt_speed.x -= clampf(speed * 0.25, 0.8, 3.5)
+		_wince = 1.0)
 	_kart.bumped.connect(_on_bumped)
 	_kart.items.used.connect(func(_kind: ItemCatalog.Kind) -> void:
 		_throw = 1.0
@@ -93,6 +108,7 @@ func raise(arms: int, time: float, pumping: bool = false) -> void:
 	_raise_time = time
 	_raised = 0.0
 	_pumping = pumping
+	_angry = false
 
 
 ## Choc entre karts : secousse, regard vers l'autre pilote et poing levé.
@@ -101,9 +117,11 @@ func _on_bumped(other: KartController) -> void:
 		return
 	var side := signf((_kart.global_transform.affine_inverse() * other.global_position).x)
 	_tilt_speed.y += side * 2.2
+	_wince = 1.0
 	if _glance_time <= 0.0 and _raise_time <= 0.0:
 		_look_aside(-side * 1.1, 0.9)
 		raise(RIGHT_ARM if side > 0.0 else LEFT_ARM, 0.9, true)
+		_angry = true
 
 
 func _look_aside(yaw: float, time: float) -> void:
@@ -119,6 +137,7 @@ func animate(delta: float, bounce: float) -> void:
 		_raise_time = 0.0
 	_throw = move_toward(_throw, 0.0, delta / THROW_TIME)
 	_dizzy = move_toward(_dizzy, 0.0, delta / _kart.stats.hit_spin_time)
+	_wince = move_toward(_wince, 0.0, delta / 0.35)
 	_glance_time = maxf(_glance_time - delta, 0.0)
 	_glance = KartMath.damp(_glance, _glance_side if _glance_time > 0.0 else 0.0, 9.0, delta)
 	_steer = KartMath.damp(_steer, _kart.command.steer, 12.0, delta)
@@ -132,6 +151,8 @@ func animate(delta: float, bounce: float) -> void:
 	if camera and camera.global_position.distance_squared_to(global_position) > FAR * FAR:
 		return
 	_pose_body(bounce)
+	if _face:
+		_face.animate(delta, _mood(), _gaze())
 	_pose_tail(delta, bounce)
 
 
@@ -173,6 +194,32 @@ func _pose_body(bounce: float) -> void:
 	set_bone_pose_rotation(Bone.GOGGLES, Quaternion(Vector3.RIGHT, -0.21 * _dive))
 	set_bone_pose_position(Bone.GOGGLES, _joints[Bone.GOGGLES] - _joints[Bone.HEAD] + Vector3(0, 0, -0.045 * _dive))
 	_pose_arms(torso, wheel, raised)
+
+
+func _mood() -> Array[float]:
+	if _dizzy > 0.0:
+		return KartFace.DAZED
+	if _wince > 0.0:
+		return KartFace.HURT
+	if _raise_time > 0.0:
+		return KartFace.ANGRY if _angry else KartFace.JOYFUL
+	if _dive > 0.4:
+		return KartFace.DIVING
+	if _glance_time > 0.0: # Les roues viennent de se replier.
+		return KartFace.SURPRISED
+	if _kart.boost.current or _kart.glide.is_open():
+		return KartFace.THRILLED
+	if _kart.drift.is_drifting() or _kart.locked or _throw > 0.0:
+		return KartFace.FOCUSED
+	return KartFace.CALM
+
+
+## Les yeux devancent la tête vers la sortie du virage et balaient la piste ; ils roulent quand il est sonné.
+func _gaze() -> Vector2:
+	if _dizzy > 0.0:
+		return Vector2(cos(_time * 11.0), sin(_time * 11.0)) * 0.3
+	var glimpse := sin(floorf(_time * 1.3) * 12.9898) # Un nouveau point fixé toutes les 0,8 s.
+	return Vector2(-_steer * 0.35 + signf(_glance) * minf(absf(_glance), 0.35) + glimpse * 0.07, -_tilt.x * 0.4 + glimpse * 0.03)
 
 
 func _pose_arms(torso: Transform3D, wheel: Basis, raised: float) -> void:
