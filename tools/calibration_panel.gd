@@ -20,7 +20,7 @@ const VARIANTS: Dictionary = {
 		"actuelle": {},
 		"proche": {"distance": 4.0, "height": 1.75, "look_height": 0.95, "fov": 66.0},
 		"éloignée": {"distance": 6.2, "height": 2.7, "fov": 57.0},
-		"réactive": {"yaw_response": 12.0, "up_response": 10.0, "anticipation_response": 7.0},
+		"souple": {"yaw_response": 7.5, "up_response": 7.0, "anticipation_response": 4.0},
 	},
 }
 

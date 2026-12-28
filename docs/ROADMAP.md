@@ -35,8 +35,9 @@ Séquences à 60 images/s, kart et statistiques connus :
 | 2026-12-28 | Coincé nez au mur | `wall_escape_speed` ajouté (5 m/s) |
 | 2026-12-28 | « Dérape trop » | Glisse en virage serré 46° → 33°, lacet neutre 48 → 40 °/s, adhérence en dérapage 5,5 → 8 /s |
 | 2026-12-28 | Dérapage validé (« ok ») | Inchangé |
+| 2026-12-28 | Essai des variantes : caméra « réactive », saut et freinage actuels | Cap 7,5 → 12 /s, verticale 7 → 10 /s, anticipation 4 → 7 /s |
 
-En cours : saut, freinage et caméra. Aucune mesure publiée n'a été trouvée ; on compare donc des variantes en roulant
+Saut, freinage et caméra : aucune mesure publiée n'a été trouvée ; on compare donc des variantes en roulant
 (`tools/calibration_panel.gd`, F2 à F4). Réglages actuels relevés par `tests/test_calibration.gd` :
 saut de 14 images à 60 Hz et 0,27 m, arrêt freiné en 0,89 s et 13 m, roue libre 3,5 s,
 kart sur 22 % de la hauteur d'écran, horizon à 61 %, FOV de 67° (79° en boost).

@@ -13,12 +13,12 @@ extends Resource
 @export_group("Orientation")
 ## 0 = suit la trajectoire réelle, 1 = suit le nez du kart.
 @export_range(0.0, 1.0, 0.01) var chassis_influence: float = 0.12
-@export_range(0.5, 30.0, 0.1, "suffix:/s") var yaw_response: float = 7.5
-@export_range(0.5, 30.0, 0.1, "suffix:/s") var up_response: float = 7.0
+@export_range(0.5, 30.0, 0.1, "suffix:/s") var yaw_response: float = 12.0
+@export_range(0.5, 30.0, 0.1, "suffix:/s") var up_response: float = 10.0
 ## Décalage latéral du point visé vers l'intérieur du virage.
 @export_range(0.0, 5.0, 0.05, "suffix:m") var steer_anticipation: float = 0.35
 @export_range(0.0, 5.0, 0.05, "suffix:m") var drift_anticipation: float = 1.1
-@export_range(0.5, 20.0, 0.1, "suffix:/s") var anticipation_response: float = 4.0
+@export_range(0.5, 20.0, 0.1, "suffix:/s") var anticipation_response: float = 7.0
 @export_range(0.0, 15.0, 0.1, "suffix:°") var drift_roll: float = 1.8
 
 @export_group("Vertical")
