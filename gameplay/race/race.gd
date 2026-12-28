@@ -35,6 +35,8 @@ var player_input := PlayerInput.new()
 var viewed: Racer
 ## Null hors contre-la-montre.
 var trial: TimeTrial
+## Null hors Grand Prix.
+var cup: GrandPrix
 
 ## Dernière manche du Grand Prix terminée : le classement final est affiché.
 var gp_over: bool = false
@@ -47,7 +49,8 @@ func _ready() -> void:
 	if grand_prix:
 		if GrandPrix.current == null:
 			GrandPrix.current = GrandPrix.new()
-		track = GrandPrix.current.round_index
+		cup = GrandPrix.current
+		track = cup.round_index
 	elif chosen_track >= 0:
 		track = chosen_track
 	if ghost_path.is_empty():
@@ -116,7 +119,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Hors course ; en Grand Prix, seulement avant la première manche.
 func can_change_kart() -> bool:
-	if grand_prix and (manager.state == RaceManager.State.FINISHED or not GrandPrix.current.grid.is_empty()):
+	if grand_prix and (manager.state == RaceManager.State.FINISHED or not cup.grid.is_empty()):
 		return false
 	return manager.state != RaceManager.State.RACING
 
@@ -132,8 +135,8 @@ func close_round() -> bool:
 	var names: Array[String] = []
 	for racer: Racer in order:
 		names.append(racer.name)
-	GrandPrix.current.finish_round(names)
-	gp_over = GrandPrix.current.is_over()
+	cup.finish_round(names)
+	gp_over = cup.is_over()
 	return not gp_over
 
 
@@ -154,7 +157,8 @@ func _create_racers() -> Array[Racer]:
 		racer.model = chosen_kart if racer.is_player else i % KartCatalog.NAMES.size()
 		racer.kart.stats = KartCatalog.stats(racer.model)
 		visuals.model = racer.model
-		visuals.body_color = COLORS[i % COLORS.size()]
+		racer.color = COLORS[i % COLORS.size()]
+		visuals.body_color = racer.color
 		visuals.suit_color = COLORS[(i + 4) % COLORS.size()]
 		racer.ai = AIController.new()
 		racer.kart.add_child(racer.ai)
@@ -164,7 +168,7 @@ func _create_racers() -> Array[Racer]:
 			racers.append(racer)
 		else:
 			racers.insert(racers.size() - (1 if with_player else 0), racer)
-	if grand_prix and not GrandPrix.current.grid.is_empty():
-		var grid := GrandPrix.current.grid
+	if grand_prix and not cup.grid.is_empty():
+		var grid := cup.grid
 		racers.sort_custom(func(a: Racer, b: Racer) -> bool: return grid.find(a.name) < grid.find(b.name))
 	return racers

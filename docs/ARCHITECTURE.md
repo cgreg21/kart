@@ -35,6 +35,8 @@
 - **Décor** : `Scenery` place des modèles provisoires sans collision, un `MultiMesh` par modèle, toujours aux mêmes endroits.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :
   un fantôme reste juste quand les réglages changent. Le fantôme est un kart sans physique ni collision.
+- **HUD** : `ui/race_hud.gd` assemble des `HudWidget` (`ui/hud`), un par information. Chacun lit la course et se redessine à chaque
+  image, sans jamais la modifier. Tout est vectoriel, donc net à toute définition ; la palette et la police sont dans `HudWidget`.
 - **Boosts : le plus rapide gagne.** Rien ne s'additionne, ni vitesse ni durée.
 - **Caméra en lecture seule.** `RacingCameraRig` lit le kart interpolé à chaque image et amortit séparément cap,
   verticale, hauteur, décalage, inclinaison et FOV. Son `step(delta, …)` est appelable depuis les tests.
@@ -67,7 +69,8 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
 | Allégé, Mobile, sans plafond 3D | 152 | 37 |
 | **Allégé, Mobile, 3D plafonnée à 900 lignes** | **152** | **87** |
 
-- Course à 12 karts avec décor, plein écran : 84 à 90 images/s sur les deux circuits.
+- Course à 12 karts avec décor, plein écran : 77 à 80 images/s sur les deux circuits, contre 85 à 90 avant le HUD dessiné.
+  L'image remplit désormais un écran 16:10 (1440×900 en 3D au lieu de 1440×810) : 6 à 10 images/s. Le HUD : 2 à 3 images/s.
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.
 - Allègements : MSAA 4x → 2x, halo supprimé, une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.
 - `core/render_scale.gd` plafonne la 3D (`MAX_3D_HEIGHT`) ; l'interface reste à pleine définition.

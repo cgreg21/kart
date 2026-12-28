@@ -3,8 +3,19 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 120 --script res://tests/run_tests.gd [-- filtre]
 
 
+var _draws_hud: bool = false
+
+
 func _initialize() -> void:
+	node_added.connect(_mute_hud)
 	_run.call_deferred()
+
+
+## Redessiner le HUD à chaque pas allonge la suite d'un tiers : seul test_hud le garde actif.
+func _mute_hud(node: Node) -> void:
+	if node is HudWidget and not _draws_hud:
+		(node as HudWidget).hide()
+		node.set_process.call_deferred(false)
 
 
 func _run() -> void:
@@ -20,6 +31,7 @@ func _run() -> void:
 			print("ÉCHEC  %s : script invalide" % file)
 			failed += 1
 			continue
+		_draws_hud = file == "test_hud.gd"
 		for method: Dictionary in script.get_script_method_list():
 			var title := "%s.%s" % [file.get_basename(), method.name]
 			if not (method.name as String).begins_with("test_") or (filter != "" and not title.begins_with(filter)):

@@ -14,6 +14,7 @@ func _init() -> void:
 	_setting("display/window/size/viewport_width", 1280)
 	_setting("display/window/size/viewport_height", 720)
 	_setting("display/window/stretch/mode", "canvas_items")
+	_setting("display/window/stretch/aspect", "expand") # Pas de bandes noires en 16:10.
 	# Rendu réglé pour un GPU intégré ; mesures dans docs/ARCHITECTURE.md (tools/benchmark.sh).
 	_setting("rendering/renderer/rendering_method", "mobile")
 	_setting("application/config/features", PackedStringArray(["4.8", "Mobile"]))

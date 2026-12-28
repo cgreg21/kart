@@ -35,6 +35,11 @@ func _ready() -> void:
 		_create_ghost()
 
 
+## Kart fantôme en piste, ou null.
+func ghost() -> KartController:
+	return _ghost if _ghost and _ghost.visible else null
+
+
 func _physics_process(_delta: float) -> void:
 	if race.manager.state == RaceManager.State.COUNTDOWN:
 		return

@@ -9,7 +9,7 @@ godot --path .          # jouer dans le Physics Lab (F9 : course, Grand Prix, pu
 godot --path . res://gameplay/race/race.tscn         # course directe, 3 tours contre 11 IA
 godot --path . res://gameplay/race/grand_prix.tscn   # Grand Prix : tous les circuits, classement par points
 godot --path . res://gameplay/race/time_trial.tscn   # contre-la-montre avec fantôme
-tools/test.sh           # tests headless, environ 35 s
+tools/test.sh           # tests headless, 40 à 55 s
 tools/test.sh test_lab  # un seul fichier
 FPS=30 tools/test.sh    # même physique, affichage simulé à 30 images/s
 ```
@@ -34,6 +34,11 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Changer de kart, avant le départ ou après l'arrivée | Page ↑ | Croix ↓ |
 
 Développement : F1 télémétrie, F2, F3, F4, F7 variantes de vitesse, boost, caméra et accélération, F5 enregistrer, F6 rejouer, F8 pilote automatique.
+
+## Affichage en course
+
+Tour et temps en haut à gauche, objets en haut au centre (l'anneau bleu est la durée de la Bulle), carte en haut à droite, place en bas
+à gauche, vitesse en bas à droite. Autour du compteur, trois arcs montrent la charge du dérapage : bleu, orange, violet.
 
 ## Karts
 
