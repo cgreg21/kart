@@ -142,16 +142,17 @@ func add_offroad_patch(section: String, along: float, side: float, width: float,
 	_parent.add_child(body)
 
 
+## Portique de départ, de part et d'autre de la chaussée.
 func add_arch(at: Transform3D) -> void:
-	for part: Array in [[Vector3(0.6, 7, 0.6), Vector3(-7.8, 3.5, 0)], [Vector3(0.6, 7, 0.6), Vector3(7.8, 3.5, 0)], [Vector3(16.2, 1.4, 0.6), Vector3(0, 7, 0)]]:
-		var mesh := BoxMesh.new()
-		mesh.size = part[0]
-		var instance := visual(mesh, Color(0.95, 0.3, 0.25))
-		instance.transform = at.translated_local(part[1])
-		_parent.add_child(instance)
+	var instance := MeshInstance3D.new()
+	instance.mesh = SceneryModels.gantry(_builder.segments[0].style.width / 2.0 + 1.6, _builder.barrier_color)
+	instance.material_override = PartMesh.material()
+	instance.transform = at
+	_parent.add_child(instance)
 
 
-func add_ground(center: Vector3, size: Vector2) -> void:
+## `visible` : faux quand Scenery.island() dessine le terrain.
+func add_ground(center: Vector3, size: Vector2, visible: bool = true) -> void:
 	var body := TrackSurface.new()
 	body.surface_name = "offroad"
 	body.speed_factor = 0.5
@@ -164,7 +165,12 @@ func add_ground(center: Vector3, size: Vector2) -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	body.add_child(collision)
-	body.add_child(visual(mesh, _builder.offroad_color.darkened(0.15)))
+	if visible:
+		var ground := MeshInstance3D.new()
+		ground.mesh = mesh
+		ground.material_override = _builder.ground_material(_builder.offroad_color)
+		ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		body.add_child(ground)
 	body.position = center + Vector3.DOWN * 1.35
 	_parent.add_child(body)
 

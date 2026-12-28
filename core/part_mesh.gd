@@ -1,7 +1,7 @@
 class_name PartMesh
 extends RefCounted
 ## Fusionne des pièces colorées en un seul mesh : un appel de rendu au lieu de dizaines.
-## Les surfaces lisses (loft, tube, lathe, arch) sont des suites d'anneaux reliés par _skin().
+## Les surfaces lisses (loft, tube, lathe, arch) sont des suites d'anneaux reliés par skin().
 
 ## Matière des pièces ajoutées ensuite. Lue par material(true) ; sans effet avec material().
 enum Finish { MATTE, PAINT, METAL, LAMP, STOP }
@@ -10,6 +10,10 @@ const METALLIC: Array[float] = [0.0, 0.0, 0.65, 0.0, 0.0]
 const GLOW: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK, Color(0.55, 0.5, 0.36), Color(0.75, 0.03, 0.02)]
 
 var finish: Finish = Finish.MATTE
+## Assombrit le bas de chaque pièce ajoutée ensuite (0 à 1) : fausse ombre propre.
+var shade: float = 0.0
+## Balancement au vent en mètres, lu par scenery.gdshader ; négatif : saut vertical.
+var sway: float = 0.0
 
 var _tool := SurfaceTool.new()
 
@@ -58,7 +62,7 @@ func loft(sections: Array, color: Color, at: Vector3 = Vector3.ZERO, turn: Vecto
 				var point := _oval(TAU * (j + 0.5) / sides, s[2], s[3], square)
 				ring.append(Vector3(point.x, s[1] + point.y, s[0]))
 			rings.append(ring)
-	return _skin(_capped(rings), color, at, turn)
+	return skin(_capped(rings), color, at, turn)
 
 
 ## Tube lisse passant par tous les points.
@@ -81,7 +85,7 @@ func tube(points: Array[Vector3], radius: float, color: Color, sides: int = 7, s
 		for j: int in sides:
 			ring.append(path[i] + (side * cos(TAU * j / sides) + up * sin(TAU * j / sides)) * radius)
 		rings.append(ring)
-	return _skin(_capped(rings), color)
+	return skin(_capped(rings), color)
 
 
 ## Pièce tournée autour de X. `profile` : (x, rayon), de gauche à droite ; un point doublé marque une arête.
@@ -92,7 +96,7 @@ func lathe(profile: PackedVector2Array, color: Color, at: Vector3 = Vector3.ZERO
 		for j: int in sides:
 			ring.append(Vector3(point.x, point.y * cos(TAU * j / sides), point.y * sin(TAU * j / sides)))
 		rings.append(ring)
-	return _skin(rings, color, at, turn)
+	return skin(rings, color, at, turn)
 
 
 ## Anneau d'axe X.
@@ -114,7 +118,22 @@ func arch(at: Vector3, radius: float, width: float, thickness: float, from: floa
 			var point := _oval(TAU * (j + 0.5) / 10.0, width / 2.0, thickness / 2.0, 4.0)
 			ring.append(Vector3(point.x, 0, 0) + out * (radius + point.y))
 		rings.append(ring)
-	return _skin(_capped(rings), color, at, turn)
+	return skin(_capped(rings), color, at, turn)
+
+
+## Boule irrégulière : feuillage, rocher, colline. `size` : demi-axes ; `bump` : relief de 0 à 0,3.
+func blob(size: Vector3, at: Vector3, color: Color, bump: float = 0.1, sides: int = 9, rows: int = 5, variant: float = 0.0) -> PartMesh:
+	var rings: Array[PackedVector3Array] = []
+	for i: int in rows + 1:
+		var tilt := PI * (float(i) / rows - 0.5)
+		var ring: PackedVector3Array = []
+		for j: int in sides:
+			var angle := TAU * j / sides
+			var out := Vector3(cos(angle) * cos(tilt), sin(tilt), -sin(angle) * cos(tilt))
+			var relief := 1.0 + bump * (sin(angle * 3.0 + tilt * 2.0 + variant) + 0.6 * sin(angle * 2.0 - tilt * 4.0 + variant * 2.3)) * cos(tilt)
+			ring.append(out * size * relief)
+		rings.append(ring)
+	return skin(rings, color, at)
 
 
 func commit() -> ArrayMesh:
@@ -174,7 +193,7 @@ static func _capped(rings: Array[PackedVector3Array]) -> Array[PackedVector3Arra
 
 
 ## Relie des anneaux de même taille. Deux anneaux confondus gardent des normales distinctes : arête vive.
-func _skin(rings: Array[PackedVector3Array], color: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 = Vector3.ZERO) -> PartMesh:
+func skin(rings: Array[PackedVector3Array], color: Color, at: Vector3 = Vector3.ZERO, turn: Vector3 = Vector3.ZERO) -> PartMesh:
 	var count := rings[0].size()
 	var vertices: PackedVector3Array = []
 	for ring: PackedVector3Array in rings:
@@ -212,9 +231,18 @@ func _append(arrays: Array, color: Color, at: Vector3, turn: Vector3) -> PartMes
 	var colors: PackedColorArray = []
 	colors.resize(count)
 	colors.fill(color)
+	if shade > 0.0:
+		var basis := Basis.from_euler(turn)
+		var heights: PackedFloat32Array = []
+		for vertex: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+			heights.append((basis * vertex).y)
+		var sorted := heights.duplicate()
+		sorted.sort()
+		for i: int in count:
+			colors[i] = color.darkened(shade * (1.0 - inverse_lerp(sorted[0], sorted[-1] + 0.001, heights[i])))
 	var uvs: PackedVector2Array = []
 	uvs.resize(count)
-	uvs.fill(Vector2((finish + 0.5) / Finish.size(), 0.5))
+	uvs.fill(Vector2((finish + 0.5) / Finish.size(), sway))
 	arrays[Mesh.ARRAY_COLOR] = colors
 	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_TANGENT] = null # Inutile sans relief, et le format doit rester commun.

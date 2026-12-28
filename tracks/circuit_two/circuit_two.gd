@@ -2,13 +2,17 @@ class_name CircuitTwo
 ## Lagune : tracé vers la gauche, tunnel d'eau, boucle verticale et long vol au-dessus du sable.
 
 
+## Largeur moyenne (m) de la plage autour du tracé.
+const BEACH := 75.0
+
+
 static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
 	var track := lay_out()
 	track.build(parent)
 	var props := TrackProps.new(parent, track)
 	var pad := preload("res://resources/boosts/pad.tres") as BoostSpec
 	props.add_arch(track.samples[0])
-	props.add_ground(Vector3(-140, 0, -40), Vector2(560, 560))
+	props.add_ground(Vector3(-140, 0, -40), Vector2(560, 560), false)
 	props.add_boost_pad("Départ", 0.75, 4.0, pad)
 	props.add_water("Tunnel", 0.12, 0.88, 7.0)
 	props.add_boost_pad("Tunnel", 0.55, -3.0, pad)
@@ -23,24 +27,45 @@ static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
 	return track
 
 
-## Île : palmiers, plage, phare et voiliers au large.
+## Île : lagon, palmeraies, plage animée, port, phare et voiliers au large.
 static func _add_scenery(scenery: Scenery) -> void:
-	scenery.horizon(Color(0.1, 0.48, 0.66), -1.4, 0.25)
-	scenery.around(Scenery.hill(Color(0.45, 0.58, 0.5)), 7, 420.0, -8.0, Vector2(0.4, 0.8))
-	scenery.around(Scenery.sailboat(), 9, 190.0)
-	scenery.along(Scenery.lighthouse(), "Épingle de sable", -48.0, [0.5])
-	scenery.along(Scenery.grandstand(), "Départ", 19.0, [0.12, 0.28])
-	scenery.along(Scenery.flag(Color(0.15, 0.55, 0.85)), "Départ", -15.0, [0.05, 0.17, 0.29, 0.41, 0.53])
-	scenery.along(Scenery.hut(), "Plage", 24.0, [0.3, 0.5, 0.7])
-	scenery.along(Scenery.parasol(), "Crête", 21.0, [0.1, 0.25, 0.4, 0.55, 0.7, 0.85])
+	scenery.island(BEACH)
+	scenery.around(SceneryModels.hill(Color(0.32, 0.6, 0.36)), 6, 520.0, -6.0, Vector2(0.4, 0.8))
+	scenery.around(SceneryModels.mountain(Color(0.36, 0.5, 0.42), Color(0.45, 0.36, 0.34)), 2, 850.0, 0.0, Vector2(0.9, 1.3))
+	for color: Color in [Color(0.15, 0.4, 0.8), Color(0.9, 0.25, 0.2), Color(0.98, 0.7, 0.15)]:
+		scenery.around(SceneryModels.sailboat(color), 4, 210.0, 0.0, Vector2(1.2, 1.9), -1.7)
+	scenery.shore(SceneryModels.pier(), BEACH, [20.0, 150.0, 265.0])
+	scenery.supports()
+
+	scenery.along(SceneryModels.lighthouse(), "Épingle de sable", -48.0, [0.5])
+	scenery.along(SceneryModels.grandstand(Color(0.1, 0.55, 0.78)), "Départ", 19.0, [0.12, 0.28])
+	scenery.line(SceneryModels.flag(Color(0.1, 0.6, 0.82)), "Départ", -15.0, 18.0, 0.0, 0.6)
+	scenery.along(SceneryModels.billboard(Color(0.98, 0.78, 0.2), Color(0.95, 0.4, 0.3), 0), "Départ", 17.0, [0.45, 0.72])
+	scenery.along(SceneryModels.billboard(Color(0.1, 0.62, 0.7), Color(0.9, 1.0, 1.0), 1), "Départ", 17.0, [0.58, 0.86])
+	scenery.along(SceneryModels.billboard(Color(0.95, 0.95, 0.95), Color(0.1, 0.45, 0.7), 2), "Digue", -17.0, [0.3, 0.65])
+	scenery.along(SceneryModels.hut(), "Plage", 25.0, [0.22, 0.42, 0.62])
+	scenery.along(SceneryModels.hut(), "Crête", -26.0, [0.2, 0.45])
+	scenery.along(SceneryModels.cabin(Color(0.2, 0.55, 0.85)), "Crête", 19.0, [0.08, 0.2, 0.32, 0.44, 0.56, 0.68])
+	scenery.along(SceneryModels.cabin(Color(0.92, 0.35, 0.35)), "Crête", 19.0, [0.12, 0.24, 0.36, 0.48, 0.6, 0.72])
+	scenery.along(SceneryModels.cabin(Color(0.98, 0.72, 0.2)), "Crête", 19.0, [0.16, 0.28, 0.4, 0.52, 0.64, 0.76])
+	scenery.along(SceneryModels.surfboards(), "Plage", 16.5, [0.32, 0.52, 0.72])
+	scenery.along(SceneryModels.surfboards(), "Digue", 17.0, [0.2, 0.5, 0.8])
+	scenery.line(SceneryModels.palm(), "Départ", -20.0, 12.0)
+	scenery.line(SceneryModels.palm(), "Plage", -18.0, 12.0, 0.1, 0.6)
 	scenery.turn_signs("Virage du port", -1.0)
 	scenery.turn_signs("Virage de la digue", 1.0)
 	scenery.turn_signs("Virage des dunes", 1.0)
 	scenery.turn_signs("Dernier virage", -1.0)
 	scenery.shortcut_signs()
-	scenery.scatter(Scenery.palm(), 120)
-	scenery.scatter(Scenery.parasol(), 30)
-	scenery.scatter(Scenery.rock(Color(0.62, 0.52, 0.4)), 45)
+
+	scenery.groves(SceneryModels.palm(), 26, 6, 16.0, 18.0, 30.0)
+	scenery.groves(SceneryModels.parasol(Color(0.92, 0.3, 0.3)), 9, 4, 13.0, 17.0, 20.0)
+	scenery.groves(SceneryModels.parasol(Color(0.15, 0.6, 0.8)), 9, 4, 13.0, 17.0, 20.0)
+	scenery.border(SceneryModels.palm(), 24.0, 17.0, 28.0)
+	scenery.border(SceneryModels.bush(Color(0.24, 0.6, 0.32), Color(1.0, 0.4, 0.55)), 15.0, 15.0, 21.0, 220.0)
+	scenery.border(SceneryModels.tuft(Color(0.62, 0.72, 0.32)), 7.0, 14.0, 20.0, 110.0)
+	scenery.border(SceneryModels.flowers(Color(1.0, 0.5, 0.25)), 19.0, 14.4, 19.0, 130.0)
+	scenery.border(SceneryModels.rock(Color(0.72, 0.62, 0.5)), 26.0, 15.5, 26.0, 260.0)
 
 
 static func lay_out() -> RibbonBuilder:
@@ -58,7 +83,9 @@ static func lay_out() -> RibbonBuilder:
 	antigrav.glow = 0.5
 
 	var track := RibbonBuilder.new(Vector3.ZERO)
-	track.offroad_color = Color(0.76, 0.65, 0.4)
+	track.offroad_color = Color(0.9, 0.77, 0.5)
+	track.patch_color = Color(0.94, 0.86, 0.64)
+	track.barrier_color = Color(0.08, 0.55, 0.78)
 	track.straight("Départ", road, 170.0)
 	track.turn("Virage du port", road, -90.0, 45.0)
 	track.straight("Tunnel", elevated, 140.0)

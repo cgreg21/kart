@@ -1,0 +1,20 @@
+shader_type spatial;
+render_mode cull_disabled;
+// Barrière : socle clair, bandeau alterné. UV.x = hauteur (m), 0.7 et plus sur le dessus ; UV.y = distance (m).
+
+uniform vec3 base_color : source_color = vec3(0.93, 0.93, 0.95);
+uniform vec3 accent_color : source_color = vec3(0.88, 0.16, 0.14);
+uniform float glow = 0.0;
+
+void fragment() {
+	float panel = fract(UV.y / 6.0);
+	vec3 color = base_color;
+	float soft = fwidth(UV.x) + 0.0001;
+	color = mix(color, mix(accent_color, base_color, step(0.5, panel)), smoothstep(0.42 - soft, 0.42 + soft, UV.x));
+	float seam = fwidth(UV.y) + 0.0001;
+	color *= 1.0 - 0.3 * (1.0 - smoothstep(0.05, 0.05 + seam, abs(fract(UV.y / 3.0) - 0.5) * 3.0)) * step(seam, 0.5);
+	color *= mix(0.72, 1.0, smoothstep(-0.3, 0.25, UV.x));
+	ALBEDO = color;
+	EMISSION = accent_color * glow;
+	ROUGHNESS = 0.6;
+}

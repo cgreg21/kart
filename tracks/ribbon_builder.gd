@@ -43,6 +43,8 @@ var segments: Array[Segment] = []
 var shortcuts: Array[Cut] = []
 ## Couleur des bas-côtés et du terrain.
 var offroad_color := Color(0.32, 0.5, 0.22)
+var patch_color := Color(0.45, 0.57, 0.22)
+var barrier_color := Color(0.88, 0.16, 0.14)
 
 var _position := Vector3.ZERO
 ## Cap horizontal (rad), positif vers la droite.
@@ -197,8 +199,8 @@ func build(parent: Node3D) -> void:
 			grass.grip_factor = 0.45
 			grass.marking = 0.0
 			grass.antigravity = segment.style.antigravity
-			_strip(parent, segment, -edge, -half, grass, 1)
-			_strip(parent, segment, half, edge, grass, 1)
+			for from: float in [-edge, half]:
+				_strip(parent, segment, from, from + segment.style.shoulder, grass, 1).material_override = ground_material(offroad_color.lightened(0.06))
 		if segment.style.walls:
 			_wall(parent, segment, -edge, _on_shortcut)
 			_wall(parent, segment, edge, _on_shortcut)
@@ -265,9 +267,14 @@ func _close(name: String, style: Style, first: int) -> void:
 	segment.first = first
 	segment.last = samples.size() - 1
 	segments.append(segment)
+	# Deux sections qui se touchent partagent la même orientation : pas de fente au raccord.
+	if first > 0 and samples[first - 1].origin.distance_to(samples[first].origin) < 0.01:
+		var shared := samples[first - 1].basis.slerp(samples[first].basis, 0.5)
+		samples[first - 1].basis = shared
+		samples[first].basis = shared
 
 
-func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Style, columns: int) -> void:
+func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Style, columns: int) -> MeshInstance3D:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i: int in range(segment.first, segment.last + 1):
@@ -292,6 +299,7 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # Posé au sol : ombre invisible.
 	_add_collision(body, mesh)
 	parent.add_child(body, true)
+	return road
 
 
 func _wall(parent: Node3D, segment: Segment, x: float, is_open: Callable) -> void:
@@ -300,38 +308,49 @@ func _wall(parent: Node3D, segment: Segment, x: float, is_open: Callable) -> voi
 		open.append(1 if is_open.call(samples[i] * Vector3(x, 0, 0)) else 0)
 	if open.count(0) < 2:
 		return
-	var visual := SurfaceTool.new()
+	# La collision dépasse la barrière visible pour retenir un kart qui saute.
 	var solid := SurfaceTool.new()
-	for tool: SurfaceTool in [visual, solid]:
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		# La collision dépasse le rail visible pour retenir un kart qui saute.
-		var top := 0.7 if tool == visual else 2.6
-		for i: int in range(segment.first, segment.last + 1):
-			for y: float in [-0.3, top]:
-				tool.set_normal(samples[i].basis.x * -signf(x))
-				tool.set_uv(Vector2(y, distances[i]))
-				tool.add_vertex(samples[i] * Vector3(x, y, 0))
-		_index_grid(tool, segment.last - segment.first, 1, open)
+	solid.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_wall_face(solid, segment, Vector2(x, -0.3), Vector2(x, 2.6), open, 0)
+	var visual := SurfaceTool.new()
+	visual.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var back := x + signf(x) * 0.35
+	_wall_face(visual, segment, Vector2(x, -0.3), Vector2(x, 0.7), open, 0)
+	_wall_face(visual, segment, Vector2(x, 0.7), Vector2(back, 0.7), open, 1)
+	_wall_face(visual, segment, Vector2(back, 0.7), Vector2(back, -0.3), open, 2)
 	var body := StaticBody3D.new()
 	body.name = segment.name.validate_node_name() + "_wall"
 	body.collision_layer = KartController.LAYER_WALLS
 	body.collision_mask = 0
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.25, 0.75, 1.0) if segment.style.antigravity else Color(0.92, 0.92, 0.95)
-	material.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_add_mesh(body, visual.commit(), material)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://tracks/barrier.gdshader")
+	material.set_shader_parameter("accent_color", Color(0.25, 0.75, 1.0) if segment.style.antigravity else barrier_color)
+	material.set_shader_parameter("base_color", Color(0.3, 0.35, 0.6) if segment.style.antigravity else Color(0.93, 0.93, 0.95))
+	material.set_shader_parameter("glow", 0.35 if segment.style.antigravity else 0.0)
+	_add_mesh(body, visual.commit(), material).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # Évite un moirage.
 	_add_collision(body, solid.commit())
 	parent.add_child(body, true)
 
 
+## Bande entre deux points du profil (écart à l'axe, hauteur). `face` : rang de la bande dans le mesh.
+func _wall_face(tool: SurfaceTool, segment: Segment, from: Vector2, to: Vector2, open: PackedByteArray, face: int) -> void:
+	var out := (to - from).orthogonal().normalized() * signf(from.x)
+	for i: int in range(segment.first, segment.last + 1):
+		for point: Vector2 in [from, to]:
+			tool.set_normal(samples[i].basis * Vector3(-out.x, -out.y, 0))
+			tool.set_uv(Vector2(point.y, distances[i]))
+			tool.add_vertex(samples[i] * Vector3(point.x, point.y, 0))
+	_index_grid(tool, segment.last - segment.first, 1, open, face * 2 * (segment.last - segment.first + 1))
+
+
 ## Les rangées marquées dans `open` sont laissées vides.
-func _index_grid(tool: SurfaceTool, rows: int, columns: int, open: PackedByteArray = []) -> void:
+func _index_grid(tool: SurfaceTool, rows: int, columns: int, open: PackedByteArray = [], base: int = 0) -> void:
 	var stride := columns + 1
 	for row: int in rows:
 		if not open.is_empty() and (open[row] or open[row + 1]):
 			continue
 		for column: int in columns:
-			var a := row * stride + column
+			var a := base + row * stride + column
 			for index: int in [a, a + stride, a + 1, a + 1, a + stride, a + stride + 1]:
 				tool.add_index(index)
 
@@ -350,6 +369,16 @@ func _add_collision(body: Node3D, mesh: Mesh) -> void:
 	var collision := CollisionShape3D.new()
 	collision.shape = shape
 	body.add_child(collision)
+
+
+## Matière du terrain, partagée par bas-côtés, sol et horizon.
+func ground_material(color: Color) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://tracks/ground.gdshader")
+	material.set_shader_parameter("noise", preload("res://tracks/noise.tres"))
+	material.set_shader_parameter("base_color", color)
+	material.set_shader_parameter("patch_color", patch_color)
+	return material
 
 
 func _road_material(style: Style) -> ShaderMaterial:

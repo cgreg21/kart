@@ -34,7 +34,11 @@
   de chaque pièce (`finish` : mat, peinture, métal, phare, feu) passe par l'UV : un kart garde un seul matériau et cinq appels de rendu.
 - **Raccourcis** : `RibbonBuilder.add_shortcut` relie deux points du tracé et ouvre les murs. `RouteTracker` convertit la position
   sur le chemin en position sur la piste : classement, tours et réapparitions n'ont pas à les connaître.
-- **Décor** : `Scenery` place des modèles provisoires sans collision, un `MultiMesh` par modèle, toujours aux mêmes endroits.
+- **Décor** : `Scenery` place les modèles de `SceneryModels` sans collision et toujours aux mêmes endroits, un `MultiMesh` par modèle et
+  par carré de 130 m. `scenery.gdshader` anime tout sans script : vent, bateaux et public selon l'UV. Le test `test_scenery`
+  refuse tout élément sur la route ou un raccourci.
+- **Terrain et ciel** : `ground.gdshader` est calé sur le monde, donc bas-côtés, sol et horizon se raccordent. `Scenery.island()` dessine
+  le rivage ; la collision du sol reste un simple pavé. Le ciel est fixe : l'animer ferait recalculer ses reflets à chaque image.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :
   un fantôme reste juste quand les réglages changent. Le fantôme est un kart sans physique ni collision.
 - **HUD** : `ui/race_hud.gd` assemble des `HudWidget` (`ui/hud`), un par information. Chacun lit la course et se redessine à chaque
@@ -71,8 +75,10 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
 | Allégé, Mobile, sans plafond 3D | 152 | 37 |
 | **Allégé, Mobile, 3D plafonnée à 900 lignes** | **152** | **87** |
 
-- Course à 12 karts avec décor, plein écran : 72 à 73 images/s sur les deux circuits, contre 85 à 90 avant le HUD dessiné.
+- Course à 12 karts avec décor, plein écran : 63 à 70 images/s sur les deux circuits, contre 85 à 90 avant le HUD dessiné. Écran : 50 Hz.
   Les karts détaillés (8 000 à 12 000 triangles) coûtent 5 à 7 images/s ; des niveaux de détail automatiques n'ont rien fait gagner.
+  Le décor coûte environ 2 ms de GPU. Sans effet mesurable : ciel en demi-définition, niveaux de détail du décor.
+  Réserve connue : `MAX_3D_HEIGHT` à 810 rend 4 à 10 images/s, contre une image un peu moins nette.
   L'image remplit désormais un écran 16:10 (1440×900 en 3D au lieu de 1440×810) : 6 à 10 images/s. Le HUD : 2 à 3 images/s.
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.
 - Allègements : MSAA 4x → 2x, halo supprimé, une seule cascade d'ombres (2048, 60 m), pas d'ombre pour la piste au sol.
