@@ -58,6 +58,7 @@ var _drift_press_age: float = INF
 @onready var gravity: GravityController = $Gravity
 @onready var glide: GlideController = $Glide
 @onready var items: ItemController = $Items
+@onready var audio: KartAudio = $Audio
 
 
 func _ready() -> void:

@@ -41,8 +41,22 @@ func _ready() -> void:
 	if not _target: # Le Palet tourne sur lui-même.
 		visual.create_tween().set_loops().tween_property(visual, "rotation:y", TAU, 0.5).from(0.0)
 	add_child(visual)
+	add_child(_hum())
 	_face_velocity()
 	reset_physics_interpolation()
+
+
+## Bourdonnement qui prévient de l'arrivée, plus aigu pour le Frelon.
+func _hum() -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = SoundBank.loop(&"hum")
+	player.bus = &"World"
+	player.pitch_scale = 1.5 if _target else 0.8
+	player.volume_db = -6.0
+	player.unit_size = 5.0
+	player.max_distance = KartAudio.HEARING
+	player.autoplay = true
+	return player
 
 
 func _physics_process(delta: float) -> void:

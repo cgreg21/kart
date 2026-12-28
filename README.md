@@ -9,7 +9,7 @@ godot --path .          # jouer dans le Physics Lab (F9 : course, Grand Prix, pu
 godot --path . res://gameplay/race/race.tscn         # course directe, 3 tours contre 11 IA
 godot --path . res://gameplay/race/grand_prix.tscn   # Grand Prix : tous les circuits, classement par points
 godot --path . res://gameplay/race/time_trial.tscn   # contre-la-montre avec fantôme
-tools/test.sh           # tests headless, 40 à 55 s
+tools/test.sh           # tests headless, environ 1 min
 tools/test.sh test_lab  # un seul fichier
 FPS=30 tools/test.sh    # même physique, affichage simulé à 30 images/s
 ```
@@ -28,6 +28,7 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Utiliser l'objet | E | LB ou LT |
 | Regarder derrière ; maintenu, lance le Palet vers l'arrière | C | Y |
 | Pause | Échap | Start |
+| Couper, rétablir le son | M | Clic du stick droit |
 | Replacer le kart ; recommencer en contre-la-montre | R | Back |
 | Section suivante, précédente (Physics Lab) | Page ↓, Page ↑ | Croix ↑, ↓ |
 | Changer de circuit, avant le départ ou après l'arrivée | Page ↓ | Croix ↑ |
@@ -82,6 +83,11 @@ Quitter la scène abandonne le Grand Prix en cours.
 
 Trois tours seul, avec trois Turbines et sans boîtes. Le meilleur trajet de chaque circuit est gardé dans `user://ghosts` et rejoué en fantôme
 au prochain essai ; l'écart en secondes s'affiche en bas à gauche. Supprimer le fichier efface le record.
+
+## Sons
+
+Les sons sont synthétisés par `tools/make_sounds.gd` ; aucun ne vient d'un autre jeu. Pour en remplacer un, déposer un WAV du même nom
+dans `resources/sounds` et ne plus relancer l'outil, qui l'écraserait. Il n'y a pas encore de musique.
 
 ## Documentation
 

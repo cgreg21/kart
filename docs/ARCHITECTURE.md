@@ -39,6 +39,10 @@
   refuse tout élément sur la route ou un raccourci.
 - **Objets de piste** : `ItemModels` partage un mesh par objet entre tous ses exemplaires ; `arrows.gdshader` anime plaques et tremplins.
   Les zones de contact n'ont pas changé.
+- **Sons** : `KartAudio` (nœud `Audio` de chaque kart) traduit signaux et état en sons, sans rien modifier. Le kart suivi (`close_up`) ne
+  dépend pas de la distance ; les autres se taisent au-delà de 45 m et le fantôme toujours. `RaceAudio` joue le compte à rebours, les tours
+  et l'arrivée. `SoundBank` donne les fichiers et leurs niveaux. Le bus `World` porte le filtre sous-marin, `Master` un limiteur.
+  Tous les niveaux sont estimés.
 - **Terrain et ciel** : `ground.gdshader` est calé sur le monde, donc bas-côtés, sol et horizon se raccordent. `Scenery.island()` dessine
   le rivage ; la collision du sol reste un simple pavé. Le ciel est fixe : l'animer ferait recalculer ses reflets à chaque image.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :

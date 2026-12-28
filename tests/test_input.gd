@@ -1,7 +1,7 @@
 extends TestCase
 ## Vrais événements clavier et manette, à travers l'InputMap.
 
-const ACTIONS := ["accelerate", "brake_reverse", "steer_left", "steer_right", "drift", "use_item", "look_back", "pause"]
+const ACTIONS := ["accelerate", "brake_reverse", "steer_left", "steer_right", "drift", "use_item", "look_back", "pause", "mute"]
 
 
 func _send(event: InputEvent) -> void:

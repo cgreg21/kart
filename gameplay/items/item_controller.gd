@@ -2,7 +2,8 @@ class_name ItemController
 extends Node
 ## Objets portés par un kart : tirage, deux emplacements, utilisation et bouclier.
 
-signal changed
+signal picked_up
+signal received(kind: ItemCatalog.Kind)
 signal used(kind: ItemCatalog.Kind)
 signal shield_changed(active: bool)
 
@@ -40,7 +41,6 @@ func step(delta: float, command: KartCommand) -> void:
 			shield_changed.emit(false)
 	if command.use_item and not _was_pressed and not held.is_empty():
 		_use(held.pop_front(), command.look_back)
-		changed.emit()
 	_was_pressed = command.use_item
 
 
@@ -48,13 +48,13 @@ func step(delta: float, command: KartCommand) -> void:
 func pick_up() -> void:
 	if roulette <= 0.0 and held.size() < SLOTS:
 		roulette = ROULETTE_TIME
-		changed.emit()
+		picked_up.emit()
 
 
 func give(kind: ItemCatalog.Kind) -> void:
 	if held.size() < SLOTS:
 		held.append(kind)
-		changed.emit()
+		received.emit(kind)
 
 
 ## Vrai si le bouclier a encaissé le choc à la place du kart.

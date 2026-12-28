@@ -96,6 +96,7 @@ func _create_ghost() -> void:
 	_ghost_visuals = _ghost.get_node("Visuals") as KartVisuals
 	_ghost_visuals.translucent = true
 	_ghost_visuals.model = best.model
+	_ghost.get_node("Audio").process_mode = Node.PROCESS_MODE_DISABLED # Un fantôme muet.
 	_ghost.collision_layer = 0
 	_ghost.collision_mask = 0
 	race.add_child(_ghost)

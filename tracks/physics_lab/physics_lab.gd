@@ -35,6 +35,7 @@ func _ready() -> void:
 	calibration.kart = kart
 	calibration.camera_rig = camera_rig
 	add_child(calibration)
+	kart.audio.close_up = true
 	go_to_section(0)
 
 

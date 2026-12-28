@@ -19,6 +19,7 @@ func _init() -> void:
 	_setting("rendering/renderer/rendering_method", "mobile")
 	_setting("application/config/features", PackedStringArray(["4.8", "Mobile"]))
 	_setting("autoload/RenderScale", "*res://core/render_scale.gd")
+	_setting("autoload/SoundSwitch", "*res://core/sound_switch.gd")
 	_setting("rendering/anti_aliasing/quality/msaa_3d", Viewport.MSAA_2X)
 	_setting("rendering/lights_and_shadows/directional_shadow/size", 2048)
 	_setting("rendering/lights_and_shadows/directional_shadow/soft_shadow_filter_quality", RenderingServer.SHADOW_QUALITY_SOFT_VERY_LOW)
@@ -37,6 +38,7 @@ func _init() -> void:
 	_action("use_item", [_key(KEY_E), _button(JOY_BUTTON_LEFT_SHOULDER), _axis(JOY_AXIS_TRIGGER_LEFT, 1.0)], 0.5)
 	_action("look_back", [_key(KEY_C), _button(JOY_BUTTON_Y)])
 	_action("pause", [_key(KEY_ESCAPE), _button(JOY_BUTTON_START)])
+	_action("mute", [_letter(KEY_M), _button(JOY_BUTTON_RIGHT_STICK)])
 	# Outils de développement.
 	_action("debug_reset", [_key(KEY_R), _button(JOY_BUTTON_BACK)])
 	_action("debug_next_section", [_key(KEY_PAGEDOWN), _button(JOY_BUTTON_DPAD_UP)])
@@ -50,7 +52,25 @@ func _init() -> void:
 	_action("debug_replay", [_key(KEY_F6)])
 	_action("debug_switch_scene", [_key(KEY_F9)])
 	_action("debug_autopilot", [_key(KEY_F8)])
+	_lay_out_buses()
 	quit(ProjectSettings.save())
+
+
+## Master porte un limiteur ; World, tous les sons de la piste, un filtre actif seulement sous l'eau.
+func _lay_out_buses() -> void:
+	while AudioServer.bus_count > 1:
+		AudioServer.remove_bus(1)
+	while AudioServer.get_bus_effect_count(0) > 0:
+		AudioServer.remove_bus_effect(0, 0)
+	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(1, "World")
+	AudioServer.set_bus_send(1, "Master")
+	var muffled := AudioEffectLowPassFilter.new()
+	muffled.cutoff_hz = 600.0
+	AudioServer.add_bus_effect(1, muffled)
+	AudioServer.set_bus_effect_enabled(1, 0, false)
+	ResourceSaver.save(AudioServer.generate_bus_layout(), "res://default_bus_layout.tres")
 
 
 func _setting(path: String, value: Variant) -> void:
@@ -64,6 +84,14 @@ func _action(action: String, events: Array, deadzone: float = 0.2) -> void:
 func _key(code: Key) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
+	event.device = -1
+	return event
+
+
+## Selon la lettre imprimée et non la position : la touche M change de place en AZERTY.
+func _letter(code: Key) -> InputEventKey:
+	var event := InputEventKey.new()
+	event.keycode = code
 	event.device = -1
 	return event
 

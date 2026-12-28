@@ -63,6 +63,7 @@ func _ready() -> void:
 	manager.prepare(_create_racers(), random_seed if random_seed != 0 else randi_range(1, 1000000))
 	camera_rig = RacingCameraRig.new()
 	viewed = manager.player() if with_player else manager.racers[-1]
+	viewed.kart.audio.close_up = true
 	camera_rig.kart = viewed.kart
 	camera_rig.settings = preload("res://resources/camera/default.tres")
 	camera_rig.underwater = preload("res://resources/camera/underwater.tres")
