@@ -1,6 +1,6 @@
 class_name CircuitOne
-## Campagne : environ 1,9 km. Tunnel sous une colline, lac franchi par un pont puis par en dessous,
-## tremplin, mur antigravité et vol plané.
+## Campagne : environ 2,1 km. Tunnel sous une colline, lac franchi par un pont puis par en dessous,
+## sauts, mur antigravité prolongé en vrille, vol plané et boucle verticale devant les tribunes.
 
 
 static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
@@ -15,12 +15,14 @@ static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
 	for trench: Rect2 in track.trenches:
 		props.flood(trench)
 	props.add_boost_pad("Sous le lac", 0.55, 4.0, pad)
-	props.add_ramp("Traverse", 0.45, 0.0, 9.0, 10.0, 1.9)
+	props.add_ramp("Relance", 0.55, 0.0, 9.0, 10.0, 1.9)
+	props.add_boost_pad("Tremplin", 0.2, 0.0, pad)
 	props.add_boost_pad("Montée du mur", 0.5, 0.0, pad)
 	props.add_boost_pad("Envol", 0.3, 0.0, pad)
 	props.add_glide_gate("Envol", 0.8)
+	props.add_boost_pad("Avant la boucle", 0.4, 0.0, pad)
 	if with_items:
-		for row: Array in [["Départ", 0.45], ["Tunnel", 0.75], ["Traverse", 0.15], ["Sortie du lac", 0.54]]:
+		for row: Array in [["Départ", 0.45], ["Tunnel", 0.75], ["Traverse", 0.35], ["Sortie du lac", 0.63]]:
 			props.add_item_row(row[0], row[1])
 	_add_scenery(Scenery.new(parent, track), track)
 	return track
@@ -48,9 +50,9 @@ static func _add_scenery(scenery: Scenery, track: RibbonBuilder) -> void:
 	scenery.along(SceneryModels.billboard(Color(0.95, 0.95, 0.95), Color(0.12, 0.12, 0.14), 2), "Réception", 17.0, [0.3, 0.75])
 	scenery.along(SceneryModels.billboard(Color(0.2, 0.62, 0.35), Color(1.0, 0.9, 0.4), 1), "Réception", -17.0, [0.4, 0.8])
 
-	scenery.windmills("Traverse", -40.0, [0.3, 0.75])
-	scenery.along(SceneryModels.cottage(Color(0.96, 0.9, 0.76), Color(0.78, 0.36, 0.24)), "Traverse", 27.0, [0.12, 0.42, 0.7])
-	scenery.along(SceneryModels.cottage(Color(0.86, 0.9, 0.95), Color(0.32, 0.42, 0.6)), "Traverse", 30.0, [0.27, 0.56, 0.86])
+	scenery.windmills("Traverse", -40.0, [0.6])
+	scenery.along(SceneryModels.cottage(Color(0.96, 0.9, 0.76), Color(0.78, 0.36, 0.24)), "Traverse", 27.0, [0.3, 0.9])
+	scenery.along(SceneryModels.cottage(Color(0.86, 0.9, 0.95), Color(0.32, 0.42, 0.6)), "Retombée", 30.0, [0.1, 0.6])
 	scenery.along(SceneryModels.barn(), "Sortie du lac", 40.0, [0.2])
 	scenery.along(SceneryModels.barn(), "Relance", -42.0, [0.5])
 	scenery.line(SceneryModels.fence(), "Relance", -15.0, 6.0)
@@ -94,6 +96,11 @@ static func lay_out() -> RibbonBuilder:
 	antigrav.antigravity = true
 	antigrav.glow = 0.5
 
+	var ramp := RibbonBuilder.Style.new()
+	ramp.width = 18.0
+	ramp.shoulder = 0.0
+	ramp.trick = true
+
 	var track := RibbonBuilder.new(Vector3.ZERO)
 	track.straight("Départ", road, 200.0)
 	track.turn("Premier virage", road, 90.0, 50.0)
@@ -107,21 +114,27 @@ static func lay_out() -> RibbonBuilder:
 	track.turn("Esse gauche 2", road, -90.0, 45.0)
 	track.straight("Entrée du pont", road, 30.0)
 	track.straight("Pont de pierre", elevated, 90.0, 0.0, 0.0, 5.0, 1)
-	track.straight("Traverse", road, 140.0)
+	track.straight("Traverse", road, 55.0)
+	track.leap("Tremplin", ramp, 30.0, 4.0, 14.0)
+	track.straight("Retombée", road, 41.0)
 	track.turn("Virage du fond", road, 90.0, 50.0)
 	track.straight("Montée du mur", elevated, 50.0, 10.0)
 	track.straight("Mur, entrée", antigrav, 50.0, 0.0, 80.0)
-	track.straight("Mur, sortie", antigrav, 50.0, 0.0, 0.0)
-	track.turn("Virage suspendu", elevated, 90.0, 45.0)
+	track.straight("Vrille", antigrav, 110.0, 0.0, 360.0)
+	track.turn("Virage suspendu", antigrav, 90.0, 45.0, 40.0)
 	track.straight("Envol", elevated, 45.0, 3.0)
 	track.gap(9.0, 13.0)
 	track.straight("Réception", road, 81.0)
 	track.straight("Sous le lac", elevated, 110.0, 0.0, 0.0, -7.0, 1)
-	track.straight("Sortie du lac", road, 70.0)
+	track.straight("Sortie du lac", road, 88.0)
 	track.turn("Dernier virage", road, 90.0, 60.0)
+	track.straight("Tribunes", road, 65.0)
+	track.straight("Avant la boucle", antigrav, 25.0)
+	track.vertical_loop("Boucle", antigrav, 15.0, 18.0)
+	track.straight("Après la boucle", antigrav, 30.0)
 	track.close_to_start("Ligne d'arrivée", road, 45.0)
 	track.add_shortcut("Départ", 0.72, "Relance", 0.24, 1.0, 25.0, 0.76)
-	track.add_shortcut("Sortie du lac", 0.264, "Ligne d'arrivée", 0.35, 1.0, 25.0, 0.77)
+	track.add_shortcut("Sortie du lac", 0.415, "Tribunes", 0.727, 1.0, 25.0, 0.755)
 	track.dig("Sous le lac")
-	track.lakes = [Rect2(167.0, -112.0, 36.0, 372.0)]
+	track.lakes = [Rect2(167.0, -112.0, 36.0, 432.0)]
 	return track

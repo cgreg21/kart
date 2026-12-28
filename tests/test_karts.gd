@@ -33,7 +33,7 @@ func test_every_kart_laps_both_circuits() -> void:
 		for racer: Racer in race.manager.racers:
 			racer.ai.lane = 0.0
 		var limit := 0
-		while race.manager.racers.any(func(r: Racer) -> bool: return not r.has_finished()) and limit < 120 * 150:
+		while race.manager.racers.any(func(r: Racer) -> bool: return not r.has_finished()) and limit < 120 * 190:
 			await ticks(1)
 			limit += 1
 		var times: Array[float] = []

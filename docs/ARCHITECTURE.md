@@ -63,6 +63,10 @@
   collisions et prairie en rectangles autour. Une tranchée doit donc suivre un axe du monde. `Landmarks` ajoute eau, parois, coraux, ponts
   et tunnels, sans collision ; `TrackProps.flood()` pose la zone de conduite sous-marine. Quand une route perd ses bas-côtés,
   une barrière oblique ferme l'écart. Un pont ou une plongée est une ligne droite avec une seule bosse, positive ou négative.
+- **Figures de piste** : `leap()` fait un tremplin de toute la largeur suivi d'un vide (`Style.trick` autorise la figure) ; `straight(…, roll)` fait
+  parois (80°) et vrilles (360°, 110 m au moins, à une hauteur supérieure à la demi-largeur) ; `vertical_loop()` décale la sortie de `shift` mètres,
+  plus que la largeur de la route. Un dévers négatif ne marche pas dans `straight` : l'angle est ramené entre 0 et 360°. Le dessous de la route
+  est dessiné par `road.gdshader`. Le tour doit se refermer : toute longueur ajoutée dans un sens se compense dans l'autre.
 - **Terrain et ciel** : `ground.gdshader` est calé sur le monde, donc bas-côtés, sol et horizon se raccordent. `Scenery.island()` dessine
   le rivage ; la collision du sol reste un simple pavé. Le ciel est fixe : l'animer ferait recalculer ses reflets à chaque image.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :
@@ -121,6 +125,7 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
   Relevé avant le nouveau style visuel, qui coûte environ 0,9 ms de GPU de plus : course à 12 karts, 55 à 56 images/s contre 60 à 70
   juste avant. Halo 0,4 ms, vernis et liseré 0,2 ms, le reste sous 0,15 ms par effet. Le défaut est désormais le préréglage Élevé.
   Traces, fumée et flammes : 81 images/s contre 84 dans le virage le plus chargé (GPU 6,95 ms contre 6,63).
+  Circuits avec ouvrages et figures, course à 12 karts : 82 et 83 images/s au premier virage, 87 dans la double boucle, 94 entre pont et mur.
 
   Préréglages : Bas 67, Moyen 66, Élevé 61, Ultra 26 (trop lourd pour ce GPU).
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.

@@ -10,7 +10,7 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, plongées, ponts et tunnels, Grand Prix, six karts. Karts aux carrosseries galbées, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
+| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix, six karts. Karts aux carrosseries galbées, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
 | 10 | Assets définitifs | À faire |
 | 11 | Menus et interface | HUD de course, menu principal, choix du kart, de la difficulté et du circuit, options, graphismes avancés, pause. Reste : touches configurables |
 | 12 | Multijoueur et optimisation | À faire |
@@ -82,6 +82,9 @@ accéléré, il roule à 100 % ou 93 % de la vitesse possible. Valeurs estimées
 
 Aucune réapparition. Avant l'ajout des niveaux, les adversaires roulaient à 100 %, comme en Difficile.
 
+Mesures prises avant l'allongement des circuits (sauts, boucles, vrilles). Contrôle sur les nouveaux tracés, une course par circuit et par niveau,
+pilote à 100 % : 4e et 1er en Normal, 8e et 10e en Difficile, aucune réapparition. L'ordre de grandeur tient ; un tour dure 72 à 75 s.
+
 ## Équilibre des karts
 
 - Seul en piste, sans objet (`tests/test_karts.gd`) : 3,5 % au plus entre le plus rapide (Flèche) et le plus lent (Puce).
@@ -94,10 +97,10 @@ Mesures de `tests/test_shortcuts.gd`, pilotage automatique, même tronçon par l
 
 | Raccourci | Route | Chemin | Route + Turbine | Chemin + Turbine |
 |---|---|---|---|---|
-| Circuit 1, premier virage | 10,50 s | 10,62 s | 9,92 s | 9,63 s |
-| Circuit 1, dernier virage | 10,75 s | 10,81 s | 10,18 s | 9,86 s |
-| Lagune, grande courbe | 10,18 s | 10,33 s | 9,59 s | 8,84 s |
-| Lagune, dernier virage | 9,18 s | 9,25 s | 8,61 s | 8,38 s |
+| Circuit 1, premier virage | 10,51 s | 10,62 s | 9,93 s | 9,65 s |
+| Circuit 1, dernier virage | 10,88 s | 11,23 s | 10,31 s | 9,99 s |
+| Lagune, grande courbe | 10,10 s | 10,19 s | 9,52 s | 8,74 s |
+| Lagune, dernier virage | 9,43 s | 9,45 s | 8,85 s | 8,57 s |
 
 ## Limites connues
 

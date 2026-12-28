@@ -19,6 +19,8 @@ class Style:
 	var speed_factor := 1.0
 	var grip_factor := 1.0
 	var antigravity := false
+	## Une figure est possible en quittant la section.
+	var trick := false
 	var shoulder := 4.0
 	var walls := true
 	var marking := 1.0
@@ -137,6 +139,20 @@ func close_to_start(name: String, style: Style, tension: float) -> void:
 	for i: int in count + 1:
 		_add(from.bezier_interpolate(control_a, control_b, end.origin, float(i) / count), 0.0)
 	_commit(name, style)
+
+
+## Tremplin de toute la largeur, de plus en plus raide, puis vide de `hole` mètres ; la route reprend au niveau de départ.
+func leap(name: String, style: Style, length: float, height: float, hole: float) -> void:
+	var start := _position
+	var ahead := _flat(_heading)
+	var count := maxi(ceili(length / STEP), 2)
+	_begin()
+	for i: int in count + 1:
+		var t := float(i) / count
+		_add(start + ahead * length * t + Vector3.UP * height * t * t, 0.0)
+	_position = start + ahead * length
+	_commit(name, style)
+	gap(hole, 0.0)
 
 
 ## Avance sans créer de piste.
@@ -357,6 +373,7 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 	body.speed_factor = style.speed_factor
 	body.grip_factor = style.grip_factor
 	body.antigravity = style.antigravity
+	body.trick_ramp = style.trick
 	body.dust = style.dust
 	body.collision_layer = KartController.LAYER_TRACK
 	body.collision_mask = 0

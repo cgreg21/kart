@@ -1,6 +1,6 @@
 class_name CircuitTwo
-## Lagune : tracé vers la gauche. Plongée entre les coraux, pont suspendu, boucle verticale, grotte
-## et long vol au-dessus du sable.
+## Lagune : environ 2,1 km, tracé vers la gauche. Plongée entre les coraux, pont suspendu, double boucle,
+## grotte, falaise antigravité, saut, vrille et long vol au-dessus du sable.
 
 
 ## Largeur moyenne (m) de la plage autour du tracé.
@@ -15,17 +15,20 @@ static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
 	var props := TrackProps.new(parent, track)
 	var pad := preload("res://resources/boosts/pad.tres") as BoostSpec
 	props.add_arch(track.samples[0])
-	props.add_ground(Vector3(-140, 0, -40), Vector2(560, 560), false)
+	props.add_ground(Vector3(-230, 0, -30), Vector2(720, 580), false)
 	props.add_boost_pad("Départ", 0.75, 4.0, pad)
 	for trench: Rect2 in track.trenches:
 		props.flood(trench)
 	props.add_boost_pad("Plongée", 0.55, -3.0, pad)
 	props.add_ramp("Digue", 0.27, 0.0, 8.0, 9.0, 1.6)
 	props.add_boost_pad("Avant la boucle", 0.6, 0.0, pad)
+	props.add_boost_pad("Entre les boucles", 0.6, 0.0, pad)
+	props.add_boost_pad("Tremplin", 0.2, 0.0, pad)
+	props.add_boost_pad("Montée", 0.3, 0.0, pad)
 	props.add_boost_pad("Envol", 0.3, 0.0, pad)
 	props.add_glide_gate("Envol", 0.8)
 	if with_items:
-		for row: Array in [["Départ", 0.4], ["Plongée", 0.3], ["Crête", 0.3], ["Plage", 0.85]]:
+		for row: Array in [["Départ", 0.4], ["Plongée", 0.3], ["Crête", 0.3], ["Plage", 0.863]]:
 			props.add_item_row(row[0], row[1])
 	_add_scenery(Scenery.new(parent, track), track)
 	return track
@@ -93,6 +96,11 @@ static func lay_out() -> RibbonBuilder:
 	antigrav.antigravity = true
 	antigrav.glow = 0.5
 
+	var ramp := RibbonBuilder.Style.new()
+	ramp.width = 17.0
+	ramp.shoulder = 0.0
+	ramp.trick = true
+
 	var track := RibbonBuilder.new(Vector3.ZERO)
 	track.offroad_color = Color(0.9, 0.77, 0.5)
 	track.patch_color = Color(0.94, 0.86, 0.64)
@@ -107,17 +115,24 @@ static func lay_out() -> RibbonBuilder:
 	track.turn("Virage de la digue", road, 90.0, 35.0)
 	track.straight("Avant la boucle", antigrav, 50.0)
 	track.vertical_loop("Boucle", antigrav, 15.0, 20.0)
+	track.straight("Entre les boucles", antigrav, 30.0)
+	track.vertical_loop("Grande boucle", antigrav, 19.0, 20.0)
 	track.straight("Après la boucle", antigrav, 40.0)
 	track.turn("Grotte", elevated, 90.0, 40.0)
+	track.straight("Falaise, montée", antigrav, 45.0, 10.0, 80.0)
+	track.straight("Falaise, descente", antigrav, 45.0, -10.0, 0.0)
+	track.leap("Tremplin", ramp, 30.0, 4.0, 14.0)
 	track.straight("Crête", road, 130.0, 0.0, 0.0, 1.2, 2)
 	track.turn("Grande courbe", road, -180.0, 50.0, 10.0)
-	track.straight("Envol", elevated, 60.0, 8.0)
+	track.straight("Montée", elevated, 40.0, 8.0)
+	track.straight("Vrille", antigrav, 120.0, 0.0, 360.0)
+	track.straight("Envol", elevated, 45.0)
 	track.gap(12.0, 8.0)
-	track.straight("Plage", road, 142.0)
+	track.straight("Plage", road, 151.0)
 	track.turn("Dernier virage", road, -90.0, 45.0)
 	track.close_to_start("Ligne d'arrivée", road, 25.0)
 	track.add_shortcut("Crête", 0.8, "Grande courbe", 0.97, -1.0, 35.0, 0.63, 9.0)
-	track.add_shortcut("Plage", 0.62, "Ligne d'arrivée", 0.45, -1.0, 25.0, 0.795)
+	track.add_shortcut("Plage", 0.642, "Ligne d'arrivée", 0.313, -1.0, 25.0, 0.795)
 	track.dig("Plongée", REEF)
 	track.lakes = [Rect2(-225.0, -186.0, 50.0, 70.0)]
 	return track

@@ -76,15 +76,18 @@ cherchent pas les boîtes et ignorent les raccourcis.
 
 ## Circuits
 
-- **Circuit 1**, campagne, 1,9 km : tunnel sous une colline, pont de pierre sur un lac, tremplin, mur antigravité, vol plané, puis passage sous le même lac.
-- **Lagune**, île, 1,6 km : plongée entre les coraux, pont suspendu, boucle verticale, grotte, long vol au-dessus du sable.
+- **Circuit 1**, campagne, 2,2 km : tunnel sous une colline, pont de pierre sur un lac, deux sauts, mur antigravité prolongé en vrille, vol plané, passage sous
+  le même lac, boucle verticale avant l'arrivée.
+- **Lagune**, île, 2,1 km : plongée entre les coraux, pont suspendu, tremplin, double boucle, grotte, falaise antigravité, grand saut, vrille, long vol
+  au-dessus du sable.
 
+Sur un tremplin, appuyer sur dérapage au moment de décoller fait une figure et donne un boost à l'atterrissage.
 Sous l'eau, la vitesse de pointe ne change pas : le kart répond plus mollement, adhère moins et retombe plus lentement.
 
 ## Raccourcis
 
 Deux chemins de terre par circuit, signalés par une pancarte en bois à flèche jaune. La terre freine : sans boost, on n'y gagne
-rien ; avec une Turbine, 0,2 à 0,7 s. L'IA les prend quand elle a une Turbine.
+rien ; avec une Turbine, 0,3 à 0,8 s. L'IA les prend quand elle a une Turbine.
 
 ## Grand Prix
 
