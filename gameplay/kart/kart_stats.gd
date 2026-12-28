@@ -120,6 +120,8 @@ extends Resource
 @export_range(0.1, 1.5, 0.01) var water_gravity_factor: float = 0.5
 
 @export_group("Collisions")
+## [E] Masse relative : le plus lourd est moins repoussé.
+@export_range(0.2, 5.0, 0.05) var weight: float = 1.0
 ## [E]
 @export_range(0.0, 1.0, 0.01) var wall_restitution: float = 0.35
 @export_range(0.0, 1.0, 0.01) var wall_speed_loss: float = 0.55
@@ -152,7 +154,8 @@ func next_speed(speed: float, throttle: float, brake: float, surface_factor: flo
 		if throttle <= 0.0:
 			return KartMath.damp(speed, -reverse_speed * brake * surface_factor, 2.5, delta)
 	if speed > target:
-		return KartMath.damp(speed, target, offroad_response if factor < 0.9 else overspeed_response, delta)
+		# Vise la vitesse demandée, pas le maximum : sinon relâcher les gaz n'aurait aucun effet.
+		return KartMath.damp(speed, target * throttle, offroad_response if factor < 0.9 else overspeed_response, delta)
 	if throttle > 0.0 and target * throttle > speed:
 		var goal := target * throttle
 		var gain := (goal * acceleration_overshoot - speed) * KartMath.damp_weight(
@@ -160,4 +163,5 @@ func next_speed(speed: float, throttle: float, brake: float, surface_factor: flo
 		if not boost:
 			gain = minf(gain, acceleration_limit * delta)
 		return minf(speed + gain, goal)
-	return move_toward(KartMath.damp(speed, 0.0, rolling_resistance, delta), 0.0, 1.5 * delta)
+	var coasting := move_toward(KartMath.damp(speed, 0.0, rolling_resistance, delta), 0.0, 1.5 * delta)
+	return maxf(coasting, minf(speed, target * throttle)) # Sans osciller à accélérateur partiel.

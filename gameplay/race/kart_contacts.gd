@@ -1,0 +1,95 @@
+class_name KartContacts
+extends Node
+## Chocs et aspiration entre karts, traités par paires. Le corps physique d'un kart ignore les
+## autres karts : le choc reste ainsi arcade, sans blocage ni montée d'un kart sur l'autre.
+
+## Encombrement d'une paire de karts, en largeur et en longueur (m).
+const CONTACT_WIDTH := 1.35
+const CONTACT_LENGTH := 2.2
+const CONTACT_HEIGHT := 1.4
+const MIN_BUMP_SPEED := 3.0
+const RESTITUTION := 0.5
+const BUMP_COOLDOWN := 0.25
+const DRAFT_RANGE := Vector2(3.0, 13.0)
+const DRAFT_HALF_WIDTH := 1.6
+## Temps passé derrière un kart avant de déclencher l'aspiration.
+const DRAFT_TIME := 1.4
+
+var karts: Array[KartController] = []
+
+var _cooldowns: Dictionary[int, float] = {}
+var _drafts: Dictionary[KartController, float] = {}
+var _slipstream := preload("res://resources/boosts/slipstream.tres") as BoostSpec
+var _antigravity_bump := preload("res://resources/boosts/antigravity_bump.tres") as BoostSpec
+
+
+func _ready() -> void:
+	process_physics_priority = 5 # Après les karts.
+
+
+func _physics_process(delta: float) -> void:
+	for key: int in _cooldowns.keys():
+		_cooldowns[key] -= delta
+		if _cooldowns[key] <= 0.0:
+			_cooldowns.erase(key)
+	var drafting: Dictionary[KartController, bool] = {}
+	for i: int in karts.size():
+		for j: int in range(i + 1, karts.size()):
+			var a := karts[i]
+			var b := karts[j]
+			var offset := b.global_position - a.global_position
+			if offset.length_squared() > DRAFT_RANGE.y * DRAFT_RANGE.y:
+				continue
+			_collide(a, b, offset, i * 64 + j)
+			if _is_behind(a, offset):
+				drafting[a] = true
+			elif _is_behind(b, -offset):
+				drafting[b] = true
+	for kart: KartController in karts:
+		_draft(kart, kart in drafting, delta)
+
+
+func _collide(a: KartController, b: KartController, offset: Vector3, key: int) -> void:
+	var up := a.up()
+	if absf(offset.dot(up)) > CONTACT_HEIGHT:
+		return
+	var flat := offset.slide(up)
+	var along := flat.dot(a.forward())
+	var side := flat - a.forward() * along
+	# Distance dans une ellipse plus longue que large : 1 = contact.
+	var reach := Vector2(along / CONTACT_LENGTH, side.length() / CONTACT_WIDTH).length()
+	if reach >= 1.0:
+		return
+	var normal := flat.normalized() if flat.length() > 0.05 else a.global_basis.x
+	var share := b.stats.weight / (a.stats.weight + b.stats.weight)
+	var overlap := minf((1.0 - reach) * CONTACT_WIDTH, 0.12) # Séparation progressive.
+	a.move_and_collide(-normal * overlap * share)
+	b.move_and_collide(normal * overlap * (1.0 - share))
+	if key in _cooldowns:
+		return
+	_cooldowns[key] = BUMP_COOLDOWN
+	var closing := (a.velocity - b.velocity).dot(normal)
+	var strength := maxf(closing * (1.0 + RESTITUTION), MIN_BUMP_SPEED)
+	a.bump(-normal * strength * share, b)
+	b.bump(normal * strength * (1.0 - share), a)
+	if a.gravity.antigravity and b.gravity.antigravity:
+		a.boost.trigger(_antigravity_bump)
+		b.boost.trigger(_antigravity_bump)
+
+
+func _is_behind(kart: KartController, offset: Vector3) -> bool:
+	var ahead := offset.dot(kart.forward())
+	return ahead > DRAFT_RANGE.x and ahead < DRAFT_RANGE.y \
+			and (offset - kart.forward() * ahead).length() < DRAFT_HALF_WIDTH \
+			and kart.forward_speed > kart.stats.max_speed * 0.8
+
+
+func _draft(kart: KartController, active: bool, delta: float) -> void:
+	# Pas de charge pendant un boost : sinon un peloton s'aspirerait sans interruption.
+	if not active or kart.boost.is_active():
+		_drafts.erase(kart)
+		return
+	_drafts[kart] = _drafts.get(kart, 0.0) + delta
+	if _drafts[kart] >= DRAFT_TIME:
+		_drafts[kart] = 0.0
+		kart.boost.trigger(_slipstream)

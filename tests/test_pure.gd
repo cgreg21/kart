@@ -143,3 +143,13 @@ func test_render_scale_caps_3d_height() -> void:
 	var script := load("res://core/render_scale.gd") as GDScript
 	check_near(script.scale_for(720), 1.0, 0.0001, "fenêtre 720p")
 	check_near(script.scale_for(1920) * 1920.0, 900.0, 0.01, "plein écran plafonné")
+
+
+## Défaut relevé en course : après un boost, relâcher les gaz laissait le kart à sa vitesse maximale.
+func test_releasing_throttle_after_boost_slows_down() -> void:
+	var stats := _stats()
+	for case: Array in [[0.0, 0.0], [0.9, stats.max_speed * 0.9], [1.0, stats.max_speed]]:
+		var speed := stats.max_speed * 1.3
+		for i: int in 120 * 8:
+			speed = stats.next_speed(speed, case[0], 0.0, 1.0, null, TICK)
+		check_near(speed, case[1], 0.1, "accélérateur à %.1f" % case[0])

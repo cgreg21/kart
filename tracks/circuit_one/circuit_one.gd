@@ -1,0 +1,55 @@
+class_name CircuitOne
+## Premier circuit de course : environ 1,6 km, large, avec tremplin, mur antigravité et vol plané.
+
+
+static func build(parent: Node3D) -> RibbonBuilder:
+	var track := lay_out()
+	track.build(parent)
+	var props := TrackProps.new(parent, track)
+	var pad := preload("res://resources/boosts/pad.tres") as BoostSpec
+	props.add_arch(track.samples[0])
+	props.add_ground(Vector3(140, 0, -30), Vector2(700, 800))
+	props.add_boost_pad("Départ", 0.7, -4.0, pad)
+	props.add_boost_pad("Relance", 0.4, 3.0, pad)
+	props.add_ramp("Traverse", 0.45, 0.0, 9.0, 10.0, 1.9)
+	props.add_boost_pad("Montée du mur", 0.5, 0.0, pad)
+	props.add_boost_pad("Envol", 0.3, 0.0, pad)
+	props.add_glide_gate("Envol", 0.8)
+	return track
+
+
+static func lay_out() -> RibbonBuilder:
+	var road := RibbonBuilder.Style.new()
+	road.width = 18.0
+	var elevated := RibbonBuilder.Style.new()
+	elevated.width = 18.0
+	elevated.shoulder = 0.0
+	var antigrav := RibbonBuilder.Style.new()
+	antigrav.surface_name = "antigravité"
+	antigrav.color = Color(0.24, 0.25, 0.42)
+	antigrav.width = 16.0
+	antigrav.shoulder = 0.0
+	antigrav.antigravity = true
+	antigrav.glow = 0.5
+
+	var track := RibbonBuilder.new(Vector3.ZERO)
+	track.straight("Départ", road, 200.0)
+	track.turn("Premier virage", road, 90.0, 50.0)
+	track.straight("Relance", road, 80.0)
+	track.turn("Épingle relevée", road, 180.0, 35.0, 14.0)
+	track.straight("Descente courte", road, 30.0)
+	track.turn("Esse gauche", road, -90.0, 35.0)
+	track.straight("Liaison", road, 50.0)
+	track.turn("Esse gauche 2", road, -90.0, 45.0)
+	track.straight("Traverse", road, 160.0)
+	track.turn("Virage du fond", road, 90.0, 50.0)
+	track.straight("Montée du mur", elevated, 50.0, 10.0)
+	track.straight("Mur, entrée", antigrav, 50.0, 0.0, 80.0)
+	track.straight("Mur, sortie", antigrav, 50.0, 0.0, 0.0)
+	track.turn("Virage suspendu", elevated, 90.0, 45.0)
+	track.straight("Envol", elevated, 45.0, 3.0)
+	track.gap(9.0, 13.0)
+	track.straight("Réception", road, 161.0)
+	track.turn("Dernier virage", road, 90.0, 60.0)
+	track.close_to_start("Ligne d'arrivée", road, 45.0)
+	return track

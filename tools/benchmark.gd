@@ -19,11 +19,15 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if OS.get_environment("BENCH_SCENE") == "race":
+		await _measure_race()
+		quit()
+		return
 	_lab = (load("res://tracks/physics_lab/physics_lab.tscn") as PackedScene).instantiate() as PhysicsLab
 	root.add_child(_lab)
 	_lab.set_autopilot(true)
-	_sun = _lab.get_node("Sun")
-	_environment = (_lab.get_node("Environment") as WorldEnvironment).environment
+	_sun = _lab.get_node("Daylight/Sun")
+	_environment = (_lab.get_node("Daylight/Environment") as WorldEnvironment).environment
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	await _measure("réglages actuels")
 	print("%s, fenêtre %s, échelle 3D %.2f" % [RenderingServer.get_current_rendering_method(), root.size, root.scaling_3d_scale])
@@ -55,8 +59,19 @@ func _run() -> void:
 	quit()
 
 
+## Douze karts groupés, vus depuis le dernier, juste après le départ.
+func _measure_race() -> void:
+	var race := (load("res://gameplay/race/race.tscn") as PackedScene).instantiate() as Race
+	race.with_player = false
+	root.add_child(race)
+	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
+	await create_timer(4.0).timeout
+	await _measure("course, 12 karts")
+
+
 func _measure(title: String) -> void:
-	_lab.go_to_section(_section)
+	if _lab:
+		_lab.go_to_section(_section)
 	await create_timer(WARMUP).timeout
 	var frames: Array[float] = []
 	var gpu := 0.0

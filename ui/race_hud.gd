@@ -1,0 +1,97 @@
+extends CanvasLayer
+## HUD de course : place, tour, chrono, vitesse, compte à rebours et résultats.
+
+@export var race: Race
+
+var _rank: Label
+var _lap: Label
+var _speed: Label
+var _center: Label
+var _results: Label
+var _charge := ProgressBar.new()
+var _charge_style := StyleBoxFlat.new()
+var _center_time: float = 0.0
+
+
+func _ready() -> void:
+	_rank = _label(64, Control.PRESET_BOTTOM_LEFT)
+	_lap = _label(24, Control.PRESET_TOP_LEFT)
+	_speed = _label(32, Control.PRESET_BOTTOM_RIGHT)
+	_center = _label(120, Control.PRESET_CENTER)
+	_results = _label(24, Control.PRESET_CENTER)
+	var panel := StyleBoxFlat.new()
+	panel.bg_color = Color(0.05, 0.07, 0.12, 0.8)
+	panel.set_corner_radius_all(12)
+	panel.set_content_margin_all(20)
+	_results.add_theme_stylebox_override("normal", panel)
+	_charge.show_percentage = false
+	_charge.custom_minimum_size = Vector2(260, 12)
+	_charge.add_theme_stylebox_override("fill", _charge_style)
+	add_child(_charge)
+	_charge.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 28)
+	# La course est prête avant son HUD ou après lui selon l'ordre des nœuds : on attend une image.
+	await get_tree().process_frame
+	race.manager.countdown_changed.connect(_on_countdown)
+	race.manager.racer_finished.connect(_on_racer_finished)
+
+
+func _process(delta: float) -> void:
+	if Input.is_action_just_pressed("pause"):
+		get_tree().paused = not get_tree().paused
+	var racer := race.viewed
+	var kart := racer.kart
+	_rank.text = "%d%s" % [racer.rank, "er" if racer.rank == 1 else "e"]
+	_lap.text = "Tour %d/%d   %s%s" % [clampi(racer.tracker.lap + 1, 1, race.manager.laps), race.manager.laps,
+		_time(racer.finish_time if racer.has_finished() else race.manager.time), "   PAUSE" if get_tree().paused else ""]
+	_speed.text = "%d km/h" % roundi(absf(kart.forward_speed) * 3.6)
+	_charge.visible = kart.drift.is_drifting()
+	_charge.max_value = kart.stats.charge_thresholds[-1]
+	_charge.value = kart.drift.charge
+	_charge_style.bg_color = KartVisuals.LEVEL_COLORS[kart.drift.level]
+	_center_time -= delta
+	_center.visible = _center_time > 0.0
+	_results.visible = race.manager.state == RaceManager.State.FINISHED
+	if _results.visible:
+		_results.text = _describe_results()
+
+
+func _on_countdown(number: int) -> void:
+	_center.text = str(number) if number > 0 else "PARTEZ !"
+	_center_time = 0.95
+
+
+func _on_racer_finished(racer: Racer) -> void:
+	if racer.is_player:
+		_center_time = 0.0
+
+
+func _describe_results() -> String:
+	var order := race.manager.racers.duplicate()
+	order.sort_custom(func(a: Racer, b: Racer) -> bool: return a.rank < b.rank)
+	var lines: PackedStringArray = ["ARRIVÉE", ""]
+	for racer: Racer in order:
+		lines.append("%2d  %-10s %s%s" % [racer.rank, racer.name,
+			_time(racer.finish_time) if racer.has_finished() else "en course", "  ◄" if racer.is_player else ""])
+	lines.append("\nEntrée ou A : recommencer")
+	return "\n".join(lines)
+
+
+func _time(seconds: float) -> String:
+	return "%d:%05.2f" % [int(seconds / 60.0), fmod(maxf(seconds, 0.0), 60.0)]
+
+
+func _label(size: int, preset: Control.LayoutPreset) -> Label:
+	var label := Label.new()
+	var font := SystemFont.new()
+	font.font_names = PackedStringArray(["JetBrains Mono", "DejaVu Sans Mono", "Consolas", "monospace"])
+	label.add_theme_font_override("font", font)
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+	label.add_theme_constant_override("outline_size", maxi(size / 5, 5))
+	add_child(label)
+	label.set_anchors_and_offsets_preset(preset, Control.PRESET_MODE_MINSIZE, 20)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH if preset == Control.PRESET_CENTER else \
+			Control.GROW_DIRECTION_BEGIN if preset == Control.PRESET_BOTTOM_RIGHT else Control.GROW_DIRECTION_END
+	label.grow_vertical = Control.GROW_DIRECTION_BOTH if preset == Control.PRESET_CENTER else \
+			Control.GROW_DIRECTION_END if preset == Control.PRESET_TOP_LEFT else Control.GROW_DIRECTION_BEGIN
+	return label

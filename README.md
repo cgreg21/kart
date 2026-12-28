@@ -5,7 +5,8 @@ Prototype de course de karts arcade sous Godot 4.8 (GDScript typé). Priorité a
 ## Lancer
 
 ```sh
-godot --path .          # jouer dans le Physics Lab
+godot --path .          # jouer dans le Physics Lab (F9 : basculer vers la course)
+godot --path . res://gameplay/race/race.tscn   # course directe, 3 tours contre 11 IA
 tools/test.sh           # tests headless, environ 10 s
 tools/test.sh test_lab  # un seul fichier
 FPS=30 tools/test.sh    # même physique, affichage simulé à 30 images/s

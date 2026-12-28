@@ -9,8 +9,8 @@
 | 5 | Calibration | Réglée au ressenti ; comparaison vidéo à faire. Vitesse et boosts gardés par défaut, sans choix explicite |
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision à faire |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
-| 8 | Système de course et IA | **Prochaine étape** |
-| 9 | Objets et gameplay avancé | À faire |
+| 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
+| 9 | Objets et gameplay avancé | **Prochaine étape** |
 | 10 | Assets définitifs | À faire |
 | 11 | Menus et interface | À faire |
 | 12 | Multijoueur et optimisation | À faire |
@@ -35,6 +35,7 @@ Séquences à 60 images/s, kart et statistiques connus :
 | 2026-12-28 | « Dérape trop » | Glisse en virage serré 46° → 33°, lacet neutre 48 → 40 °/s, adhérence en dérapage 5,5 → 8 /s |
 | 2026-12-28 | Dérapage validé (« ok ») | Inchangé |
 | 2026-12-28 | Essai des variantes : caméra « réactive », saut et freinage actuels | Cap 7,5 → 12 /s, verticale 7 → 10 /s, anticipation 4 → 7 /s |
+| 2026-12-28 | Défaut trouvé en course : après un boost, relâcher les gaz ne ralentissait pas le kart | `next_speed` vise la vitesse demandée |
 
 Saut, freinage et caméra : aucune mesure publiée n'a été trouvée ; on compare donc des variantes en roulant
 (`tools/calibration_panel.gd`). Réglages actuels relevés par `tests/test_calibration.gd` :
@@ -56,7 +57,7 @@ Au-delà, l'exploit réapparaît.
 
 ## Limites connues
 
-- Pas de demi-tour sur place, de départ accéléré, d'aspiration ni d'assistance à la direction.
+- Pas de demi-tour sur place ni d'assistance à la direction.
 - Pas d'interface pour reconfigurer les touches : passer par l'InputMap de l'éditeur.
-- Le pilote automatique valide la piste ; ce n'est pas une IA de course.
+- L'IA garde une voie fixe : elle n'esquive pas les autres karts et n'a pas de niveaux de difficulté.
 - Pas de son.

@@ -1,0 +1,71 @@
+class_name Race
+extends Node3D
+## Course sur le Circuit 1 : le joueur part dernier face à onze IA.
+
+const COLORS: Array[Color] = [Color(0.9, 0.16, 0.14), Color(0.15, 0.45, 0.9), Color(0.98, 0.78, 0.12), Color(0.2, 0.7, 0.3),
+	Color(0.62, 0.28, 0.85), Color(1.0, 0.5, 0.1), Color(0.95, 0.45, 0.7), Color(0.15, 0.75, 0.75),
+	Color(0.55, 0.35, 0.2), Color(0.85, 0.87, 0.9), Color(0.25, 0.27, 0.32), Color(0.65, 0.85, 0.2)]
+const NAMES: Array[String] = ["Joueur", "Azur", "Citron", "Menthe", "Prune", "Mandarine", "Rose", "Lagon", "Noisette", "Givre", "Ombre", "Pomme"]
+
+@export var kart_count: int = 12
+@export var laps: int = 3
+## Sans joueur, toutes les places sont tenues par l'IA (tests).
+@export var with_player: bool = true
+
+var builder: RibbonBuilder
+var manager := RaceManager.new()
+var camera_rig: RacingCameraRig
+var player_input := PlayerInput.new()
+## Participant suivi par la caméra et le HUD : le joueur, sinon le dernier de la grille.
+var viewed: Racer
+
+
+func _ready() -> void:
+	builder = CircuitOne.build(self)
+	manager.builder = builder
+	manager.laps = laps
+	add_child(manager)
+	add_child(player_input)
+	manager.prepare(_create_racers())
+	camera_rig = RacingCameraRig.new()
+	viewed = manager.racers[-1]
+	camera_rig.kart = viewed.kart
+	camera_rig.settings = preload("res://resources/camera/default.tres")
+	camera_rig.underwater = preload("res://resources/camera/underwater.tres")
+	add_child(camera_rig)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("debug_reset") and manager.state == RaceManager.State.RACING:
+		manager.respawn(manager.player())
+	elif event.is_action_pressed("ui_accept") and _can_restart():
+		get_tree().reload_current_scene()
+	elif event.is_action_pressed("debug_switch_scene"):
+		get_tree().change_scene_to_file("res://tracks/physics_lab/physics_lab.tscn")
+
+
+## Espace et A servent aussi à conduire : on laisse le temps de les relâcher.
+func _can_restart() -> bool:
+	return manager.state == RaceManager.State.FINISHED and manager.time - manager.player().finish_time > 2.5
+
+
+## Le joueur est créé en premier mais placé en dernier sur la grille.
+func _create_racers() -> Array[Racer]:
+	var racers: Array[Racer] = []
+	for i: int in kart_count:
+		var racer := Racer.new()
+		racer.name = NAMES[i % NAMES.size()]
+		racer.is_player = with_player and i == 0
+		racer.kart = (preload("res://gameplay/kart/kart.tscn") as PackedScene).instantiate() as KartController
+		var visuals := racer.kart.get_node("Visuals") as KartVisuals
+		visuals.body_color = COLORS[i % COLORS.size()]
+		visuals.suit_color = COLORS[(i + 4) % COLORS.size()]
+		racer.ai = AIController.new()
+		racer.kart.add_child(racer.ai)
+		racer.kart.command_source = player_input if racer.is_player else racer.ai
+		add_child(racer.kart)
+		if racer.is_player:
+			racers.append(racer)
+		else:
+			racers.insert(racers.size() - (1 if with_player else 0), racer)
+	return racers

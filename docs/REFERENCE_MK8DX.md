@@ -49,4 +49,6 @@ Deux interprétations sont des hypothèses :
 - **Plaque accélératrice** : 0,9 s, × 1,35.
 - **Vol plané** : vitesses de descente, effet de l'assiette et virage.
 - **Sous l'eau** : inertie, adhérence et gravité.
+- **Départ accéléré** : bornes d'appui (1,55 à 2,0 s), force et durée. Seul le repère « quand le 2 s'affiche » est documenté.
+- **Chocs entre karts, boost de collision antigravité et aspiration.**
 - **Toute la caméra.**

@@ -8,6 +8,7 @@ signal landed(impact_speed: float)
 signal wall_hit(impact_speed: float)
 signal trick_performed
 signal teleported
+signal bumped(other: KartController)
 
 const LAYER_TRACK := 1
 const LAYER_WALLS := 2
@@ -32,9 +33,14 @@ var lateral_speed: float = 0.0
 var acceleration: float = 0.0
 var yaw_rate: float = 0.0
 
+## Vrai sur la grille et après la course : les commandes sont lues mais ignorées.
+var locked: bool = false
+## Accélérateur réellement demandé, même verrouillé (départ accéléré).
+var held_throttle: float = 0.0
 ## Nombre de WaterZone qui contiennent le kart.
 var water_zones: int = 0
 
+var _stall: float = 0.0
 var _hop_lock: float = 0.0
 var _wall_slide: float = 0.0
 var _wall_contact: float = 0.0
@@ -62,6 +68,10 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if command_source:
 		command_source.fill(command, delta)
+	held_throttle = command.throttle
+	_stall = maxf(_stall - delta, 0.0)
+	if locked or _stall > 0.0:
+		command.from_array([0.0, 0.0, 0.0, 0.0])
 	var previous_speed := forward_speed
 	_wall_slide = maxf(_wall_slide - delta, 0.0)
 	_wall_contact = maxf(_wall_contact - delta, 0.0)
@@ -86,6 +96,7 @@ func teleport(target: Transform3D) -> void:
 	lateral_speed = 0.0
 	acceleration = 0.0
 	yaw_rate = 0.0
+	_stall = 0.0
 	_hop_lock = 0.0
 	_wall_slide = 0.0
 	_wall_contact = 0.0
@@ -116,6 +127,18 @@ func up() -> Vector3:
 ## Direction du nez du kart, glisse comprise.
 func chassis_forward() -> Vector3:
 	return forward().rotated(up(), -drift.slip_angle)
+
+
+## Moteur calé : les commandes sont ignorées pendant `duration`.
+func stall(duration: float) -> void:
+	_stall = duration
+
+
+## Choc avec un autre kart : change la vitesse et relâche brièvement l'adhérence.
+func bump(velocity_change: Vector3, other: KartController) -> void:
+	velocity += velocity_change
+	_wall_slide = stats.wall_slide_time
+	bumped.emit(other)
 
 
 func in_water() -> bool:

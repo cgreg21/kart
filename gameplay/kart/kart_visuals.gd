@@ -7,6 +7,7 @@ const LEVEL_COLORS: Array[Color] = [Color(0.8, 0.8, 0.8), Color(0.2, 0.55, 1.0),
 const WHEEL_RADIUS := 0.27
 
 @export var body_color: Color = Color(0.9, 0.16, 0.14)
+@export var suit_color: Color = Color(0.13, 0.42, 0.75)
 @export_range(0.0, 30.0, 0.5, "suffix:°") var lean_angle: float = 7.0
 @export_range(0.0, 0.3, 0.01, "suffix:m") var suspension_travel: float = 0.12
 
@@ -25,6 +26,8 @@ var _wing: Node3D
 var _wing_open: float = 0.0
 var _glide_pitch: float = 0.0
 var _bubbles: CPUParticles3D
+## Groupe mobile -> mesh en construction.
+var _parts: Dictionary[Node3D, SurfaceTool] = {}
 
 
 func _ready() -> void:
@@ -32,6 +35,7 @@ func _ready() -> void:
 	# Le corps parent est interpolé ; les décalages locaux sont recalculés à chaque image.
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_build()
+	_commit_parts()
 	if not _kart.is_node_ready():
 		await _kart.ready
 	_kart.landed.connect(func(speed: float) -> void: _suspension_speed -= minf(speed, 14.0) * 0.16)
@@ -114,9 +118,9 @@ func _on_teleported() -> void:
 func _build() -> void:
 	_chassis = Node3D.new()
 	add_child(_chassis)
-	var paint := _material(body_color, 0.35)
-	var dark := _material(Color(0.09, 0.09, 0.11), 0.6)
-	var cream := _material(Color(0.96, 0.92, 0.82), 0.5)
+	var paint := body_color
+	var dark := Color(0.09, 0.09, 0.11)
+	var cream := Color(0.96, 0.92, 0.82)
 	_box(_chassis, Vector3(0.78, 0.2, 1.5), Vector3(0, 0.3, 0.05), dark)
 	_box(_chassis, Vector3(0.62, 0.24, 0.75), Vector3(0, 0.4, -0.62), paint, deg_to_rad(-9.0))
 	_box(_chassis, Vector3(1.02, 0.09, 0.26), Vector3(0, 0.27, -1.02), cream)
@@ -131,7 +135,7 @@ func _build() -> void:
 	var suit := CapsuleMesh.new()
 	suit.radius = 0.24
 	suit.height = 0.72
-	_mesh(_chassis, suit, Vector3(0, 0.74, 0.18), _material(Color(0.13, 0.42, 0.75), 0.7))
+	_mesh(_chassis, suit, Vector3(0, 0.74, 0.18), suit_color)
 	var helmet := SphereMesh.new()
 	helmet.radius = 0.27
 	helmet.height = 0.52
@@ -149,7 +153,7 @@ func _build() -> void:
 			tyre.bottom_radius = WHEEL_RADIUS
 			tyre.height = 0.26
 			tyre.radial_segments = 20
-			_mesh(pivot, tyre, Vector3.ZERO, dark).rotation.z = PI / 2.0
+			_mesh(pivot, tyre, Vector3.ZERO, dark, Vector3(0, 0, PI / 2.0))
 			_box(pivot, Vector3(0.28, 0.09, 0.36), Vector3.ZERO, cream) # Rend la rotation visible.
 
 	_wing = Node3D.new()
@@ -167,7 +171,7 @@ func _build() -> void:
 		pipe.top_radius = 0.08
 		pipe.bottom_radius = 0.06
 		pipe.height = 0.34
-		_mesh(_chassis, pipe, Vector3(side * 0.24, 0.46, 0.88), dark).rotation.x = PI / 2.0
+		_mesh(_chassis, pipe, Vector3(side * 0.24, 0.46, 0.88), dark, Vector3(PI / 2.0, 0, 0))
 		_flames.append(_particles(_chassis, Vector3(side * 0.24, 0.46, 1.08), Vector3(0, 0.05, 1), 0.16, 26, 6.0, 0.16))
 		_sparks.append(_particles(self, Vector3(side * 0.62, 0.08, 0.86), Vector3(side * 0.5, 0.75, 1), 0.07, 22, 4.0, 0.3))
 
@@ -203,23 +207,35 @@ func _particles(parent: Node3D, at: Vector3, direction: Vector3, size: float, am
 	return particles
 
 
-func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material, pitch: float = 0.0) -> void:
+func _box(parent: Node3D, size: Vector3, at: Vector3, color: Color, pitch: float = 0.0) -> void:
 	var mesh := BoxMesh.new()
 	mesh.size = size
-	_mesh(parent, mesh, at, material).rotation.x = pitch
+	_mesh(parent, mesh, at, color, Vector3(pitch, 0, 0))
 
 
-func _mesh(parent: Node3D, mesh: Mesh, at: Vector3, material: Material) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.mesh = mesh
-	instance.material_override = material
-	instance.position = at
-	parent.add_child(instance)
-	return instance
+## Ajoute une primitive colorée au mesh unique de `parent`.
+func _mesh(parent: Node3D, mesh: PrimitiveMesh, at: Vector3, color: Color, turn: Vector3 = Vector3.ZERO) -> void:
+	if parent not in _parts:
+		_parts[parent] = SurfaceTool.new()
+	var arrays := mesh.get_mesh_arrays()
+	var colors := PackedColorArray()
+	colors.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	colors.fill(color)
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var colored := ArrayMesh.new()
+	colored.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_parts[parent].append_from(colored, 0, Transform3D(Basis.from_euler(turn), at))
 
 
-func _material(color: Color, roughness: float) -> StandardMaterial3D:
+## Un seul appel de rendu par groupe mobile : indispensable avec douze karts.
+func _commit_parts() -> void:
 	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = roughness
-	return material
+	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
+	material.roughness = 0.5
+	for parent: Node3D in _parts:
+		var instance := MeshInstance3D.new()
+		instance.mesh = _parts[parent].commit()
+		instance.material_override = material
+		parent.add_child(instance)
+	_parts.clear()

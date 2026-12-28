@@ -47,6 +47,7 @@ func _init() -> void:
 	_action("debug_variant_4", [_key(KEY_F7)])
 	_action("debug_record", [_key(KEY_F5)])
 	_action("debug_replay", [_key(KEY_F6)])
+	_action("debug_switch_scene", [_key(KEY_F9)])
 	_action("debug_autopilot", [_key(KEY_F8)])
 	quit(ProjectSettings.save())
 

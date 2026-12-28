@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://gameplay/race/race.gd" id="1"]
+[ext_resource type="PackedScene" path="res://tracks/daylight.tscn" id="2"]
+[ext_resource type="Script" path="res://ui/race_hud.gd" id="3"]
+
+[node name="Race" type="Node3D"]
+script = ExtResource("1")
+
+[node name="Daylight" parent="." instance=ExtResource("2")]
+
+[node name="HUD" type="CanvasLayer" parent="." node_paths=PackedStringArray("race")]
+process_mode = 3
+script = ExtResource("3")
+race = NodePath("..")

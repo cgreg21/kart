@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="BoostSpec" format=3]
+
+[ext_resource type="Script" path="res://gameplay/boost/boost_spec.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+kind = 0
+color = Color(1, 0.45, 0.1, 1)
+duration = 1.2
+speed_multiplier = 1.2
+acceleration_response = 9.0

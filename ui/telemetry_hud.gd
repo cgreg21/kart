@@ -46,7 +46,7 @@ func _process(_delta: float) -> void:
 		mode = "   ● REC"
 	elif lab.recorder.replaying:
 		mode = "   ▶ RELECTURE"
-	elif kart.command_source is AutoDriver:
+	elif kart.command_source is AIController:
 		mode = "   PILOTE AUTO"
 	_status.text = "%d km/h   %s\nTour %d   %.2f s   dernier %.2f s%s" % [
 		roundi(absf(kart.forward_speed) * 3.6), lab.tracker.segment_name(),
