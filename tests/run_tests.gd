@@ -22,7 +22,7 @@ func _run() -> void:
 			continue
 		for method: Dictionary in script.get_script_method_list():
 			var title := "%s.%s" % [file.get_basename(), method.name]
-			if not (method.name as String).begins_with("test_") or (filter != "" and not title.contains(filter)):
+			if not (method.name as String).begins_with("test_") or (filter != "" and not title.begins_with(filter)):
 				continue
 			var test := script.new() as TestCase
 			root.add_child(test)

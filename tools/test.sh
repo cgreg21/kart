@@ -10,7 +10,7 @@ for file in tests/test_*.gd; do
 	name=$(basename "$file" .gd)
 	[ "$name" = test_case ] && continue
 	case "$1" in ""|"$name"*) ;; *) continue ;; esac
-	( "$GODOT" --headless --path . --fixed-fps "${FPS:-120}" --script res://tests/run_tests.gd -- "${1:-$name}" >"$logs/$name" 2>&1
+	( "$GODOT" --headless --path . --fixed-fps "${FPS:-120}" --script res://tests/run_tests.gd -- "${1:-$name.}" >"$logs/$name" 2>&1
 	  echo $? >"$logs/$name.code" ) &
 done
 wait

@@ -17,6 +17,9 @@ func _run() -> void:
 	var lab := (load("res://tracks/physics_lab/physics_lab.tscn") as PackedScene).instantiate() as PhysicsLab
 	root.add_child(lab)
 	lab.set_autopilot(true)
+	# KART_CAMERA=1..3 : variante de caméra à photographier.
+	for i: int in int(OS.get_environment("KART_CAMERA")):
+		lab.calibration.cycle("caméra")
 	# Seules les images enregistrées sont rendues : indispensable en rendu logiciel.
 	RenderingServer.render_loop_enabled = false
 	for section: String in arguments.slice(2):

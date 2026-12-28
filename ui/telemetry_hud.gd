@@ -7,6 +7,7 @@ const HELP := "F1 télémétrie · R replacer · Page ↑/↓ section · F5 enre
 
 var _telemetry: Label
 var _status: Label
+var _variants: Label
 var _charge: ProgressBar
 var _charge_style := StyleBoxFlat.new()
 
@@ -21,6 +22,10 @@ func _ready() -> void:
 	help.text = HELP
 	help.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
 	help.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_variants = _label(Vector2.ZERO, 18)
+	_variants.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT, Control.PRESET_MODE_MINSIZE, 12)
+	_variants.offset_top += 24
+	_variants.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	_charge = ProgressBar.new()
 	_charge.show_percentage = false
 	_charge.custom_minimum_size = Vector2(260, 12)
@@ -46,6 +51,7 @@ func _process(_delta: float) -> void:
 	_status.text = "%d km/h   %s\nTour %d   %.2f s   dernier %.2f s%s" % [
 		roundi(absf(kart.forward_speed) * 3.6), lab.tracker.segment_name(),
 		lab.tracker.lap + 1, lab.tracker.lap_time, lab.tracker.last_lap_time, mode]
+	_variants.text = lab.calibration.describe()
 	_charge.visible = kart.drift.is_drifting()
 	_charge.max_value = kart.stats.charge_thresholds[-1]
 	_charge.value = kart.drift.charge

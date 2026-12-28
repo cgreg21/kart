@@ -11,6 +11,7 @@ const MAX_AIR_TIME := 4.0
 var builder: RibbonBuilder
 var tracker: RouteTracker
 var recorder: TelemetryRecorder
+var calibration: CalibrationPanel
 
 var _autopilot: AutoDriver
 var _player_input: CommandSource
@@ -31,6 +32,10 @@ func _ready() -> void:
 	recorder.kart = kart
 	recorder.camera_rig = camera_rig
 	add_child(recorder)
+	calibration = CalibrationPanel.new()
+	calibration.kart = kart
+	calibration.camera_rig = camera_rig
+	add_child(calibration)
 	go_to_section(0)
 
 
