@@ -35,6 +35,8 @@ func _ready() -> void:
 	await get_tree().process_frame
 	race.manager.countdown_changed.connect(_on_countdown)
 	race.manager.racer_finished.connect(_on_racer_finished)
+	if race.trial:
+		race.trial.lap_completed.connect(_on_lap_completed)
 
 
 func _process(delta: float) -> void:
@@ -43,6 +45,8 @@ func _process(delta: float) -> void:
 	var racer := race.viewed
 	var kart := racer.kart
 	_rank.text = "%d%s" % [racer.rank, "er" if racer.rank == 1 else "e"]
+	if race.trial:
+		_show_gap()
 	_lap.text = "Tour %d/%d   %s%s" % [clampi(racer.tracker.lap + 1, 1, race.manager.laps), race.manager.laps,
 		_time(racer.finish_time if racer.has_finished() else race.manager.time), "   PAUSE" if get_tree().paused else ""]
 	_speed.text = "%d km/h" % roundi(absf(kart.forward_speed) * 3.6)
@@ -58,11 +62,30 @@ func _process(delta: float) -> void:
 		_results.text = _describe_results()
 
 
+## Contre la montre, l'écart avec le fantôme remplace la place.
+func _show_gap() -> void:
+	var known := race.trial.best != null and race.manager.time > 1.0
+	_rank.text = "%+.1f s" % race.trial.gap if known else ""
+	_rank.modulate = Color(0.45, 1.0, 0.55) if race.trial.gap <= 0.0 else Color(1.0, 0.55, 0.45)
+
+
+func _on_lap_completed(number: int, time: float) -> void:
+	if number < race.manager.laps:
+		_center.text = _time(time)
+		_center_time = 1.5
+
+
 ## Objet prêt en couleur, puis l'objet en réserve.
 func _show_items(items: ItemController) -> void:
 	var texts: PackedStringArray = []
-	for kind: ItemCatalog.Kind in items.held:
-		texts.append("[ %s ]" % ItemCatalog.NAMES[kind].to_upper())
+	var first := 0
+	while first < items.held.size():
+		var kind := items.held[first]
+		var same := 1
+		while first + same < items.held.size() and items.held[first + same] == kind:
+			same += 1
+		texts.append("[ %s%s ]" % [ItemCatalog.NAMES[kind].to_upper(), " ×%d" % same if same > 1 else ""])
+		first += same
 	if items.roulette > 0.0:
 		var shown := int(items.roulette * 12.0) % ItemCatalog.NAMES.size()
 		texts.append("[ %s… ]" % ItemCatalog.NAMES[shown])
@@ -81,12 +104,26 @@ func _on_racer_finished(racer: Racer) -> void:
 
 
 func _describe_results() -> String:
+	if race.trial:
+		return _describe_trial()
 	var order := race.manager.racers.duplicate()
 	order.sort_custom(func(a: Racer, b: Racer) -> bool: return a.rank < b.rank)
 	var lines: PackedStringArray = ["ARRIVÉE", ""]
 	for racer: Racer in order:
 		lines.append("%2d  %-10s %s%s" % [racer.rank, racer.name,
 			_time(racer.finish_time) if racer.has_finished() else "en course", "  ◄" if racer.is_player else ""])
+	lines.append("\nEntrée ou A : recommencer")
+	return "\n".join(lines)
+
+
+func _describe_trial() -> String:
+	var trial := race.trial
+	var lines: PackedStringArray = ["NOUVEAU RECORD !" if trial.new_record else "ARRIVÉE", "", "Temps    %s" % _time(trial.run.time)]
+	if trial.best:
+		lines.append("Ancien   %s  (%+.2f s)" % [_time(trial.best.time), trial.gap] if trial.new_record else \
+				"Record   %s  (%+.2f s)" % [_time(trial.best.time), trial.gap])
+	for i: int in trial.run.lap_times.size():
+		lines.append("Tour %d   %s" % [i + 1, _time(trial.run.lap_times[i])])
 	lines.append("\nEntrée ou A : recommencer")
 	return "\n".join(lines)
 

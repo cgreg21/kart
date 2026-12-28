@@ -11,7 +11,11 @@ const WHEEL_RADIUS := 0.27
 @export_range(0.0, 30.0, 0.5, "suffix:°") var lean_angle: float = 7.0
 @export_range(0.0, 0.3, 0.01, "suffix:m") var suspension_travel: float = 0.12
 
+## Aspect fantôme : matière transparente, sans ombre. À régler avant l'ajout à la scène.
+var translucent: bool = false
+
 var _kart: KartController
+var _paint := StandardMaterial3D.new()
 var _chassis: Node3D
 var _wheels: Array[Node3D] = []
 var _sparks: Array[CPUParticles3D] = []
@@ -98,6 +102,10 @@ func _process(delta: float) -> void:
 
 	for spark: CPUParticles3D in _sparks:
 		spark.emitting = drift.is_drifting() and _kart.grounded
+
+
+func set_opacity(alpha: float) -> void:
+	_paint.albedo_color.a = alpha
 
 
 func _on_level_changed(level: int) -> void:
@@ -259,13 +267,18 @@ func _mesh(parent: Node3D, mesh: PrimitiveMesh, at: Vector3, color: Color, turn:
 
 ## Un seul appel de rendu par groupe mobile : indispensable avec douze karts.
 func _commit_parts() -> void:
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.vertex_color_is_srgb = true
-	material.roughness = 0.5
+	_paint.vertex_color_use_as_albedo = true
+	_paint.vertex_color_is_srgb = true
+	_paint.roughness = 0.5
+	if translucent:
+		_paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_paint.emission_enabled = true # Les parties sombres resteraient invisibles sur le bitume.
+		_paint.emission = Color(0.2, 0.45, 0.75)
 	for parent: Node3D in _parts:
 		var instance := MeshInstance3D.new()
 		instance.mesh = _parts[parent].commit()
-		instance.material_override = material
+		instance.material_override = _paint
+		if translucent:
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(instance)
 	_parts.clear()

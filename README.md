@@ -5,8 +5,9 @@ Prototype de course de karts arcade sous Godot 4.8 (GDScript typé). Priorité a
 ## Lancer
 
 ```sh
-godot --path .          # jouer dans le Physics Lab (F9 : basculer vers la course)
-godot --path . res://gameplay/race/race.tscn   # course directe, 3 tours contre 11 IA
+godot --path .          # jouer dans le Physics Lab (F9 : passer à la course, puis au contre-la-montre)
+godot --path . res://gameplay/race/race.tscn         # course directe, 3 tours contre 11 IA
+godot --path . res://gameplay/race/time_trial.tscn   # contre-la-montre avec fantôme
 tools/test.sh           # tests headless, environ 35 s
 tools/test.sh test_lab  # un seul fichier
 FPS=30 tools/test.sh    # même physique, affichage simulé à 30 images/s
@@ -26,7 +27,7 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Utiliser l'objet | E | LB ou LT |
 | Regarder derrière ; maintenu, lance le Palet vers l'arrière | C | Y |
 | Pause | Échap | Start |
-| Replacer le kart | R | Back |
+| Replacer le kart ; recommencer en contre-la-montre | R | Back |
 | Section suivante, précédente | Page ↓, Page ↑ | Croix ↑, ↓ |
 
 Développement : F1 télémétrie, F2, F3, F4, F7 variantes de vitesse, boost, caméra et accélération, F5 enregistrer, F6 rejouer, F8 pilote automatique.
@@ -45,6 +46,11 @@ Une boîte donne un objet tiré selon la place ; on peut en porter deux.
 | Onde | Fait déraper les karts à moins de 10 m, détruit pièges et projectiles |
 
 Chaque course jouée ajoute une ligne à `user://results.jsonl` (place, temps, chocs reçus, images/s). Rien n'est envoyé.
+
+## Contre-la-montre
+
+Trois tours seul, avec trois Turbines et sans boîtes. Le meilleur trajet est gardé dans `user://ghosts` et rejoué en fantôme
+au prochain essai ; l'écart en secondes s'affiche en bas à gauche. Supprimer le fichier efface le record.
 
 ## Documentation
 

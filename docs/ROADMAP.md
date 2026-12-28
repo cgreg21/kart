@@ -10,7 +10,7 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Objets : première version, six objets. Reste : contre-la-montre, fantômes, Grand Prix, personnalisation |
+| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme. Reste : Grand Prix, personnalisation |
 | 10 | Assets définitifs | À faire |
 | 11 | Menus et interface | À faire |
 | 12 | Multijoueur et optimisation | À faire |
@@ -74,5 +74,7 @@ Les boîtes reviennent en 1,5 s : à 4 s, le peloton les vidait avant le passage
 - Pas de demi-tour sur place ni d'assistance à la direction.
 - Pas d'interface pour reconfigurer les touches : passer par l'InputMap de l'éditeur.
 - L'IA garde une voie fixe : elle n'esquive pas les autres karts et n'a pas de niveaux de difficulté.
+- Un record de contre-la-montre reste valable après un changement de réglages, même si la conduite est devenue plus rapide.
+- Le fantôme ne montre ni étincelles ni flammes.
 - L'IA ne vise pas les boîtes et n'évite pas les pièges.
 - Pas de son.

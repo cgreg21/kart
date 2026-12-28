@@ -1,6 +1,6 @@
 class_name Race
 extends Node3D
-## Course sur le Circuit 1 : le joueur part dernier face à onze IA.
+## Course sur le Circuit 1 : le joueur part dernier face à onze IA, ou roule seul contre la montre.
 
 const COLORS: Array[Color] = [Color(0.9, 0.16, 0.14), Color(0.15, 0.45, 0.9), Color(0.98, 0.78, 0.12), Color(0.2, 0.7, 0.3),
 	Color(0.62, 0.28, 0.85), Color(1.0, 0.5, 0.1), Color(0.95, 0.45, 0.7), Color(0.15, 0.75, 0.75),
@@ -15,6 +15,8 @@ const RESULTS_PATH := "user://results.jsonl"
 @export var with_player: bool = true
 ## 0 : tirages différents à chaque course.
 @export var random_seed: int = 0
+@export var time_trial: bool = false
+@export var ghost_path: String = "user://ghosts/circuit_one.ghost"
 
 var builder: RibbonBuilder
 var manager := RaceManager.new()
@@ -22,13 +24,15 @@ var camera_rig: RacingCameraRig
 var player_input := PlayerInput.new()
 ## Participant suivi par la caméra et le HUD : le joueur, sinon le dernier de la grille.
 var viewed: Racer
+## Null hors contre-la-montre.
+var trial: TimeTrial
 
 ## Nombre de fois où le joueur a été touché.
 var _hits: int = 0
 
 
 func _ready() -> void:
-	builder = CircuitOne.build(self)
+	builder = CircuitOne.build(self, not time_trial)
 	manager.builder = builder
 	manager.laps = laps
 	add_child(manager)
@@ -40,6 +44,10 @@ func _ready() -> void:
 	camera_rig.settings = preload("res://resources/camera/default.tres")
 	camera_rig.underwater = preload("res://resources/camera/underwater.tres")
 	add_child(camera_rig)
+	if time_trial:
+		trial = TimeTrial.new()
+		trial.race = self
+		add_child(trial)
 	if with_player:
 		viewed.kart.spun_out.connect(func() -> void: _hits += 1)
 		manager.racer_finished.connect(func(racer: Racer) -> void:
@@ -59,19 +67,22 @@ func _save_result() -> void:
 		return
 	var file := FileAccess.open(RESULTS_PATH, FileAccess.READ_WRITE if FileAccess.file_exists(RESULTS_PATH) else FileAccess.WRITE)
 	file.seek_end()
-	file.store_line(JSON.stringify({"date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
+	file.store_line(JSON.stringify({"mode": "contre-la-montre" if time_trial else "course", "date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
 		"rank": viewed.rank, "lap": viewed.tracker.lap + 1, "time": snappedf(manager.time, 0.01),
 		"best_time": snappedf(manager.racers.map(func(r: Racer) -> float: return r.finish_time if r.has_finished() else INF).min(), 0.01) if viewed.has_finished() else null,
 		"hits": _hits, "respawns": viewed.respawns, "fps": Engine.get_frames_per_second()}))
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("debug_reset") and manager.state == RaceManager.State.RACING:
+	if time_trial and event.is_action_pressed("debug_reset"):
+		get_tree().reload_current_scene() # Contre la montre, on recommence plutôt que de se replacer.
+	elif event.is_action_pressed("debug_reset") and manager.state == RaceManager.State.RACING:
 		manager.respawn(manager.player())
 	elif event.is_action_pressed("ui_accept") and _can_restart():
 		get_tree().reload_current_scene()
 	elif event.is_action_pressed("debug_switch_scene"):
-		get_tree().change_scene_to_file("res://tracks/physics_lab/physics_lab.tscn")
+		get_tree().change_scene_to_file(
+				"res://tracks/physics_lab/physics_lab.tscn" if time_trial else "res://gameplay/race/time_trial.tscn")
 
 
 ## Espace et A servent aussi à conduire : on laisse le temps de les relâcher.
