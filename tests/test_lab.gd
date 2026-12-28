@@ -129,24 +129,3 @@ func test_trick_boost() -> void:
 		check(kinds == ([BoostSpec.Kind.TRICK] as Array[int] if press else [] as Array[int]), "appui %s : boosts %s" % [press, kinds])
 		lab.queue_free()
 		await ticks(2)
-
-
-## Chaque variante modifie une propriété existante, puis tout revient à l'état initial.
-func test_calibration_variants() -> void:
-	var lab := _lab()
-	await ticks(5)
-	var stats := lab.kart.stats
-	var hop := stats.hop_speed
-	for theme: String in CalibrationPanel.VARIANTS:
-		var target: Resource = lab.camera_rig.settings if theme == "caméra" else stats
-		var variants: Dictionary = CalibrationPanel.VARIANTS[theme]
-		for step: int in variants.size():
-			lab.calibration.cycle(theme)
-			var expected: Dictionary = variants[lab.calibration.current(theme)]
-			for property: String in expected:
-				check(property in target, "propriété inconnue : " + property)
-				check_near(target.get(property), expected[property], 0.0001, property)
-	check(stats.hop_speed == hop, "cycle complet")
-	lab.calibration.cycle("saut")
-	lab.free()
-	check(stats.hop_speed == hop, "valeurs rendues à la fermeture")

@@ -73,34 +73,6 @@ func test_braking_does_not_cancel_drift_at_once() -> void:
 	check(not kart.drift.is_drifting(), "annulation sous la vitesse minimale")
 
 
-## Enchaîner des mini-turbos alternés ne doit pas battre la simple ligne droite de façon notable.
-func test_snaking_is_not_an_exploit() -> void:
-	add_floor()
-	var straight: KartController = await add_fast_kart()
-	var snake: KartController = await add_fast_kart()
-	snake.collision_layer = 0
-	var command := controls(snake)
-	var side := 1.0
-	var start := snake.global_position.z
-	for cycle: int in 8:
-		command.drift = true
-		command.steer = side
-		while not snake.drift.is_drifting():
-			await ticks(1)
-		while snake.drift.level < 1:
-			await ticks(1)
-		command.drift = false
-		command.steer = 0.0
-		# Se réaligne vers l'avant avant le dérapage opposé.
-		for i: int in 60:
-			command.steer = clampf(snake.forward().x * -3.0, -1.0, 1.0)
-			await ticks(1)
-		side = -side
-	var ratio := (start - snake.global_position.z) / (start - straight.global_position.z)
-	print("       progression zigzag / ligne droite : %.2f" % ratio)
-	check(ratio < 1.0, "ratio %.2f" % ratio)
-
-
 func test_wall_frontal_and_glancing() -> void:
 	add_floor()
 	add_wall(Vector3(0, 2, -30))

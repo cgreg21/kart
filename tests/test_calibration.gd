@@ -63,3 +63,23 @@ func test_camera_framing() -> void:
 func _screen_height(rig: RacingCameraRig, point: Vector3) -> float:
 	var local := rig.global_transform.affine_inverse() * point
 	return 0.5 + 0.5 * local.y / (-local.z * tan(deg_to_rad(rig.camera.fov / 2.0)))
+
+
+## Distance gagnée par chaque boost sur un kart resté à vitesse normale.
+func test_boost_gain() -> void:
+	add_floor()
+	var stats := load("res://resources/kart_stats/default.tres") as KartStats
+	for spec: BoostSpec in stats.mini_turbos + ([stats.trick_boost, load("res://resources/boosts/pad.tres")] as Array[BoostSpec]):
+		var kart: KartController = await add_fast_kart()
+		var start := kart.global_position
+		kart.boost.trigger(spec)
+		var top := 0.0
+		for i: int in 600:
+			await ticks(1)
+			top = maxf(top, kart.forward_speed)
+		var gain := start.distance_to(kart.global_position) - stats.max_speed * 5.0
+		print("       boost %-10s %.2f s x%.2f : pointe %.1f m/s, gain %.1f m" % [
+			BoostSpec.Kind.keys()[spec.kind], spec.duration, spec.speed_multiplier, top, gain])
+		check(gain > 0.5 and gain < 30.0, "gain %.1f m" % gain)
+		kart.queue_free()
+		await ticks(2)

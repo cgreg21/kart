@@ -26,7 +26,7 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Replacer le kart | R | Back |
 | Section suivante, précédente | Page ↓, Page ↑ | Croix ↑, ↓ |
 
-Développement : F1 télémétrie, F2 à F4 variantes de saut, freinage et caméra, F5 enregistrer, F6 rejouer, F8 pilote automatique.
+Développement : F1 télémétrie, F2, F3, F4, F7 variantes de vitesse, boost, caméra et accélération, F5 enregistrer, F6 rejouer, F8 pilote automatique.
 L'action `use_item` est déjà mappée mais n'a pas encore d'effet.
 
 ## Documentation

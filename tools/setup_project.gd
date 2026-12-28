@@ -41,6 +41,7 @@ func _init() -> void:
 	_action("debug_variant_1", [_key(KEY_F2)])
 	_action("debug_variant_2", [_key(KEY_F3)])
 	_action("debug_variant_3", [_key(KEY_F4)])
+	_action("debug_variant_4", [_key(KEY_F7)])
 	_action("debug_record", [_key(KEY_F5)])
 	_action("debug_replay", [_key(KEY_F6)])
 	_action("debug_autopilot", [_key(KEY_F8)])

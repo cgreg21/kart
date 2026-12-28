@@ -38,9 +38,22 @@ Séquences à 60 images/s, kart et statistiques connus :
 | 2026-12-28 | Essai des variantes : caméra « réactive », saut et freinage actuels | Cap 7,5 → 12 /s, verticale 7 → 10 /s, anticipation 4 → 7 /s |
 
 Saut, freinage et caméra : aucune mesure publiée n'a été trouvée ; on compare donc des variantes en roulant
-(`tools/calibration_panel.gd`, F2 à F4). Réglages actuels relevés par `tests/test_calibration.gd` :
+(`tools/calibration_panel.gd`). Réglages actuels relevés par `tests/test_calibration.gd` :
 saut de 14 images à 60 Hz et 0,27 m, arrêt freiné en 0,89 s et 13 m, roue libre 3,5 s,
 kart sur 22 % de la hauteur d'écran, horizon à 61 %, FOV de 67° (79° en boost).
+
+En cours : vitesse (F2), boosts (F3) et accélération (F7). Repères documentés pour les mini-turbos : × 1,08 à × 1,15.
+
+| Réglage actuel | Vitesse de pointe | Distance gagnée |
+|---|---|---|
+| Bleu | 31,9 m/s | 3,1 m |
+| Orange | 31,9 m/s | 6,0 m |
+| Violet | 31,9 m/s | 8,8 m |
+| Figure aérienne | 39,2 m/s | 10,1 m |
+| Plaque | 39,2 m/s | 14,9 m |
+
+Limite à respecter : avec un mini-turbo bleu à × 1,22, enchaîner les zigzags atteint 0,99 fois la ligne droite.
+Au-delà, l'exploit réapparaît.
 
 ## Limites connues
 
