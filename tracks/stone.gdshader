@@ -6,6 +6,13 @@ uniform vec3 base_color : source_color = vec3(0.72, 0.68, 0.6);
 uniform float masonry = 1.0;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+varying vec3 world;
+
+#include "res://tracks/caustics.gdshaderinc"
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 void fragment() {
 	vec2 cell = UV / vec2(1.7, 0.85);
@@ -20,4 +27,5 @@ void fragment() {
 	ALBEDO = color * (1.0 - 0.4 * joint * masonry * step(max(soft.x, soft.y), 0.6));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
+	if (world.y < WATER_LEVEL) EMISSION = caustics(noise, world, TIME) * 0.7;
 }

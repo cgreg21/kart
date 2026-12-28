@@ -4,7 +4,7 @@ extends Area3D
 
 
 func _ready() -> void:
-	collision_layer = 0
+	collision_layer = KartController.LAYER_WATER # Lu par la caméra.
 	collision_mask = KartController.LAYER_KARTS
 	body_entered.connect(_count.bind(1))
 	body_exited.connect(_count.bind(-1))

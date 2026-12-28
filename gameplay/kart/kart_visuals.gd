@@ -5,6 +5,10 @@ extends Node3D
 
 const LEVEL_COLORS: Array[Color] = [Color(0.8, 0.8, 0.8), Color(0.2, 0.55, 1.0), Color(1.0, 0.5, 0.05), Color(0.75, 0.2, 1.0)]
 
+## Mesurés sur vidéo : culbute de 32 images, aile presque verticale en virage soutenu.
+const TUMBLE_TIME := 0.55
+const GLIDE_BANK := deg_to_rad(65.0)
+
 ## Indice dans KartCatalog. À régler avant l'ajout à la scène.
 @export var model: int = 0
 @export var body_color: Color = Color(0.9, 0.16, 0.14)
@@ -30,6 +34,7 @@ var _trick: float = 0.0
 var _wing: Node3D
 var _wing_open: float = 0.0
 var _glide_pitch: float = 0.0
+var _glide_bank: float = 0.0
 var _shield: MeshInstance3D
 var _contact: MeshInstance3D
 var _spin_out: float = 0.0
@@ -60,7 +65,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var drift := _kart.drift
 	_spin_out = move_toward(_spin_out, 0.0, delta / _kart.stats.hit_spin_time)
-	rotation.y = -drift.slip_angle + smoothstep(0.0, 1.0, _spin_out) * TAU * 2.0
+	_place(-drift.slip_angle)
 	_wave_time = move_toward(_wave_time, 0.0, delta / 0.4)
 	_wave.visible = _wave_time > 0.0
 	_wave.scale = Vector3.ONE * lerpf(ItemController.WAVE_RADIUS, 0.5, _wave_time)
@@ -80,13 +85,14 @@ func _process(delta: float) -> void:
 			smoothstep(0.0, 1.0, _trick) * TAU,
 			_lean * deg_to_rad(lean_angle))
 
-	var gliding := _kart.glide.active
+	var gliding := _kart.glide.is_open()
 	_wing_open = KartMath.damp(_wing_open, 1.0 if gliding else 0.0, 12.0, delta)
 	_wing.visible = _wing_open > 0.02
 	_wing.scale = Vector3(maxf(_wing_open, 0.01), 1.0, lerpf(0.4, 1.0, _wing_open))
 	_glide_pitch = KartMath.damp(_glide_pitch, _kart.command.pitch if gliding else 0.0, 6.0, delta)
 	_chassis.rotation.x += deg_to_rad(14.0) * _glide_pitch
-	_chassis.rotation.z -= _kart.command.steer * _wing_open * deg_to_rad(16.0)
+	_glide_bank = KartMath.damp(_glide_bank, _kart.command.steer if gliding else 0.0, 2.5, delta)
+	_chassis.rotation.z -= _glide_bank * GLIDE_BANK
 	_contact.visible = _kart.grounded and not translucent
 
 	_wheel_fold = KartMath.damp(_wheel_fold, 1.0 if _kart.gravity.antigravity else 0.0, 9.0, delta)
@@ -97,6 +103,16 @@ func _process(delta: float) -> void:
 		var steering := Basis(Vector3.UP, steer if i < 2 else 0.0)
 		var fold := Basis(Vector3.BACK, side * _wheel_fold * PI / 2.0)
 		_wheels[i].basis = steering * fold * Basis(Vector3.RIGHT, -fmod(_rolled / _wheel_radii[i], TAU))
+
+
+## Angle de glisse et, touché par un objet, une culbute : le kart retombe puis reste immobile.
+func _place(yaw: float) -> void:
+	var t := clampf((1.0 - _spin_out) * _kart.stats.hit_spin_time / TUMBLE_TIME, 0.0, 1.0)
+	var flipping := _spin_out > 0.0 and t < 1.0
+	var center := Vector3(0, 0.6, 0)
+	var turn := Basis(Vector3.RIGHT, smoothstep(0.0, 1.0, t) * TAU if flipping else 0.0)
+	basis = Basis(Vector3.UP, yaw) * turn
+	position = center - basis * center + Vector3.UP * (sin(t * PI) * 1.3 if flipping else 0.0)
 
 
 func set_opacity(alpha: float) -> void:

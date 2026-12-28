@@ -2,6 +2,13 @@ class_name TrackProps
 extends RefCounted
 ## Pose des accessoires sur un tracé : plaques, tremplins, obstacles, eau, portiques, terrain.
 
+## Couleurs d'un panneau : bas, haut, chevrons.
+const BLUE: Array[Color] = [Color(0.02, 0.1, 0.55), Color(0.1, 0.75, 1.0), Color(0.95, 1.0, 1.0)]
+const CYAN: Array[Color] = [Color(0.0, 0.25, 0.5), Color(0.1, 0.95, 0.9), Color(0.3, 0.55, 1.0)]
+const ORANGE: Array[Color] = [Color(0.75, 0.06, 0.02), Color(1.0, 0.62, 0.05), Color(1.0, 0.95, 0.6)]
+## Longueur d'un panneau, en échantillons.
+const PANEL := 3
+
 var _parent: Node3D
 var _builder: RibbonBuilder
 
@@ -33,6 +40,44 @@ func add_boost_pad(section: String, along: float, side: float, spec: BoostSpec) 
 	pad.add_child(_solid(frame))
 	pad.transform = spot(section, along, side)
 	_parent.add_child(pad)
+
+
+## Panneau lumineux en travers de la route, au bout d'une section : tremplin ou envol. Visuel seulement.
+func add_panel(section: String, colors: Array[Color]) -> void:
+	_panel(_builder.segment_named(section).last - PANEL, colors)
+
+
+## Panneau à chaque entrée de zone antigravité.
+func add_antigravity_panels() -> void:
+	for i: int in range(1, _builder.segments.size()):
+		if _builder.segments[i].style.antigravity and not _builder.segments[i - 1].style.antigravity:
+			_panel(_builder.segments[i].first, CYAN)
+
+
+func _panel(first: int, colors: Array[Color]) -> void:
+	var half := _builder.segments[0].style.width / 2.0
+	for segment: RibbonBuilder.Segment in _builder.segments:
+		if first >= segment.first and first <= segment.last:
+			half = segment.style.width / 2.0 - 0.1
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	for i: int in PANEL + 1:
+		var sample := _builder.samples[first + i]
+		for side: float in [-1.0, 1.0]:
+			tool.set_normal(sample.basis.y)
+			tool.set_uv(Vector2(side * half, i * RibbonBuilder.STEP))
+			tool.add_vertex(sample * Vector3(side * half, 0.05, 0))
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://tracks/panel.gdshader")
+	material.set_shader_parameter("half_width", half)
+	material.set_shader_parameter("depth", PANEL * RibbonBuilder.STEP)
+	for i: int in 3:
+		material.set_shader_parameter(["low_color", "high_color", "mark_color"][i], colors[i])
+	var instance := MeshInstance3D.new()
+	instance.mesh = tool.commit()
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_parent.add_child(instance)
 
 
 func add_glide_gate(section: String, along: float) -> void:

@@ -6,7 +6,7 @@
 | 2 | Conduite normale | Première version, à calibrer |
 | 3 | Dérapages et mini-turbos | Première version, à calibrer |
 | 4 | Caméra dynamique | Première version, à calibrer |
-| 5 | Calibration | Réglée au ressenti ; comparaison vidéo à faire. Vitesse et boosts gardés par défaut, sans choix explicite |
+| 5 | Calibration | Chocs, vol, départ et cadrage calés sur vidéo ; le reste réglé au ressenti. Murs et virages à mesurer |
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
@@ -16,7 +16,9 @@
 | 12 | Multijoueur et optimisation | À faire |
 
 
-## Phase 5 : à mesurer sur vidéo
+## Phase 5 : reste à mesurer sur vidéo
+
+Déjà relevé : [REFERENCE_MK8DX.md](REFERENCE_MK8DX.md), « Valeurs mesurées ».
 
 Séquences à 60 images/s, kart et statistiques connus :
 
@@ -25,7 +27,8 @@ Séquences à 60 images/s, kart et statistiques connus :
 3. Demi-tour en dérapage serré, neutre et large : durée et rayon en longueurs de kart.
 4. Angle entre le nez et la trajectoire dans ces trois cas.
 5. Retour à la vitesse normale après un boost.
-6. Cadrage : hauteur du kart à l'écran, position de l'horizon, élargissement pendant un boost.
+6. Choc de face et en biais contre un mur : vitesse gardée, angle de sortie, durée. Aucun extrait public trouvé ;
+   de courts enregistrements faits sur console conviendraient.
 
 ## Journal de calibration
 
@@ -36,11 +39,12 @@ Séquences à 60 images/s, kart et statistiques connus :
 | 2026-12-28 | Dérapage validé (« ok ») | Inchangé |
 | 2026-12-28 | Essai des variantes : caméra « réactive », saut et freinage actuels | Cap 7,5 → 12 /s, verticale 7 → 10 /s, anticipation 4 → 7 /s |
 | 2026-12-28 | Défaut trouvé en course : après un boost, relâcher les gaz ne ralentissait pas le kart | `next_speed` vise la vitesse demandée |
+| 2026-12-28 | Comparaison avec des vidéos | Choc : arrêt net de 1,5 s (1,0 s et 35 % de vitesse avant) ; aile ouverte après 0,55 s ; départ parfait 1,2 → 1,75 s ; contacts plus vifs ; caméra plus haute, sans zoom de vitesse |
 
-Saut, freinage et caméra : aucune mesure publiée n'a été trouvée ; on compare donc des variantes en roulant
+Saut et freinage : aucune mesure publiée n'a été trouvée ; on compare donc des variantes en roulant
 (`tools/calibration_panel.gd`). Réglages actuels relevés par `tests/test_calibration.gd` :
 saut de 14 images à 60 Hz et 0,27 m, arrêt freiné en 0,89 s et 13 m, roue libre 3,5 s,
-kart sur 22 % de la hauteur d'écran, horizon à 61 %, FOV de 67° (79° en boost).
+kart sur 22 % de la hauteur d'écran, horizon à 65 % du bas, FOV de 62° (69° en gros boost).
 
 Variantes disponibles : vitesse (F2), boosts (F3) et accélération (F7). Repères documentés pour les mini-turbos : × 1,08 à × 1,15.
 
@@ -56,6 +60,8 @@ Limite à respecter : avec un mini-turbo bleu à × 1,22, enchaîner les zigzags
 Au-delà, l'exploit réapparaît.
 
 ## Équilibre des objets
+
+Mesures prises quand un choc durait 1,0 s et gardait 35 % de la vitesse ; il coûte maintenant plus de temps.
 
 Quatre courses simulées de 3 tours (graines 1 à 4), joueur remplacé par l'IA et sans départ accéléré :
 
@@ -84,6 +90,8 @@ Aucune réapparition. Avant l'ajout des niveaux, les adversaires roulaient à 10
 
 Mesures prises avant l'allongement des circuits (sauts, boucles, vrilles). Contrôle sur les nouveaux tracés, une course par circuit et par niveau,
 pilote à 100 % : 4e et 1er en Normal, 8e et 10e en Difficile, aucune réapparition. L'ordre de grandeur tient ; un tour dure 72 à 75 s.
+Nouveau contrôle après l'allongement des chocs à 1,5 s, mêmes quatre courses : 9e et 1er en Normal, 8e et 10e en Difficile, 17 à 25 chocs par course
+pour 12 karts, aucune réapparition. Quatre courses ne suffisent pas à mesurer l'effet exact sur la difficulté.
 
 ## Équilibre des karts
 

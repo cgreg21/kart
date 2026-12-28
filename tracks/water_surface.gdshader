@@ -16,6 +16,12 @@ void fragment() {
 	float glint = smoothstep(1.1, 1.2, a + b);
 	ALBEDO = water_color * (0.85 + 0.4 * a) + glint * 0.2;
 	ALPHA = 0.6 + 0.12 * glint;
+	if (!FRONT_FACING) { // Vue d'en dessous : un plafond clair, strié de lumière.
+		float streak = smoothstep(0.98, 1.2, a + b);
+		ALBEDO = vec3(0.12, 0.42, 0.42);
+		EMISSION = vec3(0.45, 0.95, 0.9) * (0.35 + 0.75 * streak);
+		ALPHA = 0.72 + 0.25 * streak;
+	}
 	ROUGHNESS = 0.12;
 	SPECULAR = 0.5;
 }

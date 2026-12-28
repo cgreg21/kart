@@ -5,7 +5,7 @@ extends Node3D
 
 @export var kart: KartController
 @export var settings: CameraSettings
-## Environnement appliqué quand le kart est sous l'eau.
+## Environnement appliqué quand l'œil de la caméra est sous l'eau.
 @export var underwater: Environment
 
 var camera: Camera3D
@@ -75,6 +75,7 @@ func step(delta: float, target: Transform3D, look_back: bool) -> void:
 	var focus := pivot + view * settings.look_ahead + side * offset
 
 	global_transform = Transform3D(Basis.looking_at(focus - eye, _up.rotated(view, _roll)), eye)
+	camera.environment = underwater if _in_water(eye) else null
 	var speed_ratio := clampf(kart.forward_speed / kart.stats.max_speed, 0.0, 1.0)
 	camera.fov = settings.fov + settings.speed_fov * speed_ratio * speed_ratio + settings.boost_fov * boost_amount
 
@@ -106,10 +107,11 @@ func _update_vertical(delta: float, kart_position: Vector3) -> void:
 
 func _update_effects(delta: float) -> void:
 	var boosting := kart.boost.is_active()
-	boost_amount = KartMath.damp(boost_amount, 1.0 if boosting else 0.0,
+	# Un mini-turbo recule la vue deux fois moins qu'un gros boost.
+	var strength := clampf((kart.boost.current.speed_multiplier - 1.0) / 0.2, 0.5, 1.0) if boosting else 0.0
+	boost_amount = KartMath.damp(boost_amount, strength,
 			settings.boost_attack if boosting else settings.boost_release, delta)
 	_glide = KartMath.damp(_glide, 1.0 if kart.glide.active else 0.0, settings.glide_response, delta)
-	camera.environment = underwater if kart.in_water() else null
 	var drifting := kart.drift.is_drifting()
 	var side := kart.command.steer * settings.steer_anticipation
 	var roll := 0.0
@@ -130,6 +132,15 @@ func _avoid_obstacles(delta: float, pivot: Vector3, wanted: Vector3) -> Vector3:
 	var free := maxf(pivot.distance_to(hit.position) - settings.obstacle_margin, 0.4) if hit else full
 	_clearance = free if free < _clearance else KartMath.damp(_clearance, free, settings.obstacle_release, delta)
 	return pivot + ray.normalized() * minf(_clearance, full)
+
+
+func _in_water(point: Vector3) -> bool:
+	var query := PhysicsPointQueryParameters3D.new()
+	query.position = point
+	query.collision_mask = KartController.LAYER_WATER
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	return not get_world_3d().direct_space_state.intersect_point(query, 1).is_empty()
 
 
 static func _rotate_with(from: Vector3, to: Vector3, vector: Vector3) -> Vector3:

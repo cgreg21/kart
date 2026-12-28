@@ -12,12 +12,19 @@ uniform float glow = 0.0;
 uniform float surface_roughness = 0.7;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
+varying vec3 world;
+
+#include "res://tracks/caustics.gdshaderinc"
 
 const float KERB = 0.6;
 
 float band(float value, float low, float high) {
 	float soft = fwidth(value) + 0.0001;
 	return smoothstep(low - soft, low + soft, value) - smoothstep(high - soft, high + soft, value);
+}
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 void fragment() {
@@ -38,12 +45,33 @@ void fragment() {
 
 		vec3 color = base_color * mix(1.0, 0.8 + 0.4 * smoothstep(0.38, 0.62, wide), coarse);
 		color *= 1.0 + (bumps.x + bumps.y) * 0.3 * coarse;
+		// Granulat : taches larges comme la main et gravillons clairs, puis raccords de goudron.
+		vec2 stones = texture(grain, UV.yx / 0.62).rg * 2.0 - 1.0;
+		float mottle = texture(noise, UV / 5.5).r;
+		float bitumen = coarse * marking * (1.0 - step(0.01, glow));
+		color *= 1.0 + bitumen * (smoothstep(0.36, 0.64, mottle) * 0.18 - 0.09 + (stones.x - stones.y) * 0.32);
+		float seam = abs(fract(UV.y / 24.0 + 0.012 * (wide - 0.5)) - 0.5) * 24.0;
+		color *= 1.0 - bitumen * 0.35 * (1.0 - smoothstep(0.05, 0.14 + fwidth(UV.y), seam));
 		// Bandes transversales discrètes : elles donnent la sensation de vitesse.
 		color *= 1.0 - 0.06 * step(0.5, fract(UV.y / 8.0));
 		// Gomme déposée sur les trajectoires, poussière claire au bord.
 		float rubber = smoothstep(2.0, 0.4, abs(across - half_width * 0.4)) * smoothstep(0.4, 0.58, streak) * marking;
 		color *= 1.0 - 0.3 * rubber;
 		color = mix(color, dust_color, smoothstep(2.4, 0.7, edge) * smoothstep(0.42, 0.62, wide + bumps.x * 0.12) * 0.5 * marking);
+
+		// Damier de part et d'autre de la chaussée : un repère de vitesse.
+		float tiles = mod(floor(UV.y / 0.8) + floor((edge - 1.05) / 0.8), 2.0);
+		color *= 1.0 + bitumen * band(edge, 1.05, 2.65) * (tiles * 0.42 - 0.24) * smoothstep(0.9, 0.3, fwidth(UV.y));
+		// Antigravité : dalles jointes, et une file de balises allumées de chaque côté.
+		float floating = step(0.01, glow);
+		vec2 slab = min(fract(UV / vec2(2.0, 3.0)), 1.0 - fract(UV / vec2(2.0, 3.0))) * vec2(2.0, 3.0);
+		color *= 1.0 - floating * 0.35 * (1.0 - smoothstep(0.02, 0.06 + fwidth(UV.y), min(slab.x, slab.y)));
+		float strip = band(edge, 1.1, 3.0) * floating;
+		color = mix(color, vec3(0.05, 0.2, 0.5), strip);
+		vec2 lamp = vec2(edge - 2.05, (fract(UV.y / 5.0) - 0.5) * 5.0);
+		lamp.y += abs(lamp.x) * 0.8; // Balise en pointe de flèche.
+		float beacon = (1.0 - smoothstep(0.62, 0.7 + fwidth(UV.y) * 0.5, max(abs(lamp.x), abs(lamp.y) * 0.75))) * strip;
+		float pulse = 0.55 + 0.45 * sin((UV.y / 5.0 - TIME * 2.0) * 1.2);
 
 		float dash = band(across, -1.0, 0.13) * step(0.5, fract(UV.y / 6.0));
 		float border = band(edge, 0.75, 0.95);
@@ -63,6 +91,7 @@ void fragment() {
 		vec2 slope = bumps * 0.28 * coarse * (1.0 - on_kerb);
 		slope.x += sign(UV.x) * (0.5 - edge / KERB) * 0.9 * on_kerb;
 		NORMAL_MAP = vec3(slope * 0.5 + 0.5, 1.0);
-		EMISSION = line_color * glow * clamp(dash + border + on_kerb, 0.0, 1.0);
+		EMISSION = line_color * glow * clamp(dash + border + on_kerb, 0.0, 1.0) + vec3(0.1, 0.9, 1.0) * beacon * pulse;
+		if (world.y < WATER_LEVEL) EMISSION += caustics(noise, world, TIME);
 	}
 }

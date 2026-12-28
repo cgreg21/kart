@@ -7,8 +7,9 @@ extends Node
 const CONTACT_WIDTH := 1.35
 const CONTACT_LENGTH := 2.2
 const CONTACT_HEIGHT := 1.4
-const MIN_BUMP_SPEED := 3.0
-const RESTITUTION := 0.5
+## Mesuré sur vidéo : les karts s'écartent de plus d'une largeur en 10 images, sans perdre vitesse ni dérapage.
+const MIN_BUMP_SPEED := 7.0
+const RESTITUTION := 0.7
 const BUMP_COOLDOWN := 0.25
 const DRAFT_RANGE := Vector2(3.0, 13.0)
 const DRAFT_HALF_WIDTH := 1.6

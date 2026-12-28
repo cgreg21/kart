@@ -20,7 +20,9 @@
 - **L'antigravité est une propriété de `TrackSurface`**, pas une zone `Area3D`. Sur un ruban torsadé, un volume serait
   difficile à ajuster. En l'air, la dernière verticale est conservée.
 - **Vol plané et eau** : `GlidePad` arme le planeur, `GlideController` calcule la descente ; `WaterZone` compte les volumes
-  d'eau autour du kart et `KartStats` fournit les facteurs. La caméra change d'environnement sous l'eau.
+  d'eau autour du kart et `KartStats` fournit les facteurs. L'aile ne s'ouvre que `OPEN_DELAY` après
+  l'envol : le kart plane déjà, et la figure faite au bord est payée à l'ouverture. La caméra change d'environnement quand son œil
+  entre dans une `WaterZone`, pas quand le kart y entre.
 - **Course** : `RaceManager` gère grille, départ, tours, classement et réapparitions ; `KartContacts` traite chocs et
   aspiration par paires, sans collision physique entre karts. `RouteTracker` donne la progression de chacun.
 - **IA** : `AIController` est une `CommandSource` comme les autres ; elle conduit avec la même physique que le joueur.
@@ -51,10 +53,13 @@
   `RacingCameraRig` s'y abonnent par un groupe, donc un réglage changé en pause se voit tout de suite. `SpeedBlur` déduit le flou du
   déplacement de la caméra, sous le HUD, en épargnant le kart suivi. Le rendu Mobile ne sait faire ni occlusion ambiante ni reflets
   à l'écran (vérifié par comparaison d'images) : ils ne sont pas proposés.
-- **Style visuel** : vise l'aspect d'un kart racer Nintendo récent, jugé à l'œil : aucune valeur n'est mesurée sur Mario Kart ni officielle,
+- **Style visuel** : vise l'aspect d'un kart racer Nintendo récent, comparé à l'œil avec des vidéos : aucune couleur n'est mesurée ni officielle,
   et tout est procédural. Soleil chaud contre ombres bleutées (`daylight.tscn`) ; `grain.tres`, une seule texture de relief, sert au
   bitume, à l'herbe et aux feuillages ; `road.gdshader` ajoute gomme, poussière et vibreurs bombés ; les karts ont un vernis
   (`PartMesh.VARNISH`) et une ombre de contact. Dans les reflets seulement, le ciel a un sol, sinon le dessous des karts brillerait.
+- **Eau, panneaux et antigravité** : `caustics.gdshaderinc` éclaire route, sol et pierre sous `WATER_LEVEL`, qui doit rester égal à
+  `Landmarks.WATER` ; la surface de l'eau change d'aspect vue d'en dessous. `TrackProps.add_panel()` et `add_antigravity_panels()` posent
+  les panneaux de diodes (`panel.gdshader`), visuels seulement. Une route au bord lumineux (`glow`) reçoit dalles et balises au lieu du bitume.
 - **Effets** (`gameplay/effects`) : purement visuels, ils lisent le kart sans agir sur lui. `KartEffects` gère fumée, poussière, étincelles,
   flammes et traces d'un kart ; `SkidMarks` dessine les traces de tous les karts en un appel, 3 072 tronçons recyclés, effacés en 14 s ;
   `Explosion` est lancée par les objets et se supprime seule ; `Puffs` fournit textures et matières communes. `TrackSurface.dust` décide
@@ -126,6 +131,8 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
   juste avant. Halo 0,4 ms, vernis et liseré 0,2 ms, le reste sous 0,15 ms par effet. Le défaut est désormais le préréglage Élevé.
   Traces, fumée et flammes : 81 images/s contre 84 dans le virage le plus chargé (GPU 6,95 ms contre 6,63).
   Circuits avec ouvrages et figures, course à 12 karts : 82 et 83 images/s au premier virage, 87 dans la double boucle, 94 entre pont et mur.
+  Après le travail sur l'eau, le bitume, l'herbe et les panneaux : 74 à 80 images/s sur quatre passages, GPU 7,2 à 7,9 ms,
+  1 % d'images au-delà de 17 à 21 ms.
 
   Préréglages : Bas 67, Moyen 66, Élevé 61, Ultra 26 (trop lourd pour ce GPU).
 - Le GPU est la limite ; la physique coûte 1 à 3 ms.

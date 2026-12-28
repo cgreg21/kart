@@ -1,7 +1,7 @@
 class_name KartStats
 extends Resource
 ## Tous les réglages de conduite. Provenance des valeurs : docs/REFERENCE_MK8DX.md.
-## [D] = documentée par la communauté (convertie), [E] = estimée, à calibrer.
+## [M] = mesurée sur vidéo, [D] = documentée par la communauté (convertie), [E] = estimée, à calibrer.
 
 @export_group("Vitesse")
 ## [E] Échelle choisie pour un kart de 2 m ; la référence n'a pas d'équivalent en mètres.
@@ -120,9 +120,9 @@ extends Resource
 @export_range(0.1, 1.5, 0.01) var water_gravity_factor: float = 0.5
 
 @export_group("Collisions")
-## [E] Tête-à-queue après un objet : durée, vitesse gardée, puis répit.
-@export_range(0.1, 3.0, 0.05, "suffix:s") var hit_spin_time: float = 1.0
-@export_range(0.0, 1.0, 0.01) var hit_speed_kept: float = 0.35
+## [M] Touché par un objet : arrêt net, immobilité 1,5 s (90 images), puis reprise de zéro. [E] Répit.
+@export_range(0.1, 3.0, 0.05, "suffix:s") var hit_spin_time: float = 1.5
+@export_range(0.0, 1.0, 0.01) var hit_speed_kept: float = 0.0
 @export_range(0.0, 5.0, 0.05, "suffix:s") var hit_immunity: float = 1.8
 ## [E] Masse relative : le plus lourd est moins repoussé.
 @export_range(0.2, 5.0, 0.05) var weight: float = 1.0

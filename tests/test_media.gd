@@ -100,5 +100,5 @@ func test_lab_glide_then_water() -> void:
 			break
 	check(landing == (["Réception"] as Array[String]), "atterrissages : %s" % [landing])
 	check(swam and not lab.kart.in_water(), "aquarium traversé")
-	await ticks(3) # La caméra se met à jour à l'image suivante.
+	await ticks(40) # La caméra sort de l'eau quelques mètres après le kart.
 	check(tinted and lab.camera_rig.camera.environment == null, "ambiance sous-marine puis normale")

@@ -14,6 +14,7 @@ signal spun_out
 const LAYER_TRACK := 1
 const LAYER_WALLS := 2
 const LAYER_KARTS := 4
+const LAYER_WATER := 8
 ## Au-dessus de cette valeur, une collision est un sol et non un mur.
 const WALL_NORMAL_LIMIT := 0.6
 ## Un appui légèrement anticipé sur le bord d'un tremplin reste valable.
@@ -68,6 +69,7 @@ func _ready() -> void:
 	glide.stats = stats
 	drift.hopped.connect(_on_hopped)
 	drift.drift_released.connect(_on_drift_released)
+	glide.deployed.connect(_reward_trick)
 
 
 func _physics_process(delta: float) -> void:
@@ -202,10 +204,15 @@ func _is_drivable() -> bool:
 func _land(impact_speed: float) -> void:
 	velocity = velocity.slide(ground_normal)
 	_can_trick = false
+	_reward_trick()
+	landed.emit(impact_speed)
+
+
+## Le boost d'une figure part à l'atterrissage, ou à l'ouverture de l'aile.
+func _reward_trick() -> void:
 	if _trick_pending:
 		_trick_pending = false
 		boost.trigger(stats.trick_boost)
-	landed.emit(impact_speed)
 
 
 ## Une figure s'obtient en appuyant sur dérapage juste avant ou après le bord d'un tremplin.

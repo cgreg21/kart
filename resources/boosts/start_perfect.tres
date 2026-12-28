@@ -6,6 +6,6 @@
 script = ExtResource("1")
 kind = 0
 color = Color(1, 0.45, 0.1, 1)
-duration = 1.2
+duration = 1.75
 speed_multiplier = 1.2
 acceleration_response = 9.0

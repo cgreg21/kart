@@ -1,10 +1,10 @@
 class_name CameraSettings
 extends Resource
-## Profil de caméra. Toutes ces valeurs sont estimées (docs/REFERENCE_MK8DX.md).
+## Profil de caméra. Cadrage et effet des boosts mesurés sur vidéo, le reste estimé (docs/REFERENCE_MK8DX.md).
 
 @export_group("Cadrage")
 @export_range(1.0, 15.0, 0.05, "suffix:m") var distance: float = 4.9
-@export_range(0.0, 8.0, 0.05, "suffix:m") var height: float = 2.15
+@export_range(0.0, 8.0, 0.05, "suffix:m") var height: float = 2.45
 ## Point visé : hauteur au-dessus du kart et avance sur la trajectoire.
 @export_range(0.0, 4.0, 0.05, "suffix:m") var look_height: float = 1.05
 @export_range(0.0, 15.0, 0.1, "suffix:m") var look_ahead: float = 3.0
@@ -28,15 +28,15 @@ extends Resource
 
 @export_group("Vitesse et boost")
 ## Élargissement à pleine vitesse normale, puis supplément pendant un boost.
-@export_range(0.0, 30.0, 0.5, "suffix:°") var speed_fov: float = 5.0
-@export_range(0.0, 40.0, 0.5, "suffix:°") var boost_fov: float = 12.0
-@export_range(-3.0, 5.0, 0.05, "suffix:m") var boost_distance: float = 0.55
+@export_range(0.0, 30.0, 0.5, "suffix:°") var speed_fov: float = 0.0
+@export_range(0.0, 40.0, 0.5, "suffix:°") var boost_fov: float = 7.0
+@export_range(-3.0, 5.0, 0.05, "suffix:m") var boost_distance: float = 0.25
 @export_range(0.5, 30.0, 0.1, "suffix:/s") var boost_attack: float = 8.0
 @export_range(0.5, 30.0, 0.1, "suffix:/s") var boost_release: float = 2.4
 
 @export_group("Vol plané")
-@export_range(-3.0, 6.0, 0.05, "suffix:m") var glide_distance: float = 1.3
-@export_range(-3.0, 6.0, 0.05, "suffix:m") var glide_height: float = 0.7
+@export_range(-3.0, 6.0, 0.05, "suffix:m") var glide_distance: float = 0.3
+@export_range(-3.0, 6.0, 0.05, "suffix:m") var glide_height: float = 0.2
 @export_range(0.5, 20.0, 0.1, "suffix:/s") var glide_response: float = 3.0
 
 @export_group("Obstacles")

@@ -16,5 +16,8 @@ void fragment() {
 	color *= mix(0.5, 1.0, smoothstep(-0.2, 0.35, UV.x)); // Ombre de contact au pied.
 	ALBEDO = color;
 	EMISSION = accent_color * glow;
-	ROUGHNESS = 0.4;
+	// Profil bombé, laqué.
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz * (smoothstep(-0.1, 0.7, UV.x) - 0.5) * 0.7);
+	ROUGHNESS = 0.24;
+	SPECULAR = 0.65;
 }

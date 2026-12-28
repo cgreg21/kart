@@ -20,6 +20,9 @@ static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
 	props.add_boost_pad("Montée du mur", 0.5, 0.0, pad)
 	props.add_boost_pad("Envol", 0.3, 0.0, pad)
 	props.add_glide_gate("Envol", 0.8)
+	props.add_panel("Envol", TrackProps.BLUE)
+	props.add_panel("Tremplin", TrackProps.ORANGE)
+	props.add_antigravity_panels()
 	props.add_boost_pad("Avant la boucle", 0.4, 0.0, pad)
 	if with_items:
 		for row: Array in [["Départ", 0.45], ["Tunnel", 0.75], ["Traverse", 0.35], ["Sortie du lac", 0.63]]:
@@ -90,7 +93,7 @@ static func lay_out() -> RibbonBuilder:
 	elevated.shoulder = 0.0
 	var antigrav := RibbonBuilder.Style.new()
 	antigrav.surface_name = "antigravité"
-	antigrav.color = Color(0.24, 0.25, 0.42)
+	antigrav.color = Color(0.44, 0.46, 0.52)
 	antigrav.width = 16.0
 	antigrav.shoulder = 0.0
 	antigrav.antigravity = true
@@ -122,7 +125,7 @@ static func lay_out() -> RibbonBuilder:
 	track.straight("Mur, entrée", antigrav, 50.0, 0.0, 80.0)
 	track.straight("Vrille", antigrav, 110.0, 0.0, 360.0)
 	track.turn("Virage suspendu", antigrav, 90.0, 45.0, 40.0)
-	track.straight("Envol", elevated, 45.0, 3.0)
+	track.straight("Envol", ramp, 45.0, 3.0)
 	track.gap(9.0, 13.0)
 	track.straight("Réception", road, 81.0)
 	track.straight("Sous le lac", elevated, 110.0, 0.0, 0.0, -7.0, 1)

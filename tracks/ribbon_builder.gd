@@ -11,7 +11,7 @@ const WALL_DEPTH := 0.35
 const FUNNEL := 8
 
 class Style:
-	var color := Color(0.35, 0.345, 0.35)
+	var color := Color(0.37, 0.36, 0.35)
 	## Voir TrackSurface.dust.
 	var dust := Color.TRANSPARENT
 	var surface_name := "asphalt"
@@ -51,8 +51,8 @@ var distances: PackedFloat32Array = []
 var segments: Array[Segment] = []
 var shortcuts: Array[Cut] = []
 ## Couleur des bas-côtés et du terrain.
-var offroad_color := Color(0.25, 0.48, 0.16)
-var patch_color := Color(0.42, 0.58, 0.2)
+var offroad_color := Color(0.29, 0.55, 0.13)
+var patch_color := Color(0.5, 0.68, 0.17)
 ## Bandes de tonte sur les bas-côtés : 0 pour du sable.
 var mown := 1.0
 var barrier_color := Color(0.88, 0.16, 0.14)

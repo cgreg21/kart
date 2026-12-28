@@ -22,7 +22,7 @@ var _data: PackedFloat32Array = []
 func add(kart: KartController, progress: int) -> void:
 	var p := kart.global_position
 	var q := kart.global_basis.get_rotation_quaternion()
-	var flags := (GLIDING if kart.glide.active else 0) | (ANTIGRAVITY if kart.gravity.antigravity else 0)
+	var flags := (GLIDING if kart.glide.is_open() else 0) | (ANTIGRAVITY if kart.gravity.antigravity else 0)
 	# Une réapparition ne doit pas faire reculer la progression : elle sert à comparer les temps.
 	var furthest := maxf(progress, progress_at(count() - 1)) if count() > 0 else float(progress)
 	_data.append_array([p.x, p.y, p.z, q.x, q.y, q.z, q.w, kart.drift.slip_angle, furthest, flags])
@@ -50,6 +50,7 @@ func apply(kart: KartController, tick: int) -> bool:
 	kart.drift.slip_angle = lerp_angle(_data[index * STRIDE + 7], _data[(index + 1) * STRIDE + 7], weight)
 	var flags := int(_data[index * STRIDE + 9])
 	kart.glide.active = flags & GLIDING != 0
+	kart.glide.flight = GlideController.OPEN_DELAY # L'enregistrement ne note que l'aile ouverte.
 	kart.gravity.antigravity = flags & ANTIGRAVITY != 0
 	return true
 

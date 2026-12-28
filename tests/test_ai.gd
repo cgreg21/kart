@@ -44,7 +44,7 @@ func test_traps_are_avoided_only_when_seen() -> void:
 		var trap := ItemTrap.new()
 		trap.transform = samples[racer.tracker.distance_ahead(racer.tracker.index, 42.0)].translated_local(Vector3(1.0, 0, 0))
 		racer.kart.get_parent().add_child(trap)
-		await seconds(3.0)
+		await seconds(4.0) # Un choc immobilise 1,5 s.
 		check(hits[0] == (0 if vigilance == 1.0 else 1), "vigilance %.0f : %d choc" % [vigilance, hits[0]])
 		check(racer.respawns == 0 and racer.kart.forward_speed > 10.0, "le kart continue")
 		racer.kart.get_parent().free()

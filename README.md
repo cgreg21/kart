@@ -81,7 +81,9 @@ cherchent pas les boîtes et ignorent les raccourcis.
 - **Lagune**, île, 2,1 km : plongée entre les coraux, pont suspendu, tremplin, double boucle, grotte, falaise antigravité, grand saut, vrille, long vol
   au-dessus du sable.
 
-Sur un tremplin, appuyer sur dérapage au moment de décoller fait une figure et donne un boost à l'atterrissage.
+Sur un tremplin, appuyer sur dérapage au moment de décoller fait une figure et donne un boost à l'atterrissage, ou à l'ouverture de
+l'aile avant un vol. Un panneau lumineux orange annonce un tremplin, bleu un vol, cyan une zone antigravité.
+Touché par un objet, le kart s'arrête net et reste immobile 1,5 s.
 Sous l'eau, la vitesse de pointe ne change pas : le kart répond plus mollement, adhère moins et retombe plus lentement.
 
 ## Raccourcis

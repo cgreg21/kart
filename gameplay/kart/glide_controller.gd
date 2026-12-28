@@ -1,16 +1,20 @@
 class_name GlideController
 extends Node
-## Vol plané. Une GlidePad arme le planeur ; il se déploie dès que le kart quitte le sol
-## et se replie au contact. Calcule les vitesses visées, le KartController les applique.
+## Vol plané. Une GlidePad arme le planeur ; le kart plane dès qu'il quitte le sol, l'aile s'ouvre
+## un peu après, le temps d'une figure, et se replie au contact. Calcule les vitesses visées, le KartController les applique.
 
 signal deployed
 signal folded
 
 ## Durée pendant laquelle le planeur reste armé après la plaque.
 const ARM_TIME := 1.5
+## Mesuré sur vidéo : l'aile s'ouvre 33 à 34 images après le bord de la rampe.
+const OPEN_DELAY := 0.55
 
 var stats: KartStats
 var active: bool = false
+## Durée du vol en cours.
+var flight: float = 0.0
 
 var _armed: float = 0.0
 
@@ -26,7 +30,15 @@ func step(delta: float, grounded: bool, over_the_edge: bool) -> void:
 	elif over_the_edge and _armed > 0.0 and not active:
 		_armed = 0.0
 		active = true
-		deployed.emit()
+	elif active:
+		var was_open := is_open()
+		flight += delta
+		if is_open() and not was_open:
+			deployed.emit()
+
+
+func is_open() -> bool:
+	return active and flight >= OPEN_DELAY
 
 
 func reset() -> void:
@@ -45,6 +57,7 @@ func speed_factor(pitch: float) -> float:
 
 
 func _fold() -> void:
+	flight = 0.0
 	if active:
 		active = false
 		folded.emit()

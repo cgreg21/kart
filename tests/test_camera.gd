@@ -57,7 +57,7 @@ func test_boost_widens_fov_then_returns() -> void:
 	for i: int in 60:
 		await ticks(1)
 		rig.step(1.0 / 120.0, kart.global_transform, false)
-	check(rig.camera.fov > normal + 8.0, "FOV élargi : %.1f -> %.1f" % [normal, rig.camera.fov])
+	check(rig.camera.fov > normal + 5.0, "FOV élargi : %.1f -> %.1f" % [normal, rig.camera.fov])
 	for i: int in 480:
 		await ticks(1)
 		rig.step(1.0 / 120.0, kart.global_transform, false)

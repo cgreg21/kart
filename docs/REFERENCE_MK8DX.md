@@ -2,13 +2,41 @@
 
 **Aucune valeur de ce projet n'est une valeur officielle publiée par Nintendo**, sauf les trois durées indiquées plus bas.
 
-- **Mesurée** : relevée image par image sur une vidéo. *Aucune à ce jour* : ce travail est l'objet de la phase 5.
+- **Mesurée [M]** : relevée image par image sur des vidéos de jeu publiques, à 60 images/s. Précision : 1 à 3 images, souvent sur un seul exemple.
 - **Documentée [D]** : tables internes publiées par la communauté sur le Super Mario Wiki, puis converties.
 - **Estimée [E]** : choisie pour ce projet, à calibrer.
 
 Sources, consultées le 2026-12-28 :
 [In-game statistics](https://www.mariowiki.com/Mario_Kart_8_Deluxe_in-game_statistics),
 [Mini-Turbo](https://www.mariowiki.com/Mini-Turbo).
+
+## Valeurs mesurées sur vidéo
+
+Relevées le 2026-12-28 sur des extraits YouTube en 720p, 60 images/s. Seuls des durées et des cadrages en sont tirés, aucun asset.
+Kart et statistiques n'étaient pas toujours identifiables, d'où des valeurs à prendre à quelques images près.
+
+| Grandeur | Relevé | Dans le projet |
+|---|---|---|
+| Touché par une carapace | arrêt net, environ 90 images immobile | 1,5 s, vitesse 0 |
+| Culbute | environ 32 images | 0,55 s |
+| Carapace bleue | environ 117 images immobile | non repris : tous les chocs durent 1,5 s |
+| Contact entre karts | écart de plus d'un kart en 10 images, sans perte de vitesse ni de dérapage | au moins 7 m/s, rebond 0,7 |
+| Départ parfait | flammes pendant environ 107 images | 1,75 s |
+| Ouverture de l'aile | 33 à 34 images après le bord de la rampe (deux circuits) | 0,55 s |
+| Figure à l'envol | le boost part à l'ouverture de l'aile | identique |
+| Inclinaison en vol | jusqu'à environ 80° en 0,9 s, caméra droite | 65° visés, réponse 2,5 /s |
+| Horizon | à 35 % du haut de l'image | 35 % |
+| Bas du kart | à 86 à 90 % du haut | relevé visuel, hauteur de caméra 2,45 m |
+| Champ de vision | aucun élargissement avec la vitesse | 62° constants |
+| Gros boost, mini-turbo | kart réduit de 18 % et 9 % à l'écran | 17 % pour un gros boost, moitié pour un mini-turbo |
+| Repli des roues en antigravité | 16 à 20 images après le panneau | repliées à 90 % en 15 images (calcul), réglage inchangé |
+| Entrée dans l'eau | ambiance changée d'un coup, sans perte de vitesse | quand la caméra passe la surface |
+
+Vidéos : [Mario Kart Stadium](https://www.youtube.com/watch?v=XjlXjQrroxQ), [Mario Circuit](https://www.youtube.com/watch?v=p1hXr2UWpfE),
+[Paris](https://www.youtube.com/watch?v=0xUn9wpPzxE), [Water Park](https://www.youtube.com/watch?v=_l2MECh5OMo),
+[Dolphin Shoals](https://www.youtube.com/watch?v=6-8F5Cduoco), [Mute City](https://www.youtube.com/watch?v=oEcIgRgI8gg).
+
+**Chocs contre les murs : non mesurés.** Aucun extrait exploitable n'a été trouvé ; ils restent estimés.
 
 ## Valeurs documentées et conversion
 
@@ -73,8 +101,9 @@ Deux interprétations sont des hypothèses :
 - **Plaque accélératrice** : 0,9 s, × 1,35.
 - **Vol plané** : vitesses de descente, effet de l'assiette et virage.
 - **Sous l'eau** : inertie, adhérence et gravité.
-- **Départ accéléré** : bornes d'appui (1,55 à 2,0 s), force et durée. Seul le repère « quand le 2 s'affiche » est documenté.
-- **Chocs entre karts, boost de collision antigravité et aspiration.**
-- **Objets** : tirages, vitesses, durées, rayons et effet des chocs. Ce sont des créations originales, sans valeur de référence.
+- **Départ accéléré** : bornes d'appui (1,55 à 2,0 s) et force. Seul le repère « quand le 2 s'affiche » est documenté.
+- **Boost de collision antigravité et aspiration** ; part de la masse dans les chocs entre karts.
+- **Objets** : tirages, vitesses, durées, rayons et répit après un choc. Ce sont des créations originales, sans valeur de référence.
 - **Raccourcis** : tracés et freinage de la terre, réglés par mesure dans le projet.
-- **Toute la caméra.**
+- **Caméra** : amortissements, anticipation et inclinaison. Seul le cadrage est mesuré.
+- **Aspect** : couleurs, matières et panneaux lumineux, dessinés pour ce projet et comparés à l'œil avec les vidéos.
