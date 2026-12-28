@@ -67,6 +67,7 @@ func absorb_hit() -> bool:
 		return false
 	shield = 0.0
 	shield_changed.emit(false)
+	_pop(ItemCatalog.Kind.BUBBLE, 0.8)
 	return true
 
 
@@ -96,10 +97,16 @@ func _launch(target: KartController, backwards: bool) -> void:
 
 ## Repousse les karts proches et détruit projectiles et pièges.
 func _wave() -> void:
+	_pop(ItemCatalog.Kind.WAVE, 1.8)
 	for node: Node in get_tree().get_nodes_in_group("karts"):
 		var other := node as KartController
 		if other != _kart and other.global_position.distance_to(_kart.global_position) < WAVE_RADIUS:
 			other.take_hit()
 	for node: Node in get_tree().get_nodes_in_group("items"):
 		if (node as Node3D).global_position.distance_to(_kart.global_position) < WAVE_RADIUS:
+			Explosion.blast(node.get_parent(), (node as Node3D).global_position, _kart.up(), 0.5)
 			node.queue_free()
+
+
+func _pop(kind: ItemCatalog.Kind, size: float) -> void:
+	Explosion.pop(_kart.get_parent(), _kart.global_position, _kart.up(), ItemCatalog.COLORS[kind], size)

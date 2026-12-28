@@ -12,6 +12,13 @@ extends StaticBody3D
 ## Autorise une figure aérienne en quittant cette surface.
 @export var trick_ramp: bool = false
 
+## Poussière soulevée par les roues ; transparente sur un sol dur.
+@export var dust: Color = Color.TRANSPARENT
+
+
+func is_loose() -> bool:
+	return dust.a > 0.0
+
 
 func is_offroad() -> bool:
 	return speed_factor < 0.9

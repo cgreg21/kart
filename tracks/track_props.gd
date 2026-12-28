@@ -160,6 +160,7 @@ func add_offroad_patch(section: String, along: float, side: float, width: float,
 	mesh.size = Vector3(width, 0.06, length)
 	var body := TrackSurface.new()
 	body.surface_name = "offroad"
+	body.dust = _builder.dust_color()
 	body.speed_factor = 0.5
 	body.grip_factor = 0.45
 	body.collision_layer = KartController.LAYER_TRACK
@@ -186,6 +187,7 @@ func add_arch(at: Transform3D) -> void:
 func add_ground(center: Vector3, size: Vector2, visible: bool = true) -> void:
 	var body := TrackSurface.new()
 	body.surface_name = "offroad"
+	body.dust = _builder.dust_color()
 	body.speed_factor = 0.5
 	body.grip_factor = 0.45
 	body.collision_layer = KartController.LAYER_TRACK

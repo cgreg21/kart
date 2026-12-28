@@ -1,6 +1,6 @@
 class_name KartVisuals
 extends Node3D
-## Kart procédural. Purement cosmétique : lit le KartController, ne le modifie pas.
+## Kart procédural. Purement cosmétique : lit le KartController, ne le modifie pas. Particules et traces : KartEffects.
 ## Un modèle GLB remplacera les meshes en réutilisant les mêmes points d'ancrage.
 
 const LEVEL_COLORS: Array[Color] = [Color(0.8, 0.8, 0.8), Color(0.2, 0.55, 1.0), Color(1.0, 0.5, 0.05), Color(0.75, 0.2, 1.0)]
@@ -20,8 +20,6 @@ var _paint := PartMesh.material(true)
 var _chassis: Node3D
 var _wheels: Array[Node3D] = []
 var _wheel_radii: Array[float] = []
-var _sparks: Array[CPUParticles3D] = []
-var _flames: Array[CPUParticles3D] = []
 ## Distance roulée : chaque roue tourne selon son rayon.
 var _rolled: float = 0.0
 var _suspension: float = 0.0
@@ -37,7 +35,6 @@ var _contact: MeshInstance3D
 var _spin_out: float = 0.0
 var _wave: MeshInstance3D
 var _wave_time: float = 0.0
-var _bubbles: CPUParticles3D
 ## Groupe mobile -> mesh en construction.
 var _parts: Dictionary[Node3D, PartMesh] = {}
 
@@ -52,9 +49,6 @@ func _ready() -> void:
 		await _kart.ready
 	_kart.landed.connect(func(speed: float) -> void: _suspension_speed -= minf(speed, 14.0) * 0.16)
 	_kart.trick_performed.connect(func() -> void: _trick = 1.0)
-	_kart.drift.charge_level_changed.connect(_on_level_changed)
-	_kart.boost.boost_started.connect(_on_boost_started)
-	_kart.boost.boost_ended.connect(_set_flames.bind(false))
 	_kart.spun_out.connect(func() -> void: _spin_out = 1.0)
 	_kart.items.shield_changed.connect(func(active: bool) -> void: _shield.visible = active)
 	_kart.items.used.connect(func(kind: ItemCatalog.Kind) -> void:
@@ -93,7 +87,6 @@ func _process(delta: float) -> void:
 	_glide_pitch = KartMath.damp(_glide_pitch, _kart.command.pitch if gliding else 0.0, 6.0, delta)
 	_chassis.rotation.x += deg_to_rad(14.0) * _glide_pitch
 	_chassis.rotation.z -= _kart.command.steer * _wing_open * deg_to_rad(16.0)
-	_bubbles.emitting = _kart.in_water()
 	_contact.visible = _kart.grounded and not translucent
 
 	_wheel_fold = KartMath.damp(_wheel_fold, 1.0 if _kart.gravity.antigravity else 0.0, 9.0, delta)
@@ -105,30 +98,9 @@ func _process(delta: float) -> void:
 		var fold := Basis(Vector3.BACK, side * _wheel_fold * PI / 2.0)
 		_wheels[i].basis = steering * fold * Basis(Vector3.RIGHT, -fmod(_rolled / _wheel_radii[i], TAU))
 
-	for spark: CPUParticles3D in _sparks:
-		spark.emitting = drift.is_drifting() and _kart.grounded
-
 
 func set_opacity(alpha: float) -> void:
 	_paint.albedo_color.a = alpha
-
-
-func _on_level_changed(level: int) -> void:
-	for spark: CPUParticles3D in _sparks:
-		(spark.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = LEVEL_COLORS[level]
-		spark.scale_amount_max = 1.0 + level * 0.5
-		spark.initial_velocity_max = 4.0 + level * 1.5
-
-
-func _on_boost_started(spec: BoostSpec) -> void:
-	for flame: CPUParticles3D in _flames:
-		(flame.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = spec.color
-	_set_flames(true)
-
-
-func _set_flames(active: bool) -> void:
-	for flame: CPUParticles3D in _flames:
-		flame.emitting = active
 
 
 func _on_teleported() -> void:
@@ -136,9 +108,6 @@ func _on_teleported() -> void:
 	_suspension_speed = 0.0
 	_lean = 0.0
 	_trick = 0.0
-	for particles: CPUParticles3D in _sparks + _flames:
-		particles.restart()
-		particles.emitting = false
 
 
 func _build() -> void:
@@ -164,31 +133,17 @@ func _build() -> void:
 	_contact = _contact_shadow()
 	_shield = _translucent_sphere(1.5, ItemCatalog.COLORS[ItemCatalog.Kind.BUBBLE], 0.3)
 	_wave = _translucent_sphere(1.0, ItemCatalog.COLORS[ItemCatalog.Kind.WAVE], 0.35)
-	_bubbles = _particles(self, Vector3(0, 0.7, 0.9), Vector3(0, 1, 0.6), 0.07, 24, 2.5, 0.8)
-	(_bubbles.mesh.surface_get_material(0) as StandardMaterial3D).albedo_color = Color(0.8, 0.95, 1.0)
-	_bubbles.spread = 40.0
-
-	for exhaust: Vector3 in body.exhausts:
-		_flames.append(_particles(_chassis, exhaust + Vector3(0, 0, 0.2), Vector3(0, 0.05, 1), 0.16, 26, 6.0, 0.16))
-	for side: float in [-1.0, 1.0]:
-		_sparks.append(_particles(self, Vector3(side * body.rear[0], 0.08, body.rear[1] + 0.2), Vector3(side * 0.5, 0.75, 1), 0.07, 22, 4.0, 0.3))
+	if not translucent:
+		add_child(KartEffects.new(_kart, body, _chassis))
 
 
 ## Ombre douce sous le châssis, là où la lumière du ciel n'entre pas : le kart est posé, il ne flotte pas.
 func _contact_shadow() -> MeshInstance3D:
-	var gradient := Gradient.new()
-	gradient.offsets = [0.0, 0.45, 1.0]
-	gradient.colors = [Color(0.02, 0.02, 0.05, 0.8), Color(0.02, 0.02, 0.05, 0.6), Color(0.02, 0.02, 0.05, 0.0)]
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill = GradientTexture2D.FILL_RADIAL
-	texture.fill_from = Vector2(0.5, 0.5)
-	texture.fill_to = Vector2(1.0, 0.5)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(2.3, 3.0)
 	var instance := TrackProps.visual(plane, Color.WHITE)
 	var material := instance.material_override as StandardMaterial3D
-	material.albedo_texture = texture
+	material.albedo_texture = Puffs.radial([0.0, 0.45, 1.0], [Color(0.02, 0.02, 0.05, 0.8), Color(0.02, 0.02, 0.05, 0.6), Color(0.02, 0.02, 0.05, 0.0)])
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -210,37 +165,6 @@ func _translucent_sphere(radius: float, color: Color, alpha: float) -> MeshInsta
 	instance.visible = false
 	add_child(instance)
 	return instance
-
-
-func _particles(parent: Node3D, at: Vector3, direction: Vector3, size: float, amount: int, speed: float, life: float) -> CPUParticles3D:
-	var mesh := SphereMesh.new()
-	mesh.radius = size
-	mesh.height = size * 2.0
-	mesh.radial_segments = 8
-	mesh.rings = 4
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = LEVEL_COLORS[0]
-	mesh.material = material
-	var shrink := Curve.new()
-	shrink.add_point(Vector2(0, 1))
-	shrink.add_point(Vector2(1, 0))
-	var particles := CPUParticles3D.new()
-	particles.mesh = mesh
-	particles.position = at
-	particles.direction = direction
-	particles.spread = 18.0
-	particles.amount = amount
-	particles.lifetime = life
-	particles.initial_velocity_min = speed * 0.5
-	particles.initial_velocity_max = speed
-	particles.gravity = Vector3.ZERO
-	particles.scale_amount_curve = shrink
-	particles.local_coords = true
-	particles.emitting = false
-	particles.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(particles)
-	return particles
 
 
 ## Un seul appel de rendu par groupe mobile : indispensable avec douze karts.

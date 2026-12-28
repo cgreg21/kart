@@ -41,5 +41,6 @@ func _physics_process(delta: float) -> void:
 		var kart := node as KartController
 		if kart.global_position.distance_to(global_position) < RADIUS:
 			kart.take_hit()
+			Explosion.pop(get_parent(), global_position, global_basis.y, ItemCatalog.COLORS[ItemCatalog.Kind.JELLY], 0.9)
 			queue_free()
 			return

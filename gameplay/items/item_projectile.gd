@@ -94,7 +94,7 @@ func _glide_on_ground(delta: float) -> void:
 	if wall:
 		_bounces += 1
 		if _bounces > MAX_BOUNCES:
-			queue_free()
+			_explode(0.6)
 			return
 		_velocity = _velocity.bounce((wall.normal as Vector3).slide(_up).normalized())
 		motion = _velocity * delta
@@ -116,13 +116,18 @@ func _check_hits() -> void:
 			continue
 		if kart.global_position.distance_to(global_position) < HIT_RADIUS:
 			kart.take_hit()
-			queue_free()
+			_explode()
 			return
 	for node: Node in get_tree().get_nodes_in_group("traps"):
 		if (node as Node3D).global_position.distance_to(global_position) < HIT_RADIUS:
 			node.queue_free()
-			queue_free()
+			_explode()
 			return
+
+
+func _explode(size: float = 1.0) -> void:
+	Explosion.blast(get_parent(), global_position, _up, size)
+	queue_free()
 
 
 func _face_velocity() -> void:

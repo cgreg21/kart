@@ -7,6 +7,8 @@ const STEP := 1.5
 
 class Style:
 	var color := Color(0.35, 0.345, 0.35)
+	## Voir TrackSurface.dust.
+	var dust := Color.TRANSPARENT
 	var surface_name := "asphalt"
 	var width := 14.0
 	var speed_factor := 1.0
@@ -164,6 +166,7 @@ func add_shortcut(from: String, from_along: float, to: String, to_along: float, 
 	curve.add_point(end * offset, end.basis.z * tension)
 	var style := Style.new()
 	style.surface_name = "raccourci"
+	style.dust = dust_color()
 	style.color = offroad_color.lerp(Color(0.4, 0.24, 0.12), 0.75)
 	style.width = width
 	style.speed_factor = speed_factor
@@ -197,6 +200,7 @@ func build(parent: Node3D) -> void:
 			var grass := Style.new()
 			grass.surface_name = "offroad"
 			grass.color = offroad_color
+			grass.dust = dust_color()
 			grass.speed_factor = 0.5
 			grass.grip_factor = 0.45
 			grass.marking = 0.0
@@ -298,6 +302,7 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 	body.speed_factor = style.speed_factor
 	body.grip_factor = style.grip_factor
 	body.antigravity = style.antigravity
+	body.dust = style.dust
 	body.collision_layer = KartController.LAYER_TRACK
 	body.collision_mask = 0
 	var road := _add_mesh(body, mesh, _road_material(style))
@@ -377,6 +382,11 @@ func _add_collision(body: Node3D, mesh: Mesh) -> void:
 	body.add_child(collision)
 
 
+## Terre ou sable, d'après la couleur du terrain.
+func dust_color() -> Color:
+	return offroad_color.lerp(Color(0.55, 0.48, 0.36), 0.6)
+
+
 ## Matière du terrain, partagée par bas-côtés, sol et horizon.
 func ground_material(color: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -393,7 +403,7 @@ func _road_material(style: Style) -> ShaderMaterial:
 	material.shader = preload("res://tracks/physics_lab/road.gdshader")
 	material.set_shader_parameter("noise", preload("res://tracks/noise.tres"))
 	material.set_shader_parameter("grain", preload("res://tracks/grain.tres"))
-	material.set_shader_parameter("dust_color", offroad_color.lerp(Color(0.55, 0.48, 0.36), 0.6))
+	material.set_shader_parameter("dust_color", dust_color())
 	material.set_shader_parameter("base_color", style.color)
 	material.set_shader_parameter("half_width", style.width / 2.0)
 	material.set_shader_parameter("marking", style.marking)

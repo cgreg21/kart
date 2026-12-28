@@ -44,6 +44,7 @@ func _physics_process(delta: float) -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if visible and body is KartController:
 		(body as KartController).items.pick_up()
+		Explosion.pop(get_parent(), global_position + global_basis.y * 0.8, global_basis.y, Color(0.35, 0.75, 1.0), 0.55)
 		visible = false
 		_hidden_for = RESPAWN_TIME
 		_visual.scale = Vector3.ONE * 0.1
