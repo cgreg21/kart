@@ -9,7 +9,7 @@ godot --path .          # menu principal
 godot --path . res://gameplay/race/race.tscn         # course directe, 3 tours contre 11 IA
 godot --path . res://gameplay/race/grand_prix.tscn   # Grand Prix : une coupe, classement par points
 godot --path . res://gameplay/race/time_trial.tscn   # contre-la-montre avec fantôme
-tools/test.sh           # tests headless, @DUREE@
+tools/test.sh           # tests headless, plusieurs minutes
 tools/test.sh test_lab  # un seul fichier
 FPS=30 tools/test.sh    # même physique, affichage simulé à 30 images/s
 ```
