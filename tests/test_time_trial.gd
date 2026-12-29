@@ -19,7 +19,7 @@ func _trial(throttle: float = 1.0) -> Race:
 ## Roule jusqu'à l'arrivée ; retourne la position du joueur à chaque pas de course.
 func _drive(race: Race) -> PackedVector3Array:
 	var path: PackedVector3Array = []
-	while not race.viewed.has_finished() and path.size() < 120 * 90:
+	while not race.viewed.has_finished() and path.size() < lap_limit(race.builder):
 		await ticks(1)
 		if race.manager.state == RaceManager.State.RACING:
 			path.append(race.viewed.kart.global_position)

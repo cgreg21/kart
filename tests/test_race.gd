@@ -119,7 +119,7 @@ func test_player_finish_ends_the_race() -> void:
 	var player := race.manager.player()
 	player.kart.command_source = player.ai
 	var limit := 0
-	while race.manager.state != RaceManager.State.FINISHED and limit < 120 * 90:
+	while race.manager.state != RaceManager.State.FINISHED and limit < lap_limit(race.builder):
 		await ticks(1)
 		limit += 1
 	check(player.has_finished() and player.finish_time > 40.0, "temps du joueur : %.1f s" % player.finish_time)

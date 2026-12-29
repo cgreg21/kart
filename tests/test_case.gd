@@ -36,6 +36,11 @@ func seconds(duration: float) -> void:
 	await ticks(roundi(duration * Engine.physics_ticks_per_second))
 
 
+## Pas de course (120 Hz) laissés à un kart pour un tour, départ compris : large, mais proportionné au circuit.
+func lap_limit(builder: RibbonBuilder) -> int:
+	return roundi(120 * (RaceManager.COUNTDOWN_TIME + 1.0 + builder.distances[-1] / 20.0))
+
+
 func add_floor(antigravity: bool = false, at: Transform3D = Transform3D.IDENTITY, size: Vector3 = Vector3(4000, 2, 4000)) -> TrackSurface:
 	var body := TrackSurface.new()
 	body.antigravity = antigravity

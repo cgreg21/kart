@@ -73,6 +73,8 @@ class Cut:
 var samples: Array[Transform3D] = []
 var distances: PackedFloat32Array = []
 var segments: Array[Segment] = []
+## Vides voulus, voir gap() : dernier échantillon avant le vide, et sa longueur (m) jusqu'au suivant.
+var holes: Dictionary[int, float] = {}
 var shortcuts: Array[Cut] = []
 ## Routes entières, à un autre niveau ou de l'autre côté d'un décor : voir add_fork().
 var forks: Array[Cut] = []
@@ -217,6 +219,7 @@ func leap(name: String, style: Style, length: float, height: float, hole: float,
 ## Avance sans créer de piste.
 func gap(length: float, drop: float) -> void:
 	_position += _flat(_heading) * length + Vector3.DOWN * drop
+	holes[samples.size() - 1] = samples[-1].origin.distance_to(_position)
 
 
 ## Suite de plateformes séparées par des vides, chacune `drop` mètres plus bas que la précédente.
@@ -348,6 +351,10 @@ func add_fork(name: String, from: Array, to: Array, via: Array, style: Style, le
 		_rest_on(path._points, k, fork.first + k, k, style.width / 2.0)
 		if to.size() < 4:
 			_rest_on(path._points, path._points.size() - 1 - k, fork.last - k, k, style.width / 2.0)
+	for k: int in RUN + PART: # Une fois toutes les hauteurs connues : l'inclinaison dépend de la pente.
+		_lean_on(path, k, fork.first + k, style.width / 2.0)
+		if to.size() < 4:
+			_lean_on(path, path._points.size() - 1 - k, fork.last - k, style.width / 2.0)
 	# Découpe aux tremplins.
 	var line := path._points.duplicate()
 	var banks := path._rolls.duplicate()
@@ -371,13 +378,48 @@ func add_fork(name: String, from: Array, to: Array, via: Array, style: Style, le
 
 
 func _rest_on(points: PackedVector3Array, index: int, near: int, away: int, half: float) -> void:
+	points[index].y = _height_under(points[index], near) + lerpf(0.04, 0.6, minf(smoothstep(6.0, 34.0, away), smoothstep(0.0, 2.0, _beside(points[index], near, half))))
+
+
+## Là où les deux chaussées se recouvrent, la route se couche sur le tracé : en biais sur une pente ou un dévers, un de ses bords
+## dépasserait sinon du tracé et l'autre s'y enfoncerait.
+func _lean_on(path: RibbonBuilder, index: int, near: int, half: float) -> void:
+	var points := path._points
+	var edge := _across(points, index) * half
+	var rise := _height_under(points[index] + edge, near) - _height_under(points[index] - edge, near)
+	var ahead := points[mini(index + 1, points.size() - 1)] - points[maxi(index - 1, 0)]
+	var level := Vector2(ahead.x, ahead.z).length() / ahead.length()
+	path._rolls[index] = lerpf(-atan(rise / (2.0 * half) / level), path._rolls[index], smoothstep(0.0, 2.0, _beside(points[index], near, half)))
+
+
+## Horizontale vers la droite d'un chemin.
+static func _across(points: PackedVector3Array, index: int) -> Vector3:
+	return (points[mini(index + 1, points.size() - 1)] - points[maxi(index - 1, 0)]).cross(Vector3.UP).normalized()
+
+
+## Espace (m) entre une route de demi-largeur `half` et la chaussée du tracé ; négatif quand elles se recouvrent.
+func _beside(point: Vector3, near: int, half: float) -> float:
+	var best := _closest(point, near)
+	return absf((samples[best].affine_inverse() * point).x) - half - _segment_of(best).style.width / 2.0
+
+
+## Altitude de la chaussée du tracé à l'aplomb d'un point.
+func _height_under(point: Vector3, near: int) -> float:
+	var sample := samples[_closest(point, near)]
+	var offset := point - sample.origin
+	return sample.origin.y - (sample.basis.y.x * offset.x + sample.basis.y.z * offset.z) / sample.basis.y.y
+
+
+## Échantillon du tracé le plus proche d'un point vu de dessus, autour de `near`.
+func _closest(point: Vector3, near: int) -> int:
 	var best := near
-	for i: int in range(maxi(near - 6, 0), mini(near + 7, samples.size())):
-		if points[index].distance_squared_to(samples[i].origin) < points[index].distance_squared_to(samples[best].origin):
+	var shortest := INF
+	for i: int in range(maxi(near - 8, 0), mini(near + 9, samples.size())):
+		var away := Vector2(point.x - samples[i].origin.x, point.z - samples[i].origin.z).length_squared()
+		if away < shortest:
+			shortest = away
 			best = i
-	var x := (samples[best].affine_inverse() * points[index]).x
-	var beside := absf(x) - half - _segment_of(best).style.width / 2.0 # Tant que les deux chaussées se recouvrent, elles restent au même niveau.
-	points[index].y = (samples[best] * Vector3(x, 0, 0)).y + lerpf(0.04, 0.6, minf(smoothstep(6.0, 34.0, away), smoothstep(0.0, 2.0, beside)))
+	return best
 
 
 ## Courbe régulière par `points` : en plan, des arcs de Bézier ; en hauteur, un palier adouci entre deux points.

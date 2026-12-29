@@ -30,8 +30,8 @@ static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
 	props.add_panel("Envol", TrackProps.BLUE)
 	props.add_panel("Tremplin", TrackProps.ORANGE)
 	props.add_antigravity_panels()
-	props.add_boost_pad("Passerelle des palmiers", 0.4, 0.0, pad)
-	props.add_boost_pad("Passerelle des palmiers", 0.65, 0.0, pad)
+	for along: float in [0.25, 0.45, 0.65]:
+		props.add_boost_pad("Passerelle des palmiers", along, 0.0, pad)
 	props.add_fork_signs()
 	if with_items:
 		for row: Array in [["Départ", 0.4], ["Plongée", 0.3], ["Crête", 0.3], ["Plage", 0.863]]:

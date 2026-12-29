@@ -122,5 +122,5 @@ static func _decorate(parent: Node3D, scenery: Scenery, track: RibbonBuilder) ->
 	scenery.border(m.snowy_pine(), 11.0, 18.5, 36.0)
 	scenery.groves(m.snowy_pine(), 34, 9, 22.0, 21.0, 100.0)
 	scenery.groves(big, 12, 3, 16.0, 26.0, 90.0)
-	scenery.around(SceneryModels.mountain(Color(0.42, 0.52, 0.78), Color(0.94, 0.97, 1.0)), 15, 260.0, -4.0, Vector2(0.9, 1.7))
-	scenery.around(SceneryModels.hill(Color(0.76, 0.85, 0.98)), 12, 150.0, -5.0, Vector2(0.5, 0.9))
+	scenery.around(SceneryModels.mountain(Color(0.42, 0.52, 0.78), Color(0.94, 0.97, 1.0)), 15, 330.0, -4.0, Vector2(0.9, 1.7))
+	scenery.around(SceneryModels.hill(Color(0.76, 0.85, 0.98)), 12, 210.0, -5.0, Vector2(0.5, 0.9))

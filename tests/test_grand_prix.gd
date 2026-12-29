@@ -20,8 +20,11 @@ func test_circuits_are_continuous() -> void:
 		for i: int in track.samples.size():
 			var next := track.samples[(i + 1) % track.samples.size()]
 			var gap := track.samples[i].origin.distance_to(next.origin)
-			check(gap < 17.0, "%s : trou de %.1f m à l'échantillon %d" % [label, gap, i])
-			if gap > 0.1 and gap < 2.5:
+			if i in track.holes: # Tremplin, vol plané ou marche : test_every_kart_laps_the_circuit vérifie qu'on retombe sur la route.
+				check_near(gap, track.holes[i], 0.1, "%s : vide à l'échantillon %d" % [label, i])
+				continue
+			check(gap < 2.5, "%s : trou de %.1f m à l'échantillon %d" % [label, gap, i])
+			if gap > 0.1:
 				check((next.origin - track.samples[i].origin).normalized().dot(-track.samples[i].basis.z) > 0.9, "%s : repli à %d" % [label, i])
 		print("       %s : %.0f m" % [label, track.distances[-1]])
 

@@ -19,6 +19,7 @@ func test_short_route_search_is_exact() -> void:
 	for track: int in TrackCatalog.NAMES.size():
 		var builder := TrackCatalog.lay_out(track)
 		builder.shortcuts.clear()
+		builder.forks.clear() # La recherche de référence ne connaît que le tracé.
 		var tracker := RouteTracker.new(builder)
 		var samples := builder.samples
 		var expected := 0
