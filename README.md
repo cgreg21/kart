@@ -173,3 +173,7 @@ tour, le thème reprend 1,2 fois plus vite et un demi-ton plus haut ; sous l'eau
 - [Architecture et modèle physique](docs/ARCHITECTURE.md)
 - [Référence et provenance des valeurs](docs/REFERENCE_MK8DX.md)
 - [Roadmap](docs/ROADMAP.md)
+
+## Licence
+
+[0BSD](LICENSE) : utilisation, modification et redistribution libres, sans condition, pour le code comme pour les modèles, les sons et les musiques.
