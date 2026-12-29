@@ -21,6 +21,12 @@ func check_near(actual: float, expected: float, tolerance: float, message: Strin
 	check(absf(actual - expected) <= tolerance, "%s : obtenu %.4f, attendu %.4f ± %.4f" % [message, actual, expected, tolerance])
 
 
+## Circuits à essayer : tous, ou celui de la variable CIRCUIT (tools/test.sh en lance un par processus).
+func circuits() -> Array:
+	var only := OS.get_environment("CIRCUIT")
+	return [only.to_int()] if only.is_valid_int() else range(TrackCatalog.BUILDERS.size())
+
+
 func ticks(count: int) -> void:
 	for i: int in count:
 		await get_tree().physics_frame

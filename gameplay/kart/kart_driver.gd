@@ -73,10 +73,10 @@ func _init(kart: KartController, body: KartBody, material: Material) -> void:
 	var instance: MeshInstance3D
 	if body.sculpted_driver:
 		instance = KartSculpt.instance(body.sculpted_driver, body.team)
-		_face = KartFace.new(self)
+		_face = KartScreen.new(self, body.sculpted_screen) if body.sculpted_screen else KartFace.new(self)
 	else:
 		instance = MeshInstance3D.new()
-		instance.mesh = body.crew.commit()
+		instance.mesh = PartMesh.with_lods(body.crew.commit())
 		instance.skin = create_skin_from_rest_transforms()
 	if material:
 		instance.material_override = material
@@ -147,8 +147,7 @@ func animate(delta: float, bounce: float) -> void:
 	_float = KartMath.damp(_float, 1.0 if _kart.gravity.antigravity else 0.0, 5.0, delta)
 	_dive = KartMath.damp(_dive, 1.0 if _kart.in_water() else 0.0, 6.0, delta)
 	_swing(delta)
-	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
-	if camera and camera.global_position.distance_squared_to(global_position) > FAR * FAR:
+	if is_inside_tree() and RacingCameraRig.nearest_squared(self) > FAR * FAR:
 		return
 	_pose_body(bounce)
 	if _face:

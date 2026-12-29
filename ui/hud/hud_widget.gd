@@ -13,16 +13,44 @@ const MEDALS: Array[Color] = [Color(1.0, 0.82, 0.25), Color(0.82, 0.88, 0.95), C
 const SLANT := 0.2
 
 static var _shared_font: SystemFont
+## Largeurs déjà mesurées, par taille puis par texte : les mêmes chiffres reviennent sans cesse.
+static var _widths: Dictionary[int, Dictionary] = {}
 
 var race: Race
+## Joueur dont parle l'élément en écran partagé ; -1 : celui que suit la course.
+var seat: int = -1
+var viewed: Racer:
+	get:
+		return race.viewed if seat < 0 else race.manager.humans[seat]
+
+
+## Redessins par seconde au plus ; 0 : à chaque image. Dessiner coûte cher, surtout quatre fois en écran partagé.
+var rate: float = 30.0
+
+var _wait: float = 0.0
+var _drawn: int = 0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if seat > 0: # Les joueurs ne redessinent pas tous à la même image.
+		_wait = seat / 4.0 / maxf(rate, 1.0)
 
 
-func _process(_delta: float) -> void:
-	queue_redraw()
+func _process(delta: float) -> void:
+	_wait -= delta
+	if _wait > 0.0:
+		return
+	_wait = maxf(_wait + 1.0 / rate, 0.0) if rate > 0.0 else 0.0
+	var now := hash(_state())
+	if now != _drawn:
+		_drawn = now
+		queue_redraw()
+
+
+## Tout ce dont dépend le dessin : il n'est refait que si ces valeurs changent. Par défaut, toujours.
+func _state() -> Array:
+	return [Engine.get_process_frames()]
 
 
 static func font() -> SystemFont:
@@ -45,7 +73,12 @@ static func format_time(seconds: float) -> String:
 
 
 func text_width(value: String, font_size: int) -> float:
-	return font().get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var known := _widths.get_or_add(font_size, {}) as Dictionary
+	if value not in known:
+		if known.size() > 500:
+			known.clear()
+		known[value] = font().get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	return known[value]
 
 
 ## `at` est sur la ligne de base ; `align` : 0 gauche, 0,5 centre, 1 droite.

@@ -66,6 +66,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if _target:
 		_follow_track(delta)
+		_target.audio.warn(global_position.distance_to(_target.global_position))
 	else:
 		_glide_on_ground(delta)
 	_face_velocity()

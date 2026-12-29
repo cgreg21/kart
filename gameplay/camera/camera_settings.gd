@@ -9,6 +9,8 @@ extends Resource
 @export_range(0.0, 4.0, 0.05, "suffix:m") var look_height: float = 1.05
 @export_range(0.0, 15.0, 0.1, "suffix:m") var look_ahead: float = 3.0
 @export_range(30.0, 110.0, 0.5, "suffix:°") var fov: float = 62.0
+## Supplément à deux joueurs : chaque vue est plus haute que large, le champ horizontal en souffrirait.
+@export_range(0.0, 30.0, 0.5, "suffix:°") var narrow_fov: float = 10.0
 
 @export_group("Orientation")
 ## 0 = suit la trajectoire réelle, 1 = suit le nez du kart.

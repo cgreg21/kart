@@ -50,19 +50,32 @@ func test_points_and_ties() -> void:
 	check(prix.standings() == (["B", "A", "C"] as Array[String]), "égalité départagée par la dernière arrivée")
 
 
+func test_every_circuit_belongs_to_one_cup() -> void:
+	var tracks: Array = []
+	for cup: Array in TrackCatalog.CUPS:
+		tracks.append_array(cup)
+	tracks.sort()
+	check(tracks == range(TrackCatalog.NAMES.size()), "circuits des coupes : %s" % [tracks])
+	check(TrackCatalog.CUP_NAMES.size() == TrackCatalog.CUPS.size(), "chaque coupe a un nom")
+
+
 func test_rounds_follow_each_other() -> void:
 	GrandPrix.current = null
+	GrandPrix.chosen_cup = 3
+	var tracks := TrackCatalog.CUPS[3]
 	var first := _race(0, true)
-	check(first.track == 0 and first.manager.player().rank == 12, "première manche : départ dernier")
+	check(first.track == tracks[0] and first.manager.player().rank == 12, "première manche : départ dernier")
 	await ticks(5)
 	first.manager.player().rank = 3
 	first.manager.racers[2].rank = 12
 	check(first.close_round(), "manche suivante")
 	first.free()
 	var second := _race(0, true)
-	check(second.track == 1, "deuxième circuit")
+	check(second.track == tracks[1], "deuxième circuit de la coupe")
 	check(second.manager.player().rank == 3, "grille selon l'arrivée précédente : %d" % second.manager.player().rank)
 	check(second.viewed.is_player, "la caméra suit le joueur")
+	second.cup.round_index = tracks.size() - 1
 	check(not second.close_round() and second.gp_over, "classement final")
 	check(GrandPrix.current.total("Joueur") == 20, "points cumulés : %d" % GrandPrix.current.total("Joueur"))
 	check(second.close_round() and GrandPrix.current == null, "nouveau Grand Prix")
+	GrandPrix.chosen_cup = 0

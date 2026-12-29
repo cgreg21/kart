@@ -98,3 +98,33 @@ func test_face_shows_feelings() -> void:
 		blinks += 1 if now and not closed else 0
 		closed = now
 	check(blinks >= 2 and blinks <= 9, "%d clignements en 10 s" % blinks)
+
+
+func test_kart_floats_under_water() -> void:
+	add_floor()
+	var kart := add_kart()
+	await ticks(30)
+	var visuals := kart.find_children("*", "KartVisuals", true, false)[0] as KartVisuals
+	visuals.set_process(false)
+	visuals._process(1.0 / 60.0)
+	check(visuals.position.length() < 0.001, "posé sur la route à l'air libre")
+	var before := kart.global_position
+	kart.water_zones = 1
+	var lowest := INF
+	var highest := -INF
+	var sunk := INF
+	for i: int in 1200:
+		visuals._process(1.0 / 60.0)
+		if i < 120:
+			continue
+		lowest = minf(lowest, visuals.position.y)
+		highest = maxf(highest, visuals.position.y)
+		for wheel: Node3D in visuals._wheels:
+			sunk = minf(sunk, (visuals.transform * Vector3(wheel.position.x, 0, wheel.position.z)).y)
+	check(highest - lowest > 0.08 and highest < 0.3, "léger flottement : de %.2f à %.2f m" % [lowest, highest])
+	check(sunk > 0.0, "aucune roue dans la route (%.2f m)" % sunk)
+	check(kart.global_position == before, "la conduite n'en sait rien")
+	kart.water_zones = 0
+	for i: int in 120:
+		visuals._process(1.0 / 60.0)
+	check(visuals.position.length() < 0.001, "reposé en sortant")

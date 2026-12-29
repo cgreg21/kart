@@ -12,7 +12,7 @@ var _count: int = 0
 
 func _process(delta: float) -> void:
 	_time += delta
-	var held := race.viewed.kart.items.held.size()
+	var held := viewed.kart.items.held.size()
 	if held > _count:
 		_pop = 1.0
 	_count = held
@@ -20,8 +20,15 @@ func _process(delta: float) -> void:
 	super(delta)
 
 
+## Un objet tenu bouge ; un emplacement vide, non.
+func _state() -> Array:
+	var items := viewed.kart.items
+	var still := items.held.is_empty() and items.roulette <= 0.0 and items.shield <= 0.0 and _pop <= 0.0
+	return [0] if still else super()
+
+
 func _draw() -> void:
-	var items := race.viewed.kart.items
+	var items := viewed.kart.items
 	# Des objets identiques à la suite forment une seule pile.
 	var stacks: Array[Vector2i] = []
 	for kind: ItemCatalog.Kind in items.held:

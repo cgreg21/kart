@@ -9,6 +9,8 @@ var kart: KartController
 var tracker: RouteTracker
 var ai: AIController
 var is_player: bool = false
+## Place du joueur, de 0 à 3.
+var seat: int = 0
 ## Indice dans KartCatalog.
 var model: int = 0
 var color: Color = Color.WHITE

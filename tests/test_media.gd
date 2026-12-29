@@ -74,6 +74,32 @@ func test_water_profile() -> void:
 	check(not kart.in_water(), "ressort de l'eau")
 
 
+func test_kart_floats_when_steering_under_water() -> void:
+	add_floor()
+	var kart: KartController = await add_fast_kart()
+	var turning: Array[Array] = []
+	for wet: int in [0, 1]:
+		kart.teleport(Transform3D(Basis.IDENTITY, Vector3(0, 0.1, 0)))
+		kart.water_zones = wet
+		controls(kart).steer = 0.0
+		await ticks(20)
+		kart.velocity = kart.forward() * kart.stats.max_speed
+		await ticks(10)
+		controls(kart).steer = 1.0
+		await ticks(12)
+		var early := absf(kart.yaw_rate)
+		await seconds(1.2)
+		var full := absf(kart.yaw_rate)
+		var slide := absf(kart.lateral_speed)
+		controls(kart).steer = 0.0
+		await ticks(12)
+		turning.append([early / full, absf(kart.yaw_rate) / full, slide])
+	kart.water_zones = 0
+	check(turning[0][0] > 0.8 and turning[0][1] < 0.2, "sur route, le kart répond tout de suite : %s" % [turning[0]])
+	check(turning[1][0] < 0.65 and turning[1][1] > 0.35, "sous l'eau, il tarde à tourner puis continue sur sa lancée : %s" % [turning[1]])
+	check(turning[1][2] > turning[0][2] * 1.8, "et glisse vers l'extérieur : %.1f contre %.1f m/s" % [turning[1][2], turning[0][2]])
+
+
 func test_old_recordings_still_load() -> void:
 	var command := KartCommand.new()
 	command.from_array([1.0, 0.0, 0.5, 1.0])

@@ -26,6 +26,8 @@ const IDLE_TIME := 6.0
 
 var builder: RibbonBuilder
 var racers: Array[Racer] = []
+## Participants conduits par un joueur, dans l'ordre des places.
+var humans: Array[Racer] = []
 var laps: int = 3
 var skill := Difficulty.level(Difficulty.Level.NORMAL)
 var state: State = State.WAITING
@@ -45,6 +47,8 @@ func _ready() -> void:
 func prepare(race_racers: Array[Racer], random_seed: int = 1) -> void:
 	_random.seed = random_seed
 	racers = race_racers
+	humans.assign(racers.filter(func(racer: Racer) -> bool: return racer.is_player))
+	humans.sort_custom(func(a: Racer, b: Racer) -> bool: return a.seat < b.seat)
 	contacts.karts.clear()
 	for i: int in racers.size():
 		var racer := racers[i]
@@ -54,6 +58,7 @@ func prepare(race_racers: Array[Racer], random_seed: int = 1) -> void:
 		racer.ai.tracker = racer.tracker
 		racer.kart.teleported.connect(racer.forget_progress)
 		racer.ai.skill = skill
+		racer.ai.use_forks = true
 		racer.ai.use_shortcuts = skill.uses_shortcuts
 		racer.ai.lane = _random.randf_range(-3.5, 3.5)
 		racer.rank = i + 1
@@ -70,10 +75,12 @@ func prepare(race_racers: Array[Racer], random_seed: int = 1) -> void:
 
 
 func player() -> Racer:
-	for racer: Racer in racers:
-		if racer.is_player:
-			return racer
-	return null
+	return humans[0] if not humans.is_empty() else null
+
+
+## Vrai quand plus aucun joueur ne roule.
+func everyone_home() -> bool:
+	return humans.all(func(racer: Racer) -> bool: return racer.has_finished())
 
 
 static func start_grade(hold: float) -> StartGrade:
@@ -145,15 +152,18 @@ func _step_racer(racer: Racer, delta: float) -> void:
 func respawn(racer: Racer) -> void:
 	racer.respawns += 1
 	racer.stuck_time = 0.0
-	racer.kart.teleport(builder.samples[racer.tracker.index].translated_local(Vector3.UP * 0.1))
+	racer.kart.teleport(racer.tracker.place().translated_local(Vector3.UP * 0.1))
 
 
 ## Régulation légère : l'IA très en avance lève le pied, celle en retard donne tout ce que son niveau permet.
 func _pace(racer: Racer) -> float:
-	var reference := player()
-	if reference == null:
+	if humans.is_empty():
 		return skill.pace.y
-	var gap := racer.progress() - reference.progress()
+	# À plusieurs, l'IA se règle sur le milieu du groupe : ni trop dure pour l'un, ni trop molle pour l'autre.
+	var reference := 0.0
+	for human: Racer in humans:
+		reference += float(human.progress()) / humans.size()
+	var gap := racer.progress() - reference
 	return clampf(remap(gap, -20.0, 100.0, skill.pace.y, skill.pace.x), skill.pace.x, skill.pace.y)
 
 
@@ -163,7 +173,8 @@ func _finish(racer: Racer) -> void:
 	if racer.is_player:
 		# L'IA prend le relais pour le tour d'honneur.
 		racer.kart.command_source = racer.ai
-		state = State.FINISHED
+		if everyone_home():
+			state = State.FINISHED
 
 
 func _update_ranks() -> void:

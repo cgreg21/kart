@@ -5,12 +5,14 @@ class_name Graphics
 const CHOICES: Dictionary[String, Array] = {
 	"resolution": ["Écran", "1440p", "1080p", "900p", "720p"],
 	"quality": ["Fluide", "Équilibrée", "Nette", "Très nette", "Maximale"],
+	"adaptive": ["Non", "Oui"],
 	"antialiasing": ["Non", "FXAA", "SMAA", "MSAA 2x", "MSAA 4x"],
 	"shadows": ["Non", "Basses", "Moyennes", "Élevées"],
 	"glow": ["Non", "Léger", "Fort"],
 	"motion_blur": ["Non", "Léger", "Fort"],
 	"depth_blur": ["Non", "Léger", "Fort"],
 	"colors": ["Naturelles", "Vives"],
+	"look": ["Naturel", "Arcade"],
 	"fullscreen": ["Non", "Oui"],
 	"vsync": ["Non", "Oui"],
 	"show_fps": ["Non", "Oui"],
@@ -30,8 +32,18 @@ const RESOLUTIONS: Array[int] = [0, 1440, 1080, 900, 720]
 ## Hauteur maximale de la 3D (lignes) ; l'interface garde la résolution de l'image.
 const HEIGHTS: Array[int] = [720, 810, 900, 1080, 100000]
 const BASE := Vector2(1280, 720)
+## Résolution adaptative : part de la définition choisie en dessous de laquelle on ne descend pas, et pas de réglage.
+const ADAPTIVE_LOWEST := 0.65
+const ADAPTIVE_STEP := 0.07
+## Écran partagé : tolérance des niveaux de détail (pixels) ; les vues sont petites, l'écart ne se voit pas.
+const SPLIT_LOD := 2.0
 const SHADOW_SIZES: Array[int] = [1024, 1024, 2048, 4096]
 const SHADOW_RANGES: Array[float] = [40.0, 40.0, 60.0, 110.0]
+
+
+## Vues 3D dessinées à chaque image (écran partagé), et part de la définition choisie (résolution adaptative).
+static var views: int = 1
+static var adapted: float = 1.0
 
 
 static func apply_all(tree: SceneTree) -> void:
@@ -41,6 +53,8 @@ static func apply_all(tree: SceneTree) -> void:
 		apply_environment((daylight.get_node("Environment") as WorldEnvironment).environment)
 	for rig: Node in tree.get_nodes_in_group("camera_rigs"):
 		apply_camera(rig as RacingCameraRig)
+	for split: Node in tree.get_nodes_in_group("split_screens"):
+		(split as SplitScreen).apply()
 
 
 static func apply_window(window: Window) -> void:
@@ -73,7 +87,8 @@ static func apply_fullscreen(window: Window) -> void:
 static func apply_light(sun: DirectionalLight3D) -> void:
 	var level: int = GameSettings.values.shadows
 	sun.shadow_enabled = level > 0
-	sun.directional_shadow_max_distance = SHADOW_RANGES[level]
+	# Les ombres sont recalculées pour chaque vue : à plusieurs, seules les plus proches sont gardées.
+	sun.directional_shadow_max_distance = SHADOW_RANGES[level] if views == 1 else minf(SHADOW_RANGES[level], 40.0)
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if level == 3 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	RenderingServer.directional_shadow_atlas_set_size(SHADOW_SIZES[level], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(
@@ -87,9 +102,15 @@ static func apply_environment(environment: Environment) -> void:
 	environment.glow_bloom = [0.0, 0.04, 0.12][glow]
 	environment.glow_hdr_threshold = 0.95
 	environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_SCREEN
-	environment.adjustment_enabled = GameSettings.values.colors > 0
-	environment.adjustment_saturation = 1.2
-	environment.adjustment_contrast = 1.06
+	var arcade: bool = GameSettings.values.look > 0
+	if arcade: # Halo franc autour de ce qui brille, sans voile sur le reste : l'image de SpeedBlur doit rester nette.
+		environment.glow_intensity *= 1.3
+		environment.glow_bloom = 0.0
+	# À trois ou quatre, pas de passe plein écran par vue : ces réglages gratuits s'en approchent.
+	var plain := arcade and views > 2
+	environment.adjustment_enabled = GameSettings.values.colors > 0 or plain
+	environment.adjustment_saturation = 1.15 if plain else (1.07 if arcade else 1.2) # Le rendu arcade avive déjà les couleurs.
+	environment.adjustment_contrast = 1.0 if arcade and not plain else 1.06
 
 
 static func apply_camera(rig: RacingCameraRig) -> void:
@@ -118,7 +139,32 @@ static func render_height(window: Vector2i) -> int:
 
 
 static func scale_for(lines: int) -> float:
-	return clampf(float(HEIGHTS[GameSettings.values.quality]) / maxf(lines, 1.0), 0.25, 1.0)
+	return clampf(float(HEIGHTS[GameSettings.values.quality]) / maxf(lines, 1.0), 0.25, 1.0) * adapted
+
+
+## Nouvelle part de la définition, d'après le temps d'une image et la part du GPU (ms). Baisse quand le GPU remplit presque
+## l'image ; à moitié libre, il n'est pas la cause d'un retard, et la définition remonte. Entre les deux, rien ne bouge.
+static func adapt(current: float, frame: float, gpu: float, budget: float) -> float:
+	if frame > budget * 1.06 and gpu > budget * 0.8:
+		return maxf(current - ADAPTIVE_STEP, ADAPTIVE_LOWEST)
+	if frame < budget * 1.2 and gpu < budget * 0.62:
+		return minf(current + ADAPTIVE_STEP, 1.0)
+	return current
+
+
+## Lissage d'une vue de l'écran partagé : à trois ou quatre, MSAA coûterait plus cher que le décor.
+static func apply_view(view: SubViewport, window: Window) -> void:
+	var multisampled := window.msaa_3d != Viewport.MSAA_DISABLED
+	view.msaa_3d = window.msaa_3d if views < 3 else Viewport.MSAA_DISABLED
+	view.screen_space_aa = window.screen_space_aa if views < 3 or not multisampled else Viewport.SCREEN_SPACE_AA_FXAA
+	view.mesh_lod_threshold = SPLIT_LOD
+
+
+## Pixels à calculer pour une vue qui occupe `share` de l'écran : le plafond de la 3D vaut pour l'écran entier.
+static func view_size(window: Window, share: Vector2) -> Vector2i:
+	var lines := render_height(window.size)
+	var height := lines * scale_for(lines)
+	return Vector2i((Vector2(height * Vector2(window.size).aspect(), height) * share).round()).max(Vector2i(2, 2))
 
 
 ## Préréglage qui correspond exactement aux valeurs actuelles, ou -1.

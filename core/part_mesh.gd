@@ -4,12 +4,15 @@ extends RefCounted
 ## Les surfaces lisses (loft, tube, lathe, arch) sont des suites d'anneaux reliés par skin().
 
 ## Matière des pièces ajoutées ensuite. Lue par material(true) ; sans effet avec material().
-enum Finish { MATTE, PAINT, METAL, LAMP, STOP }
-const ROUGHNESS: Array[float] = [0.8, 0.38, 0.22, 0.25, 0.25]
-const METALLIC: Array[float] = [0.0, 0.0, 0.85, 0.0, 0.0]
+## Les cinq dernières, animées, n'existent que dans le décor (scenery.gdshader) : fenêtres allumées, glace, cristal
+## parcouru d'éclairs, eau qui tombe, métal en fusion.
+enum Finish { MATTE, PAINT, METAL, LAMP, STOP, FACADE, ICE, BOLT, FLOW, MOLTEN }
+const ROUGHNESS: Array[float] = [0.8, 0.38, 0.22, 0.25, 0.25, 0.6, 0.15, 0.15, 0.3, 0.6]
+const METALLIC: Array[float] = [0.0, 0.0, 0.85, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
 ## Couche de vernis, qui reflète le ciel par-dessus la couleur.
-const VARNISH: Array[float] = [0.0, 1.0, 0.0, 1.0, 1.0]
-const GLOW: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK, Color(0.55, 0.5, 0.36), Color(0.75, 0.03, 0.02)]
+const VARNISH: Array[float] = [0.0, 1.0, 0.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.0, 0.0]
+const GLOW: Array[Color] = [Color.BLACK, Color.BLACK, Color.BLACK, Color(0.55, 0.5, 0.36), Color(0.75, 0.03, 0.02),
+	Color.BLACK, Color.BLACK, Color.BLACK, Color.BLACK, Color(0.9, 0.35, 0.05)]
 
 var finish: Finish = Finish.MATTE
 ## Assombrit le bas de chaque pièce ajoutée ensuite (0 à 1) : fausse ombre propre.
@@ -142,8 +145,24 @@ func blob(size: Vector3, at: Vector3, color: Color, bump: float = 0.1, sides: in
 	return skin(rings, color, at)
 
 
+## Ajoute une pièce déjà composée, avec ses couleurs.
+func join(mesh: Mesh, place: Transform3D) -> PartMesh:
+	_tool.append_from(mesh, 0, place)
+	return self
+
+
 func commit() -> ArrayMesh:
 	return _tool.commit()
+
+
+## Ajoute des niveaux de détail à un modèle : au loin, Godot dessine moins de triangles sans que cela se voie.
+static func with_lods(mesh: Mesh) -> ArrayMesh:
+	var importer := ImporterMesh.new()
+	for surface: int in mesh.get_surface_count():
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, mesh.surface_get_arrays(surface), [], {}, mesh.surface_get_material(surface),
+				"", (mesh as ArrayMesh).surface_get_format(surface) if mesh is ArrayMesh else 0)
+	importer.generate_lods(60.0, 25.0, [])
+	return importer.get_mesh()
 
 
 ## `finishes` : applique la matière de chaque pièce au lieu d'un aspect mat uniforme.

@@ -74,6 +74,7 @@ func test_motion_blur_follows_speed() -> void:
 	rig.settings = load("res://resources/camera/default.tres")
 	rig.underwater = load("res://resources/camera/underwater.tres")
 	GameSettings.values.motion_blur = 1
+	GameSettings.values.look = 0
 	add_child(rig)
 	var blur := rig.find_children("*", "SpeedBlur", true, false)[0] as SpeedBlur
 	await seconds(0.3)
@@ -83,6 +84,64 @@ func test_motion_blur_follows_speed() -> void:
 	await seconds(0.3)
 	check(blur._veil.visible, "visible à pleine vitesse")
 	GameSettings.values.motion_blur = 0
+	await seconds(0.1)
+	check(not blur._veil.visible, "coupé par le réglage")
+	_reset()
+
+
+func test_image_ripples_under_water() -> void:
+	add_floor()
+	var rig := RacingCameraRig.new()
+	rig.kart = add_kart()
+	rig.settings = load("res://resources/camera/default.tres")
+	rig.underwater = load("res://resources/camera/underwater.tres")
+	GameSettings.values.motion_blur = 0
+	GameSettings.values.look = 0
+	add_child(rig)
+	var blur := rig.find_children("*", "SpeedBlur", true, false)[0] as SpeedBlur
+	await seconds(0.3)
+	check(not rig.submerged and not blur._veil.visible, "image intacte à l'air libre")
+	var zone := WaterZone.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3.ONE * 60.0
+	shape.shape = box
+	zone.add_child(shape)
+	add_child(zone)
+	await seconds(1.2)
+	check(rig.submerged and rig.camera.environment == rig.underwater, "caméra sous l'eau")
+	check(blur._veil.visible and blur._depth > 0.95, "l'image ondule, même sans flou de vitesse")
+	zone.free()
+	await seconds(0.4)
+	check(blur._veil.visible and blur._drip > 0.3, "gouttes sur l'objectif en ressortant")
+	await seconds(2.0)
+	check(not blur._veil.visible, "puis plus rien à payer")
+	_reset()
+
+
+func test_arcade_look() -> void:
+	add_floor()
+	var daylight := (load("res://tracks/daylight.tscn") as PackedScene).instantiate() as Daylight
+	add_child(daylight)
+	var rig := RacingCameraRig.new()
+	rig.kart = add_kart()
+	rig.settings = load("res://resources/camera/default.tres")
+	GameSettings.values.motion_blur = 0
+	GameSettings.values.look = 1
+	add_child(rig)
+	var blur := rig.find_children("*", "SpeedBlur", true, false)[0] as SpeedBlur
+	await seconds(0.3)
+	check(blur._veil.visible and blur._material.get_shader_parameter("look") == 1.0, "rendu actif, même à l'arrêt")
+	rig.set_process(false)
+	rig.set_physics_process(false)
+	rig.look_at_from_position(Vector3.UP * 5.0, Vector3.UP * 5.0 + daylight.sun_direction())
+	blur._find_sun()
+	check(blur._material.get_shader_parameter("sun_force") > 0.9, "éblouit face au soleil")
+	check((blur._material.get_shader_parameter("sun_at") as Vector2).distance_to(Vector2(0.5, 0.5)) < 0.1, "au bon endroit de l'écran")
+	rig.look_at_from_position(Vector3.UP * 5.0, Vector3.UP * 5.0 - daylight.sun_direction())
+	blur._find_sun()
+	check(blur._material.get_shader_parameter("sun_force") == 0.0, "pas dos au soleil")
+	GameSettings.values.look = 0
 	await seconds(0.1)
 	check(not blur._veil.visible, "coupé par le réglage")
 	_reset()

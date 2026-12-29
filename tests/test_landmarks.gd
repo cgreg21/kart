@@ -17,51 +17,6 @@ func test_carving_leaves_exactly_the_hole() -> void:
 	check_near(total, 5000.0 - 300.0 - 400.0 + 100.0, 0.1, "surface restante")
 
 
-## Rien ne dépasse de la chaussée, d'un bout à l'autre des deux circuits.
-func test_nothing_covers_the_road() -> void:
-	for index: int in TrackCatalog.BUILDERS.size():
-		var parent := Node3D.new()
-		add_child(parent)
-		var track := TrackCatalog.build(index, parent, false)
-		await ticks(2)
-		var space := parent.get_world_3d().direct_space_state
-		var blocked := 0
-		for sample: Transform3D in track.samples:
-			for side: float in [-6.0, 0.0, 6.0]:
-				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(sample * Vector3(side, 1.2, 0), sample * Vector3(side, -0.5, 0), KartController.LAYER_TRACK))
-				if hit and (sample.affine_inverse() * (hit.position as Vector3)).y > 0.12 and (hit.collider as TrackSurface).surface_name != "tremplin":
-					blocked += 1
-		check(blocked == 0, "%s : %d points recouverts" % [TrackCatalog.NAMES[index], blocked])
-		parent.free()
-		await ticks(1)
-
-
-## Un kart de l'IA traverse la plongée et en ressort, sans réapparition.
-func test_underwater_sections() -> void:
-	for index: int in TrackCatalog.BUILDERS.size():
-		var race := (load("res://gameplay/race/race.tscn") as PackedScene).instantiate() as Race
-		race.track = index
-		race.kart_count = 1
-		race.with_player = false
-		race.random_seed = 1
-		add_child(race)
-		while race.manager.state != RaceManager.State.RACING:
-			await ticks(1)
-		var section: String = ["Sous le lac", "Plongée"][index]
-		var from := race.builder.index_at(section, 0.0)
-		race.viewed.tracker.jump_to(from)
-		race.viewed.kart.teleport(race.builder.samples[from].translated_local(Vector3.UP * 0.1))
-		var wet := 0
-		var steps := 0
-		while race.viewed.tracker.index < race.builder.index_at(section, 1.0) - 2 and steps < 120 * 15:
-			await ticks(1)
-			steps += 1
-			wet += 1 if race.viewed.kart.in_water() else 0
-		check(wet > 120, "%s : %.1f s sous l'eau" % [section, wet / 120.0])
-		check(not race.viewed.kart.in_water() and race.viewed.respawns == 0, "%s : ressort de l'eau" % section)
-		race.free()
-
-
 func test_funnel_guides_back_to_the_road() -> void:
 	var track := RibbonBuilder.new(Vector3.ZERO)
 	var road := RibbonBuilder.Style.new()

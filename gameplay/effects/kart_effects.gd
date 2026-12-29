@@ -27,6 +27,9 @@ var _flames: Array[CPUParticles3D] = []
 var _smoke: CPUParticles3D
 var _boost_puff: CPUParticles3D
 var _bubbles: CPUParticles3D
+## Nuage d'air entraîné par le kart qui plonge.
+var _plunge: CPUParticles3D
+var _was_immersed: bool = false
 var _wake: WaterTrail
 var _spray: CPUParticles3D
 var _debris: CPUParticles3D
@@ -148,6 +151,9 @@ func _update_water(near: bool, delta: float) -> void:
 	var immersed := wet and near and WaterZone.contains(get_world_3d(), _kart.global_position + _kart.up() * HEAD)
 	var moving := absf(_kart.forward_speed) > LOOSE_SPEED
 	_bubbles.emitting = immersed
+	if immersed and not _was_immersed and moving:
+		_plunge.restart()
+	_was_immersed = immersed
 	_wake.update(_kart.get_global_transform_interpolated().translated_local(Vector3(0, 0.35, 1.2)), immersed and moving, delta)
 	_spray.emitting = near and moving and (wet and not immersed or wet != _was_in_water)
 	_was_in_water = wet
@@ -199,8 +205,8 @@ func _mark_color(ground: TrackSurface) -> Color:
 
 
 func _near_camera() -> bool:
-	var camera := get_viewport().get_camera_3d()
-	return camera != null and camera.global_position.distance_to(global_position) < SMOKE_RANGE
+	var distance := RacingCameraRig.nearest_squared(self)
+	return distance >= 0.0 and distance < SMOKE_RANGE * SMOKE_RANGE
 
 
 func _on_level_changed(level: int) -> void:
@@ -243,8 +249,27 @@ func _build_water() -> void:
 	_bubbles.spread = 50.0
 	_bubbles.initial_velocity_min = 0.4
 	_bubbles.initial_velocity_max = 1.4
-	_bubbles.scale_amount_min = 0.35
+	_bubbles.scale_amount_min = 0.25
+	_bubbles.scale_amount_max = 1.4
+	_bubbles.gravity = Vector3.UP * 1.6
 	add_child(_bubbles)
+	_plunge = Puffs.emitter(Puffs.bubble_material(), 44, 1.4, 0.24, 1.2, Puffs.gradient(
+			[0.0, 0.6, 1.0], [Color(0.95, 1, 1, 0.95), Color(0.9, 1, 1, 0.7), Color(0.9, 1, 1, 0)]))
+	_plunge.one_shot = true
+	_plunge.explosiveness = 0.75
+	_plunge.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_plunge.emission_box_extents = Vector3(1.0, 0.6, 1.3)
+	_plunge.position = Vector3(0, 0.8, 0)
+	_plunge.direction = Vector3.UP
+	_plunge.spread = 80.0
+	_plunge.initial_velocity_min = 0.6
+	_plunge.initial_velocity_max = 3.2
+	_plunge.damping_min = 1.0
+	_plunge.damping_max = 2.0
+	_plunge.scale_amount_min = 0.2
+	_plunge.scale_amount_max = 1.15
+	_plunge.gravity = Vector3.UP * 2.2
+	add_child(_plunge)
 	_wake = WaterTrail.new()
 	add_child(_wake)
 	_spray = Puffs.emitter(Puffs.smoke_material(), 60, 0.7, 0.4, 2.2, Puffs.gradient(

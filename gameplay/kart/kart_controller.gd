@@ -46,6 +46,8 @@ var water_zones: int = 0
 ## Charge de l'aspiration, de 0 à 1, tenue à jour par KartContacts.
 var draft: float = 0.0
 
+## Rotation (rad/s) gardée d'un pas à l'autre : sous l'eau, elle ne suit le volant qu'avec retard.
+var _carried_yaw: float = 0.0
 var _stall: float = 0.0
 var _immunity: float = 0.0
 var _hop_lock: float = 0.0
@@ -110,6 +112,7 @@ func teleport(target: Transform3D) -> void:
 	lateral_speed = 0.0
 	acceleration = 0.0
 	yaw_rate = 0.0
+	_carried_yaw = 0.0
 	_stall = 0.0
 	_immunity = 0.0
 	_hop_lock = 0.0
@@ -243,6 +246,8 @@ func _update_orientation(delta: float) -> void:
 	yaw_rate = drift.yaw_rate(command.steer, normal_rate)
 	if in_water():
 		yaw_rate *= stats.water_drift_factor if drift.is_drifting() else stats.water_steer_factor
+		yaw_rate = KartMath.damp(_carried_yaw, yaw_rate, stats.water_steer_response, delta)
+	_carried_yaw = yaw_rate
 	if glide.active:
 		yaw_rate = command.steer * deg_to_rad(stats.glide_steer_rate)
 	elif not grounded:
@@ -270,7 +275,7 @@ func _update_velocity(delta: float) -> void:
 	var fall_acceleration := stats.gravity
 	if in_water():
 		surface_factor *= stats.water_speed_ratio
-		grip *= stats.water_grip_factor
+		grip *= stats.water_drift_grip_factor if drift.is_drifting() else stats.water_grip_factor
 		response_delta *= stats.water_response_factor
 		fall_acceleration *= stats.water_gravity_factor
 	if grounded:

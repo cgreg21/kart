@@ -38,6 +38,38 @@ Vidéos : [Mario Kart Stadium](https://www.youtube.com/watch?v=XjlXjQrroxQ), [Ma
 
 **Chocs contre les murs : non mesurés.** Aucun extrait exploitable n'a été trouvé ; ils restent estimés.
 
+## Son et musique mesurés
+
+Relevés le 2026-12-28 sur la bande-son de cinq vidéos de contre-la-montre (compressée par YouTube, bruitages compris). Seuls des tempos,
+niveaux et répartitions de fréquences en sont tirés : aucun son, aucune mélodie. Le tempo du dernier tour est net sur quatre circuits ;
+sur Mute City, il n'a pas pu être lu sûrement.
+
+| Grandeur | Relevé | Dans le projet |
+|---|---|---|
+| Tempo du dernier tour | 148 → 176, 138 → 166, 136 → 164, 124 → 148 : × 1,19 à 1,21 | × 1,20 |
+| Tonalité du dernier tour | un demi-ton plus haut (net à Mario Kart Stadium et Cheep Cheep Beach) | un demi-ton |
+| Entrée de la musique de course | au signal de départ ; moteurs et bips seuls avant | identique |
+| Énergie 20-60, 60-150, 150-400, 400-1000 Hz | -14, -7, -6, -7 dB | musique : égalisée vers ces valeurs |
+| Énergie 1-2,5, 2,5-6, 6-14 kHz | -7, -11, -19 dB | -7, -11, -18 dB |
+| Largeur stéréo (côtés / centre) | -11 à -15 dB | -14 dB en course (-20 sans musique) |
+| Boosts | arcs sifflants entre 1 et 3 kHz, au-dessus de la musique | sifflement 0,9 à 1,5 kHz et deux harmoniques |
+
+Moteur et dérapages, relevés sur [deux minutes de course sans musique](https://www.youtube.com/watch?v=oS96_AzXA54) (Mute City, un seul kart, autres
+karts et objets compris). Platitude spectrale : 0 pour une note pure, 1 pour un souffle.
+
+| Grandeur | Relevé | Avant | Dans le projet |
+|---|---|---|---|
+| Platitude du moteur, 60-400 Hz | 0,45 à 0,93 | 0,01 à 0,05 | 0,55 à 0,7 |
+| Énergie du moteur, 1-6 kHz | -5 à -10 dB par bande | -11 à -23 dB | -5 à -8 dB |
+| Étincelles du mini-turbo | crépitement de 7 à 13 coups par seconde | absent | 11 par seconde, plus vite et plus fort à chaque palier |
+
+Le circuit de cet extrait est presque tout en antigravité : le crissement sur bitume n'y est pas mesurable, le nôtre est estimé.
+
+Documenté par [Splice](https://splice.com/blog/mario-kart-8-game-audio-fantastic/) et par l'équipe du son dans
+[Kotaku](https://kotaku.com/the-music-of-mario-kart-8-1592469987) : tirage d'objet accordé à la musique, percussions ajoutées en tête de course,
+carapace rouge annoncée par des bips, musique étouffée sous l'eau. Tous sont repris avec des sons originaux. Non repris : réverbération des
+tunnels, moteur du joueur baissé dans le peloton, instruments enregistrés.
+
 ## Valeurs documentées et conversion
 
 Le niveau 10 des tables sert de base, sauf mention contraire. Un taux `k` par image à 60 Hz devient `-ln(1 - k) × 60` par seconde.
@@ -60,6 +92,7 @@ Le niveau 10 des tables sert de base, sauf mention contraire. Un taux `k` par im
 | Vitesse sous l'eau | identique au sol | × 1,0 |
 | Direction sous l'eau | 0,013 contre 0,011 | × 1,18 |
 | Dérapage sous l'eau | 0,017 contre 0,019 | × 0,89 |
+| Inertie sous l'eau | non mesurée | choix du projet : rotation prise et perdue en 1/6 s, adhérence × 0,36 (× 0,78 en dérapage), gravité × 0,4 |
 
 Durées données par un tutoriel de Nintendo, selon le wiki : 0,621, 1,674 et 2,633 s. Elles varient avec les statistiques du kart.
 

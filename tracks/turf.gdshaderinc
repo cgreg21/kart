@@ -1,8 +1,8 @@
 // Couleur de l'herbe (lawn = 1) ou du sable (0) en un point du monde : la même pour le terrain, les chemins et les quais,
 // donc les fondus entre surfaces tombent toujours juste. verge_grass.gdshader reprend les deux premières lignes.
 vec3 turf(sampler2D noise_map, sampler2D grain_map, vec2 at, vec3 base, vec3 dry, float grassy) {
-	vec3 color = mix(base, dry, smoothstep(0.4, 0.62, texture(noise_map, at / 170.0).r) * mix(0.7, 0.45, grassy));
-	color *= 0.84 + 0.3 * smoothstep(0.42, 0.58, texture(noise_map, at / 23.0).r);
+	vec3 color = mix(base, dry, smoothstep(0.34, 0.7, texture(noise_map, at / 170.0).r) * mix(0.7, 0.45, grassy));
+	color *= 0.8 + 0.38 * smoothstep(0.28, 0.74, texture(noise_map, at / 23.0).r);
 	vec2 blades = texture(grain_map, at / vec2(3.4, 4.6)).rg * 2.0 - 1.0;
 	vec2 close = texture(grain_map, at.yx / vec2(1.1, 1.7)).rg * 2.0 - 1.0;
 	color *= 1.0 + (blades.x + blades.y) * mix(0.5, 0.22, grassy) + (close.x - close.y) * mix(0.4, 0.12, grassy);

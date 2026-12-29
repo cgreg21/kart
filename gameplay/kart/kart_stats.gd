@@ -114,10 +114,13 @@ extends Resource
 @export_range(0.1, 1.5, 0.01) var water_speed_ratio: float = 1.0
 @export_range(0.1, 2.0, 0.01) var water_steer_factor: float = 1.18
 @export_range(0.1, 2.0, 0.01) var water_drift_factor: float = 0.89
-## [E] Accélérations et freinages amortis, adhérence et gravité réduites.
-@export_range(0.1, 1.5, 0.01) var water_response_factor: float = 0.85
-@export_range(0.1, 1.5, 0.01) var water_grip_factor: float = 0.6
-@export_range(0.1, 1.5, 0.01) var water_gravity_factor: float = 0.5
+## [E] Accélérations et freinages amortis, adhérence et gravité réduites : le kart flotte. En dérapage l'adhérence baisse moins, sinon il s'ouvre jusqu'au mur.
+@export_range(0.1, 1.5, 0.01) var water_response_factor: float = 0.75
+@export_range(0.1, 1.5, 0.01) var water_grip_factor: float = 0.36
+@export_range(0.1, 1.5, 0.01) var water_drift_grip_factor: float = 0.78
+@export_range(0.1, 1.5, 0.01) var water_gravity_factor: float = 0.4
+## [E] Inertie : le kart met environ 1 / cette valeur (s) à prendre la rotation demandée, et autant à la perdre.
+@export_range(1.0, 60.0, 0.1, "suffix:/s") var water_steer_response: float = 6.0
 
 @export_group("Collisions")
 ## [M] Touché par un objet : arrêt net, immobilité 1,5 s (90 images), puis reprise de zéro. [E] Répit.

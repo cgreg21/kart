@@ -4,9 +4,9 @@ extends MenuList
 
 signal closed
 
-const LABELS: Dictionary[String, String] = {"resolution": "Résolution", "quality": "Netteté de la 3D", "antialiasing": "Anticrénelage",
+const LABELS: Dictionary[String, String] = {"resolution": "Résolution", "quality": "Netteté de la 3D", "adaptive": "Résolution adaptative", "antialiasing": "Anticrénelage",
 	"shadows": "Ombres", "glow": "Halo lumineux", "motion_blur": "Flou de mouvement", "depth_blur": "Flou du lointain",
-	"colors": "Couleurs", "vsync": "Synchro verticale", "show_fps": "Afficher les images/s"}
+	"look": "Rendu", "colors": "Couleurs", "vsync": "Synchro verticale", "show_fps": "Afficher les images/s"}
 
 var _preset: MenuChoice
 var _rows: Dictionary[String, MenuChoice] = {}

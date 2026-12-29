@@ -10,6 +10,12 @@ uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform vec4 fringe = vec4(0.0);
 uniform vec3 turf_color : source_color;
 uniform vec3 turf_dry : source_color;
+// Pierre de taille cuite dans Blender, un carreau tous les TILE mètres ; 0 : maçonnerie calculée.
+uniform float carved = 0.0;
+uniform sampler2D couleur : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D matiere : repeat_enable, filter_linear_mipmap;
+const vec2 TILE = vec2(6.6, 6.0);
 varying vec3 world;
 
 #include "res://tracks/caustics.gdshaderinc"
@@ -30,6 +36,20 @@ void fragment() {
 	float rough = 0.6 + 0.8 * texture(noise, UV / 26.0).r;
 	vec3 color = base_color * mix(rough, 0.86 + 0.24 * tint, masonry) * (1.0 + (bumps.x + bumps.y) * 0.4);
 	ALBEDO = color * (1.0 - 0.4 * joint * masonry * step(max(soft.x, soft.y), 0.6));
+	if (carved > 0.0) {
+		vec2 at = vec2(UV.x, -UV.y) / TILE;
+		vec3 surface = texture(matiere, at).rgb;
+		// Teinte lente d'un pan à l'autre : le carreau ne se répète pas à l'œil. Le ton moyen suit la couleur demandée.
+		ALBEDO = texture(couleur, at).rgb * (0.72 + 0.5 * texture(noise, UV / 26.0).r) * base_color / vec3(0.72, 0.5, 0.25) * mix(0.75, 1.0, surface.r);
+		vec3 across = dFdx(VERTEX), down = dFdy(VERTEX);
+		vec2 u = dFdx(UV), w = dFdy(UV);
+		float turn = u.x * w.y - u.y * w.x;
+		if (abs(turn) > 1e-9) {
+			vec3 tangent = normalize((across * w.y - down * u.y) / turn), binormal = normalize((down * u.x - across * w.x) / turn);
+			vec3 tilt = texture(relief, at).rgb * 2.0 - 1.0;
+			NORMAL = normalize(NORMAL * max(sqrt(max(1.0 - dot(tilt.xy, tilt.xy), 0.0)), 0.2) + tangent * tilt.x + binormal * tilt.y);
+		}
+	}
 	if (fringe.z > fringe.x) {
 		float inside = min(world.x - fringe.x, min(world.z - fringe.y, fringe.w - world.z)) + ragged(noise, grain, world.xz) * 0.8;
 		// Les joints verdissent avant les dalles.
@@ -39,5 +59,8 @@ void fragment() {
 	ALBEDO = mix(ALBEDO, vec3(0.97, 1.0, 1.0), foam(noise, world, TIME));
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.2;
-	if (world.y < WATER_LEVEL) EMISSION = caustics(noise, world, TIME) * 0.7;
+	if (world.y < water_level) {
+		EMISSION = caustics(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, TIME) * (ALBEDO * 1.3 + 0.12);
+		ALBEDO *= dimmed(world);
+	}
 }

@@ -2,10 +2,10 @@ class_name GameSettings
 ## Réglages du joueur, gardés dans user://settings.cfg. Une valeur absente ou aberrante reprend celle par défaut.
 
 const VOLUME_STEPS := 10
-const DEFAULTS: Dictionary[String, int] = {"volume": 10, "engines": 10, "effects": 10, "kart": 0, "track": 0, "difficulty": 1,
-	"resolution": 2, "quality": 2, "antialiasing": 3, "shadows": 2, "glow": 1, "motion_blur": 1, "depth_blur": 0, "colors": 0,
+const DEFAULTS: Dictionary[String, int] = {"volume": 10, "music": 10, "engines": 10, "effects": 10, "kart": 0, "track": 0, "cup": 0, "difficulty": 1,
+	"resolution": 2, "quality": 2, "adaptive": 1, "antialiasing": 3, "shadows": 2, "glow": 1, "motion_blur": 1, "depth_blur": 0, "colors": 0, "look": 1,
 	"fullscreen": 0, "vsync": 1, "show_fps": 0}
-const BUSES: Dictionary[String, StringName] = {"volume": &"Master", "engines": &"Engines", "effects": &"Effects"}
+const BUSES: Dictionary[String, StringName] = {"volume": &"Master", "music": &"Music", "engines": &"Engines", "effects": &"Effects"}
 
 static var path := "user://settings.cfg"
 static var values: Dictionary[String, int] = DEFAULTS.duplicate()
@@ -39,6 +39,8 @@ static func highest(key: String) -> int:
 			return KartCatalog.NAMES.size() - 1
 		"track":
 			return TrackCatalog.NAMES.size() - 1
+		"cup":
+			return TrackCatalog.CUPS.size() - 1
 	return VOLUME_STEPS
 
 

@@ -31,7 +31,7 @@ func _crossing(race: Race, shortcut: RibbonBuilder.Cut, by_path: bool, turbine: 
 
 
 func test_shortcuts_pay_only_with_a_turbine() -> void:
-	for track: int in TrackCatalog.BUILDERS.size():
+	for track: int in circuits():
 		var race := (load("res://gameplay/race/race.tscn") as PackedScene).instantiate() as Race
 		race.track = track
 		race.kart_count = 1

@@ -9,6 +9,14 @@ uniform float glow = 0.0;
 uniform float masonry = 0.0;
 uniform vec3 stone_color : source_color = vec3(0.86, 0.73, 0.54);
 
+varying vec3 world;
+
+#include "res://tracks/caustics.gdshaderinc"
+
+void vertex() {
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
 void fragment() {
 	float panel = fract(UV.y / 6.0);
 	vec3 color = base_color;
@@ -26,6 +34,10 @@ void fragment() {
 	EMISSION = accent_color * glow;
 	// Profil bombé, laqué.
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz * (smoothstep(-0.1, 0.7, UV.x) - 0.5) * 0.7);
+	if (world.y < water_level) {
+		EMISSION += caustics(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, TIME) * (ALBEDO * 0.8 + 0.05);
+		ALBEDO *= dimmed(world);
+	}
 	ROUGHNESS = 0.24;
 	SPECULAR = 0.65;
 }

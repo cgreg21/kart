@@ -165,8 +165,9 @@ def loft(sections, square=3.0):
 # --- Combinaisons
 def union(*fs, k=0.0):
     def f(p):
-        out = fs[0](p)
-        for g in fs[1:]:
+        near = nearby(fs, p) if k == 0 else fs
+        out = near[0](p)
+        for g in near[1:]:
             b = g(p)
             if k <= 0:
                 out = np.minimum(out, b)
@@ -224,18 +225,25 @@ def rot(x=0, y=0, z=0):
 
 # --- Bruit
 def noise(p):
-    i = np.floor(p).astype(np.int64)
-    f = (p - i).astype(F)
+    base = np.floor(p)
+    f = (p - base).astype(F)
+    i = base.astype(np.int64)
     u = f * f * (3 - 2 * f)
+    w = 1 - u
+    n = i[:, 0] * 374761393 + i[:, 1] * 668265263 + i[:, 2] * 2147483647
     out = np.zeros(len(p), F)
     for dx in (0, 1):
         for dy in (0, 1):
+            side = (u if dx else w)[:, 0] * (u if dy else w)[:, 1]
             for dz in (0, 1):
-                n = (i[:, 0] + dx) * 374761393 + (i[:, 1] + dy) * 668265263 + (i[:, 2] + dz) * 2147483647
-                n = (n ^ (n >> 13)) * 1274126177 & 0xffffffff
-                h = ((n ^ (n >> 16)) & 0xffff).astype(F) / 65535
-                out += h * (u[:, 0] if dx else 1 - u[:, 0]) * (u[:, 1] if dy else 1 - u[:, 1]) * (u[:, 2] if dz else 1 - u[:, 2])
-    return out
+                m = n + (dx * 374761393 + dy * 668265263 + dz * 2147483647)
+                m ^= m >> 13
+                m *= 1274126177
+                m &= 0xffffffff
+                m ^= m >> 16
+                m &= 0xffff
+                out += m.astype(F) * side * (u if dz else w)[:, 2]
+    return out / F(65535)
 
 
 def gradient(f, p, e=0.002):
@@ -245,6 +253,17 @@ def gradient(f, p, e=0.002):
         d[a] = e
         g[:, a] = f(p + d) - f(p - d)
     return g / np.maximum(length(g), 1e-9)[:, None]
+
+
+def nearby(fs, p, slack=1.5):
+    """Formes qui peuvent être la plus proche d'au moins un point de `p` : une distance ne varie pas plus vite que le déplacement.
+    Utile parce que l'atelier peint par petits paquets de points voisins."""
+    if len(fs) < 5 or len(p) < 64:
+        return fs
+    low, high = p.min(0), p.max(0)
+    middle, reach = ((low + high) / 2)[None].astype(F), float(length((high - low)[None])[0]) / 2
+    far = np.array([float(f(middle)[0]) for f in fs])
+    return [f for f, d in zip(fs, far) if d <= far.min() + 2 * reach * slack]
 
 
 # --- Extraction (surface nets)

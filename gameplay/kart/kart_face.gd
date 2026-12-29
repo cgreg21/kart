@@ -47,9 +47,14 @@ func animate(delta: float, mood: Array[float], gaze: Vector2) -> void:
 		_blink = 1.0
 	_blink = move_toward(_blink, 0.0, delta / BLINK_TIME)
 	_gaze = _gaze.lerp(gaze.clamp(Vector2(-0.42, -0.25), Vector2(0.42, 0.25)), KartMath.damp_weight(18.0, delta))
+	_show(clampf(maxf(_values[4], sin(_blink * PI)), 0.0, 1.0))
+
+
+## Applique l'expression. `shut` : paupières, clignement compris, de 0 (ouvertes) à 1.
+func _show(shut: float) -> void:
 	_shift(KartDriver.Bone.JAW, (1.0 - _values[0]) * JAW_TRAVEL)
 	_shift(KartDriver.Bone.CORNERS, (_values[1] - 1.0) * CORNER_TRAVEL)
-	_skeleton.set_bone_pose_rotation(KartDriver.Bone.LIDS, Quaternion(Vector3.RIGHT, LIDS_OPEN * (1.0 - clampf(maxf(_values[4], sin(_blink * PI)), 0.0, 1.0))))
+	_skeleton.set_bone_pose_rotation(KartDriver.Bone.LIDS, Quaternion(Vector3.RIGHT, LIDS_OPEN * (1.0 - shut)))
 	for side: int in [-1, 1]:
 		var brow := KartDriver.Bone.BROW_LEFT if side < 0 else KartDriver.Bone.BROW_RIGHT
 		_shift(brow, _values[2] * BROW_TRAVEL)

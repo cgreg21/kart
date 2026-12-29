@@ -15,6 +15,8 @@ const TUNNEL_HEIGHT := 7.5
 var _parent: Node3D
 var _builder: RibbonBuilder
 var _scenery: Scenery
+## Pierre de taille cuite (assets/decor/pierre_*) au lieu de la maçonnerie calculée.
+var carved := false
 
 
 func _init(parent: Node3D, builder: RibbonBuilder, scenery: Scenery) -> void:
@@ -23,26 +25,45 @@ func _init(parent: Node3D, builder: RibbonBuilder, scenery: Scenery) -> void:
 	_scenery = scenery
 
 
-## Fond, berges et surface de tous les lacs et de toutes les tranchées du tracé.
-func water(color: Color = Color(0.08, 0.5, 0.68)) -> void:
+## Fond, berges et surface de tous les lacs et de toutes les tranchées du tracé. `surface` : lave, acide…
+func water(color: Color = Color(0.08, 0.5, 0.68), surface: Material = null) -> void:
 	for lake: Rect2 in _builder.lakes:
 		_lake_bed(lake)
-	var tool := _begin()
+	var pieces: Array[Rect2] = []
 	for i: int in _builder.lakes.size(): # Deux lacs qui se recouvrent n'ont qu'une surface.
-		for piece: Rect2 in _builder.carve(_builder.lakes[i], _builder.lakes.slice(0, i)):
-			_flat(tool, piece, WATER)
+		pieces.append_array(_builder.carve(_builder.lakes[i], _builder.lakes.slice(0, i)))
 	for trench: Rect2 in _builder.trenches:
-		for piece: Rect2 in _builder.carve(trench, _builder.lakes):
+		pieces.append_array(_builder.carve(trench, _builder.lakes))
+	if surface:
+		var tool := _begin()
+		for piece: Rect2 in pieces:
 			_flat(tool, piece, WATER)
+		_place(tool, surface, false)
+		return
+	if pieces.is_empty():
+		return
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://tracks/water_surface.gdshader")
 	material.set_shader_parameter("noise", preload("res://tracks/noise.tres"))
 	material.set_shader_parameter("water_color", color)
-	_place(tool, material, false)
+	material.set_shader_parameter("ripples", preload("res://tracks/grain.tres"))
+	material.set_shader_parameter("swell", 0.85)
+	var basins: Array[Vector4] = []
+	var holes := _builder.lakes + _builder.trenches
+	for hole: Rect2 in holes.slice(0, 16):
+		basins.append(Vector4(hole.position.x, hole.position.y, hole.end.x, hole.end.y))
+	material.set_shader_parameter("basin_count", basins.size())
+	basins.resize(16)
+	material.set_shader_parameter("basins", basins)
+	var instance := MeshInstance3D.new()
+	instance.mesh = WaterSheet.build(pieces, WATER, WaterSheet.inside(holes, 7.0))
+	instance.material_override = material
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_parent.add_child(instance)
 
 
 ## Parois d'une section creusée avec la même marge, et fond de chaque côté de la route.
-func trench(section: String, margin: float, color: Color) -> void:
+func trench(section: String, margin: float, color: Color, sand: Color = _builder.offroad_color.darkened(0.1)) -> void:
 	var segment := _builder.segment_named(section)
 	var inner := segment.style.width / 2.0 + RibbonBuilder.WALL_DEPTH
 	var outer := inner + margin
@@ -69,11 +90,81 @@ func trench(section: String, margin: float, color: Color) -> void:
 					[Vector2(along, 0.2), Vector2(along + RibbonBuilder.STEP, 0.2), Vector2(along, 0.7), Vector2(along + RibbonBuilder.STEP, 0.7)])
 	_place(stone, _stone(color), false)
 	if margin > 0.0:
-		_place(bed, _builder.ground_material(_builder.offroad_color.darkened(0.1)), false)
+		_place(bed, _bed_material(sand), false)
+	_sun_shafts(samples, inner)
+	_bubbles(samples, inner, outer)
+
+
+func _bed_material(sand: Color) -> ShaderMaterial:
+	var material := _builder.ground_material(sand)
+	material.set_shader_parameter("patch_color", sand.lightened(0.12))
+	return material
+
+
+## Rayons de soleil qui tombent dans une plongée : des lames inclinées comme la lumière, tournées vers la caméra par le shader.
+func _sun_shafts(samples: Array[Transform3D], half: float) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 5
+	var places: Array[Transform3D] = []
+	for i: int in range(2, samples.size(), 4):
+		if samples[i].origin.y > WATER - 2.0:
+			continue
+		var at := samples[i] * Vector3(random.randf_range(-half, half), 0, random.randf_range(-3.0, 3.0))
+		var high := WATER - at.y
+		places.append(Transform3D(Basis.from_scale(Vector3(random.randf_range(4.0, 9.0), high, 1.0)), at))
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://tracks/sun_shafts.gdshader")
+	_blades(places, true, material, 12.0)
+
+
+## Chapelets de bulles qui montent du fond, au bord de la route et parfois au milieu. Voir bubbles.gdshader.
+func _bubbles(samples: Array[Transform3D], inner: float, outer: float) -> void:
+	var random := RandomNumberGenerator.new()
+	random.seed = 21
+	var places: Array[Transform3D] = []
+	for i: int in range(1, samples.size(), 2):
+		if samples[i].origin.y > WATER - 1.5:
+			continue
+		var side := 1.0 if i % 2 == 0 else -1.0
+		var x := side * random.randf_range(inner - 0.7, maxf(outer - 0.6, inner - 0.2)) if i % 5 != 0 else random.randf_range(-inner, inner) * 0.8
+		var vent := samples[i] * Vector3(x, 0.1, random.randf_range(-2.0, 2.0))
+		for k: int in random.randi_range(8, 15):
+			var at := vent + Vector3(random.randf_range(-0.25, 0.25), 0.0, random.randf_range(-0.25, 0.25))
+			var size := 0.1 + 0.42 * pow(random.randf(), 2.2) # Beaucoup de petites, quelques grosses.
+			places.append(Transform3D(Basis.from_scale(Vector3(size, WATER - at.y, 1.0)), at))
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://tracks/bubbles.gdshader")
+	_blades(places, false, material, 1.0)
+
+
+## Rectangles que leur shader place et tourne vers la caméra. `foot` : posés sur leur base, sinon centrés.
+func _blades(places: Array[Transform3D], foot: bool, material: ShaderMaterial, margin: float) -> void:
+	if places.is_empty():
+		return
+	var quad := QuadMesh.new()
+	quad.center_offset = Vector3(0, 0.5, 0) if foot else Vector3.ZERO
+	var blade := ArrayMesh.new() # Comme tous les éléments du décor : les outils comptent leurs triangles.
+	blade.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, quad.get_mesh_arrays())
+	var multimesh := MultiMesh.new()
+	multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	multimesh.mesh = blade
+	multimesh.instance_count = places.size()
+	var box := AABB(places[0].origin, Vector3.ZERO)
+	for i: int in places.size():
+		multimesh.set_instance_transform(i, places[i])
+		box = box.expand(places[i].origin).expand(places[i].origin + Vector3.UP * places[i].basis.get_scale().y)
+	var instance := MultiMeshInstance3D.new()
+	instance.multimesh = multimesh
+	instance.material_override = material
+	instance.custom_aabb = box.grow(margin)
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.set_meta(&"places", places)
+	instance.set_meta(&"rail", true)
+	_parent.add_child(instance)
 
 
 ## Coraux et algues sur le fond, entre la barrière et la paroi.
-func reef(section: String, margin: float, meshes: Array[Mesh]) -> void:
+func reef(section: String, margin: float, meshes: Array[Mesh], sparse: int = 1) -> void:
 	var random := RandomNumberGenerator.new()
 	random.seed = 11
 	var half := _builder.segment_named(section).style.width / 2.0
@@ -82,11 +173,68 @@ func reef(section: String, margin: float, meshes: Array[Mesh]) -> void:
 		var places: Array[Transform3D] = []
 		var size := meshes[k].get_aabb().size
 		var near := half + 1.2 + Vector2(size.x, size.z).length() * 0.6
-		for i: int in range(k, samples.size(), meshes.size() + 1):
+		for i: int in range(k * sparse, samples.size(), (meshes.size() + 1) * sparse):
 			for side: float in [-1.0, 1.0]:
 				var at := samples[i] * Vector3(side * random.randf_range(near, maxf(half + margin - 1.0, near)), -0.1, 0)
 				places.append(Transform3D(Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * random.randf_range(0.7, 1.3)), at))
 		_scenery.plant(meshes[k], places, false, 160.0)
+
+
+## Vie d'une plongée, sur le fond creusé avec cette marge : herbiers, coquillages, bêtes posées, bancs de poissons et tortues.
+## Chaque plante garde la pointe sous l'eau ; les poissons ne passent au-dessus de la route que plus haut qu'un kart.
+func seabed(section: String, margin: float, walls: bool = true) -> void:
+	const FISH: Array[Color] = [Color(1.0, 0.72, 0.1), Color(0.15, 0.5, 1.0), Color(1.0, 0.35, 0.25), Color(0.55, 0.3, 0.95)]
+	# Modèle, espacement moyen (m), nombre par bouquet, écart du bouquet (m), tailles, enfoncement (m).
+	const SOWN: Array[Array] = [["algue", 5.0, 2, 0.9, Vector2(0.65, 1.3)], ["posidonie", 3.4, 4, 1.1, Vector2(0.75, 1.5)], ["algue_rouge", 7.0, 2, 0.8, Vector2(0.7, 1.3)],
+			["coquillages", 6.5, 2, 1.2, Vector2(0.9, 1.6)], ["etoile_mer", 9.0, 2, 1.4, Vector2(0.7, 1.2)], ["benitier", 16.0, 1, 0.0, Vector2(1.0, 1.5)], ["crabe", 14.0, 1, 0.0, Vector2(1.0, 1.5)]]
+	var random := RandomNumberGenerator.new()
+	random.seed = hash(section)
+	var half := _builder.segment_named(section).style.width / 2.0 + RibbonBuilder.WALL_DEPTH
+	var samples := _builder.buried(section).filter(func(sample: Transform3D) -> bool: return sample.origin.y < WATER - 1.0)
+	for kind: Array in SOWN:
+		var name: String = kind[0]
+		var box := DecorSculpt.bounds(name)
+		var places: Array[Transform3D] = []
+		for side: float in [-1.0, 1.0]:
+			var along := random.randf_range(0.0, kind[1])
+			while along < samples.size() * RibbonBuilder.STEP:
+				var sample: Transform3D = samples[int(along / RibbonBuilder.STEP)]
+				var low := name not in ["algue", "posidonie"] # Les petites choses, loin de la barrière qui les cacherait.
+				var middle := random.randf_range(half + (margin * 0.45 if low else 1.0), half + margin - 0.8)
+				for i: int in random.randi_range(1, kind[2]):
+					var size := random.randf_range(kind[4].x, kind[4].y)
+					size = minf(size, (WATER - sample.origin.y - 0.5) / box.end.y)
+					var wide := maxf(box.size.x, box.size.z) * 0.5 * size
+					var x := clampf(middle + random.randf_range(-kind[3], kind[3]), half + wide + 0.1, maxf(half + margin - wide, half + wide + 0.1))
+					var at := sample * Vector3(side * x, -0.06, random.randf_range(-kind[3], kind[3]))
+					var yaw := random.randf() * TAU
+					if name == "crabe": # Il trotte le long de la route, jamais à travers la barrière.
+						yaw = atan2(-sample.basis.z.x, -sample.basis.z.z) + PI / 2.0 + random.randf_range(-0.2, 0.2)
+					places.append(Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), at))
+				var foot := sample * Vector3(side * (half + margin), 0, 0)
+				var high := random.randf_range(0.7, 5.0)
+				if walls and name == "etoile_mer" and foot.y + high < minf(_terrain(foot, side * sample.basis.x), WATER) - 0.5: # Accrochée à la paroi, face à la route.
+					var facing := Basis(sample.basis.z, -side * sample.basis.x, Vector3.UP).orthonormalized()
+					if facing.determinant() < 0.0:
+						facing.x = -facing.x
+					var stuck := sample * Vector3(side * (half + margin - 0.04), 0, 0) + Vector3.UP * high
+					places.append(Transform3D((facing * Basis(Vector3.UP, random.randf() * TAU)).scaled(Vector3.ONE * random.randf_range(0.8, 1.3)), stuck))
+				along += kind[1] * random.randf_range(0.6, 1.4)
+		_scenery.plant(DecorSculpt.model(name), places, false, 95.0)
+	var schools := 0
+	var next := 6.0
+	while next < samples.size() * RibbonBuilder.STEP:
+		var sample: Transform3D = samples[int(next / RibbonBuilder.STEP)]
+		var depth := WATER - sample.origin.y
+		next += random.randf_range(7.0, 14.0)
+		if depth < 4.2:
+			continue
+		var side := 1.0 if schools % 2 == 0 else -1.0
+		var turtle := schools % 5 == 2 and depth > 5.0
+		var at := sample * Vector3(side * (half + 1.5), 0, 0) + Vector3.UP * random.randf_range(2.9, maxf(depth - 1.7, 3.0))
+		var place := Transform3D(Basis(Vector3.UP, random.randf() * TAU).scaled(Vector3.ONE * random.randf_range(0.8, 1.25)), at)
+		_scenery.plant(DecorSculpt.model("tortue") if turtle else DecorSculpt.model("banc", FISH[schools % FISH.size()]), [place] as Array[Transform3D], false, 120.0, true)
+		schools += 1
 
 
 ## Pont de pierre à arches sous une section bombée.
@@ -148,7 +296,8 @@ func quay(area: Rect2, color: Color = STONE) -> void:
 
 
 ## Aqueduc en travers de la route : une grande arche au-dessus de la chaussée, deux petites de chaque côté. Sans collision.
-func aqueduct(section: String, place: float, color: Color = STONE) -> void:
+## Rend le milieu de l'ouvrage au sol, X le long du tablier, et ses mesures : (demi-longueur, hauteur, profondeur).
+func aqueduct(section: String, place: float, color: Color = STONE) -> Array:
 	const TOP := 15.0
 	const DEPTH := 4.6
 	const PIER := 3.4
@@ -158,9 +307,7 @@ func aqueduct(section: String, place: float, color: Color = STONE) -> void:
 	var main := _builder.segment_named(section).style.width / 2.0 + _builder.segment_named(section).style.shoulder + 1.6
 	# Arches : centre, demi-ouverture, hauteur de la clé.
 	var arches: Array[Vector3] = [Vector3(0, main, 12.8)]
-	var piers: Array[float] = []
 	for side: float in [-1.0, 1.0]:
-		piers.append(side * (main + PIER / 2.0))
 		for i: int in 2:
 			arches.append(Vector3(side * (main + PIER + 5.0 + i * (10.0 + PIER * 0.8)), 5.0, 10.5))
 	var half := main + PIER * 2.6 + 20.0
@@ -191,7 +338,7 @@ func aqueduct(section: String, place: float, color: Color = STONE) -> void:
 					[Vector2(from, 0), Vector2(x, 0), Vector2(from, DEPTH), Vector2(x, DEPTH)])
 		previous = row
 	_place(tool, _stone(color))
-	_scenery.single(RivieraModels.aqueduct_trim(half, TOP, DEPTH, piers), frame)
+	return [frame, Vector3(half, TOP, DEPTH)]
 
 
 ## Pont suspendu : deux pylônes, câbles porteurs et suspentes, tablier mince.
@@ -404,7 +551,12 @@ func _stone(color: Color, masonry: float = 1.0) -> ShaderMaterial:
 	material.set_shader_parameter("grain", preload("res://tracks/grain.tres"))
 	material.set_shader_parameter("noise", preload("res://tracks/noise.tres"))
 	material.set_shader_parameter("masonry", masonry)
+	material.set_shader_parameter("water_level", _builder.look.water_level)
 	material.set_shader_parameter("base_color", color)
+	if carved:
+		material.set_shader_parameter("carved", masonry)
+		for map: String in ["couleur", "relief", "matiere"]:
+			material.set_shader_parameter(map, load("res://assets/decor/pierre_%s.png" % map))
 	return material
 
 

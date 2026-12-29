@@ -30,7 +30,7 @@
   `Difficulty` ne règle que ses décisions. Dix fois par seconde, elle choisit sa voie : éviter un piège, sinon viser une boîte.
 - **Objets** : `ItemCatalog` décrit les tirages, `ItemController` porte et utilise les objets d'un kart. Tout choc passe par
   `KartController.take_hit(by)`, qui tient compte de la bulle et du répit et prévient le lanceur (`item_hit`). L'IA les utilise par `KartCommand`, comme le joueur.
-- **Circuits et Grand Prix** : `TrackCatalog` liste les circuits ; en ajouter un suffit pour qu'il entre dans le Grand Prix.
+- **Circuits et Grand Prix** : `TrackCatalog` liste les circuits et les coupes (`CUPS`) ; `GrandPrix.chosen_cup` est choisie au menu.
   `GrandPrix.current` garde points et grille quand la scène de course se recharge.
 - **Karts** : `KartCatalog` déduit un `KartStats` par kart à partir du réglage de base et de niveaux de 1 à 20 ; `KartBody`
   dessine carrosserie, roues, planeur et pilote. L'encombrement physique est le même pour tous.
@@ -45,8 +45,13 @@
 - **Raccourcis** : `RibbonBuilder.add_shortcut` relie deux points du tracé et ouvre les murs. `RouteTracker` convertit la position
   sur le chemin en position sur la piste : classement, tours et réapparitions n'ont pas à les connaître.
 - **Décor** : `Scenery` place les modèles de `SceneryModels` sans collision et toujours aux mêmes endroits, un `MultiMesh` par modèle et
-  par carré de 130 m. `scenery.gdshader` anime tout sans script : vent, bateaux et public selon l'UV. Le test `test_scenery`
-  refuse tout élément sur la route ou un raccourci. `RivieraModels` contient ceux du circuit 1 (villas, aqueducs, citronniers, falaises).
+  par carré de 130 m. `scenery.gdshader` anime tout sans script : vent, bateaux et public selon l'UV. Le test `test_circuits`
+  refuse tout élément sur la route ou un raccourci, portiques et poteaux compris. `RivieraModels` contient ceux de Riviera (villas, aqueducs, citronniers, falaises).
+- **Ambiances** : chaque circuit à thème a son dossier (`tracks/<id>`) : `<id>.gd` donne l'ambiance (`look`), le tracé (`lay_out`) et le décor
+  (`_decorate`), `<id>_models.gd` ses modèles. `TrackLook` réunit ciel, astre, brume, lumière, météo, dessin des barrières et revêtement ; `RibbonBuilder`,
+  `Daylight` et `Scenery` la lisent. `ThemedCircuit` fournit les styles de route et pose boîtes et plaques ; `ThemeModels`, les pièces communes.
+  Sans sol (Pontons, Postes du ciel), une chute fait réapparaître. Pour ajouter un circuit : ces deux fichiers, une ligne à la fin des trois listes de
+  `TrackCatalog`, une place dans `CUPS`, un morceau dans `tools/songs.py`, sa tonalité dans `RaceMusic.KEYS` et ses figures dans `test_circuits`.
 - **Fondus entre surfaces** : `turf.gdshaderinc` calcule la couleur du terrain en un point du monde et un bord irrégulier (`ragged`). Les raccourcis
   (`dirt.gdshader`, transparent sur ses bords ouverts et à ses bouts), le quai (`fringe` de `stone.gdshader`) et les rivages
   (`RibbonBuilder.blend_shore`) s'en servent : ils peignent la même herbe que ce qu'ils recouvrent, donc la limite ne se voit pas.
@@ -58,7 +63,13 @@
 - **Sons** : `KartAudio` (nœud `Audio` de chaque kart) traduit signaux et état en sons, sans rien modifier. Le kart suivi (`close_up`) ne
   dépend pas de la distance ; les autres se taisent au-delà de 45 m et le fantôme toujours. `RaceAudio` joue le compte à rebours, les tours
   et l'arrivée. `SoundBank` donne les fichiers et leurs niveaux. Le bus `World` porte le filtre sous-marin, `Master` un limiteur.
-  Tous les niveaux sont estimés.
+  Moteur : deux boucles par kart (`engine_N` grave, `engine_N_high` brillante) lues en phase par un `AudioStreamSynchronized` ; le régime
+  et l'accélérateur en règlent le mélange. Dérapage : morsure (`screech`), crissement selon le virage, étincelles selon la charge.
+  Le Frelon prévient sa cible par `KartAudio.warn()`. Niveaux réglés par la mesure du mixage, pas encore à l'oreille.
+- **Musique** : `RaceMusic` (nœud `Music` de la course) suit la course sans la modifier : attente, thème, annonce, dernier tour, arrivée,
+  résultats. Le thème et sa couche de tête sont deux fichiers de même longueur lus par un `AudioStreamSynchronized`. Il tient aussi
+  `SoundBank.tuning` : les bruitages mélodiques (`TUNED`), écrits en ré majeur, sont transposés dans la tonalité en cours (`KEYS`).
+  Les morceaux des circuits à thème sont des données (`tools/songs.py`) ; `tools/make_music.py` contient les instruments et la synthèse. Bus `Music`, avec son propre filtre sous-marin.
 - **Menus** (`ui/menu`) : boutons natifs habillés par `MenuTheme`, donc clavier, manette et souris passent par le focus. `MainMenu` écrit
   `Race.chosen_kart` et `chosen_track`, puis ouvre la scène ; `PauseMenu` sert en course et dans le Physics Lab. `GameSettings` garde les
   réglages et ramène toute valeur aberrante dans ses bornes ; les tests n'y lisent jamais ceux du joueur.
@@ -70,6 +81,18 @@
   et tout est procédural. Soleil chaud contre ombres bleutées (`daylight.tscn`) ; `grain.tres`, une seule texture de relief, sert au
   bitume, à l'herbe et aux feuillages ; `road.gdshader` ajoute gomme, poussière et vibreurs bombés ; les karts ont un vernis
   (`PartMesh.VARNISH`) et une ombre de contact. Dans les reflets seulement, le ciel a un sol, sinon le dessous des karts brillerait.
+- **Houle et plongées** : `waves.gdshaderinc` décrit la houle une seule fois, pour la mer, les lacs (`WaterSheet`, mailles de 3 m) et les
+  bateaux qui flottent dessus. Les caustiques viennent de `assets/eau/caustiques.png`, calculée par `tools/make_caustics.py`. La surface
+  s'éclaircit à moins de 17 m de la caméra, sinon le kart qui plonge avant elle disparaît. Sous l'eau (`RacingCameraRig.submerged`),
+  `SpeedBlur` ondule et bleuit l'image dans la même passe que le flou, donc sans seconde copie d'écran, même flou coupé. Le balancement du
+  kart (`KartVisuals._float`) est purement visuel : `FLOAT_LIFT` doit dépasser ce que le balancement fait descendre. La conduite flottante
+  est dans `KartStats`, groupe « Sous l'eau » : `water_steer_response` donne l'inertie de la direction, et l'IA anticipe ce retard
+  (`AIController.SWIM_*`, réglées sur le nombre de murs touchés).
+- **Rendu arcade** (réglage « Rendu ») : couleurs, contours et éblouissement du soleil sont dans `speed_blur.gdshader`, la seule passe plein
+  écran. Moitié moins sous l'eau. À trois ou quatre joueurs, cette passe n'existe pas : les réglages d'`Environment` s'en approchent.
+- **Vie sous-marine** : `Landmarks.seabed` sème algues, coquillages, bénitiers, crabes, poissons et tortues (`tools/blender/fonds_marins.py`) ;
+  leurs mouvements sont les numéros 13 à 17 de `sculpt_motion.gdshaderinc`. Les bulles du décor (`bubbles.gdshader`) se déduisent de l'heure,
+  sans particules à calculer. Le budget de 900 000 triangles par circuit est juste sur Riviera : compter avant d'ajouter.
 - **Eau, panneaux et antigravité** : `caustics.gdshaderinc` éclaire route, sol et pierre sous `WATER_LEVEL`, qui doit rester égal à
   `Landmarks.WATER` ; la surface de l'eau change d'aspect vue d'en dessous. `TrackProps.add_panel()` et `add_antigravity_panels()` posent
   les panneaux de diodes (`panel.gdshader`), visuels seulement. Une route au bord lumineux (`glow`) reçoit dalles et balises au lieu du bitume.
@@ -92,8 +115,14 @@
   le rivage ; la collision du sol reste un simple pavé. Le ciel est fixe : l'animer ferait recalculer ses reflets à chaque image.
 - **Contre-la-montre** : `TimeTrial` s'ajoute à `Race`. `GhostRecording` stocke des poses (20 par seconde), pas des commandes :
   un fantôme reste juste quand les réglages changent. Le fantôme est un kart sans physique ni collision.
-- **HUD** : `ui/race_hud.gd` assemble des `HudWidget` (`ui/hud`), un par information. Chacun lit la course et se redessine à chaque
-  image, sans jamais la modifier. Tout est vectoriel, donc net à toute définition ; la palette et la police sont dans `HudWidget`.
+- **HUD** : `ui/race_hud.gd` assemble des `HudWidget` (`ui/hud`), un par information. Chacun lit la course sans jamais la
+  modifier. Il compare son état 30 fois par seconde (`rate`) et ne se redessine que s'il a changé : `_state()` doit donc contenir tout ce que
+  `_draw()` affiche. `rate = 0` pour ce qui bouge à chaque image. Tout est vectoriel, donc net à toute définition ; la palette et la police sont dans `HudWidget`.
+- **Multijoueur local** : `Race.party` est la liste des `Seat` (appareil et kart) remplie par `Lobby` ; vide, on joue seul. Chaque joueur a son
+  `PlayerInput`, qui ne lit que son `device`. `RaceManager.humans` décide de la fin de course. `SplitScreen` crée une `SubViewport` par joueur
+  sur le même monde et coupe la 3D de la fenêtre ; il la rétablit en sortant. `RaceHud` pose un panneau par joueur, chaque `HudWidget`
+  lisant le kart de son `seat`. Tout ce qui dépend de la distance (sons, effets, pilotes) prend la caméra la plus proche, par
+  `RacingCameraRig.nearest_squared()` : ne jamais supposer une caméra unique.
 - **Boosts : le plus rapide gagne.** Rien ne s'additionne, ni vitesse ni durée.
 - **Caméra en lecture seule.** `RacingCameraRig` lit le kart interpolé à chaque image et amortit séparément cap,
   verticale, hauteur, décalage, inclinaison et FOV. Son `step(delta, …)` est appelable depuis les tests.
@@ -111,19 +140,79 @@ et un second CSV (`…_replay.csv`) est écrit à côté du premier, dans `user:
 
 ## Modèles sculptés (Blender)
 
-Le K-01, sa roue et Niko sont sculptés par des scripts Python lancés dans Blender 5.3, d'après les planches du projet :
+Le K-01, Niko, le K-03 Volt, Zap et leurs roues sont construits par des scripts Python lancés dans Blender 5.3, d'après les planches du projet :
 
 - `tools/blender/volumes.py` décrit les formes par leur distance signée et les fond entre elles ; `studio.py` en tire un maillage allégé,
   le déplie, peint les textures (couleur, ombre/rugosité/métal, relief, lueur), pose les poids du squelette et exporte.
 - `niko.py`, `k01.py` et `roue.py` contiennent les modèles. `tools/blender/build.sh niko k01 roue` les reconstruit sans fenêtre, en deux minutes
   environ par modèle ; `blender --python tools/blender/live.py` montre la construction à l'écran.
+- `volt.py`, `zap.py`, `zap_ecran.py` et `roue_volt.py` construisent, eux, leur maillage boucle par boucle (`cages.py`) avant de le poser sur ces volumes : boucles d'arêtes suivant la forme
+  et les articulations, détails dans la texture. Volt 2 444 triangles, Zap 2 580, roue 516, contre 14 020, 21 191 et 1 800 pour
+  le K-01, Niko et leur roue. C'est la méthode à suivre pour les prochains modèles.
 - Résultat versionné : `assets/karts/*.glb` et leurs PNG, plus un `.blend` par modèle. Le `.blend` se retouche à la main, mais le script l'écrase.
 - Dans le jeu, `KartSculpt` charge un modèle et `kart_sculpt.gdshader` l'affiche. Les pièces dont la couleur de sommet a le rouge à 0 prennent la
   couleur d'équipe. La roue, de rayon 1, est mise à l'échelle de chaque essieu. Le fantôme garde son matériau uni.
 - Pour sculpter un autre kart : mêmes scripts, puis `sculpted_chassis`, `sculpted_wheel` et `sculpted_driver` dans `KartBody`.
   Avant vers -Z, origine au sol, os nommés comme `KartDriver.Bone`. Le gameplay n'en dépend pas.
 
+## Décors sculptés (Blender)
+
+Même atelier que les karts, pour le décor des circuits (`assets/decor`). Riviera n'utilise plus que ces modèles, des collines aux cageots.
+
+- `tools/blender/maconnerie.py` : volumes en mètres (tours, voûtes, niches), cages de quads à arêtes franches, matières de pierre et d'enduit.
+  Chaque modèle décrit un volume détaillé et une cage propre ; la cuisson reporte le détail de l'un sur l'autre.
+- Couches cuites : couleur, relief (normal map), matière (ombre de contact, rugosité, métal), lueur.
+- Trois versions selon la distance : `<nom>.glb`, puis `<nom>_loin1.glb` et `<nom>_loin2.glb`, allégées mais dépliées comme l'original. `DecorSculpt`
+  passe de l'une à l'autre (`visibility_range`) ; la dernière n'affiche que couleur et ombre. Les textures ont leurs mipmaps (`importer.py`).
+- `tools/blender/atelier.sh arche phare…` construit à l'écran, le modèle toujours entier dans le cadre ; `build.sh` fait la même chose sans fenêtre.
+  Les modèles dont la recette n'a pas changé sont sautés (`empreintes.json`, `--tout` pour forcer). `build.sh --essai` vérifie cages et matières en une
+  seconde par modèle ; `planche.py` réunit les aperçus sur une image.
+- Compter 7 à 25 s par modèle. `rangement.py` range les morceaux dépliés, `studio.py` relève positions et normales sans Cycles et peint par petits
+  paquets de points voisins. Les pièces très longues se coupent en tronçons, sinon elles gâchent la texture.
+- Construits au vingtième (`SCALE`), car les pas de l'atelier sont réglés pour un kart ; `DecorSculpt` les agrandit.
+- `matieres.py` : matières (bois, fer, toile, tuiles, enduit, feuilles) et pièces (feuillage, toile, cordage, caisse) communes à tous les décors.
+- Une pièce maîtresse a son fichier. Les petits modèles sont des fonctions de `riviera.py`, `riviera_port.py` et `riviera_halle.py`, construites par leur nom.
+- `DecorSculpt.model(nom, teinte, taille)` rend un maillage léger que `Scenery` accepte comme les autres (`along`, `line`, `border`, `hover`…) et remplace
+  par le modèle sculpté. La teinte ne colore que les zones prévues : murs d'une maison, voile, store.
+- Vie du décor : `DecorSculpt.LIFE` donne à un modèle son mouvement (bateau à flot ou sous voile, oiseau, public, passant, linge, dauphin…), calculé dans
+  `sculpt_motion.gdshaderinc` par la carte graphique, sans coût pour le processeur. `« nom#précision »` : le même modèle avec un autre mouvement.
+  `Flock` : pigeons qui s'envolent au passage d'un kart. Modèles dans `tools/blender/riviera_vie.py`.
+- Contre la répétition : `Variety` (rotation, taille, proportions, décalage, inclinaison) se passe à `Scenery.line` et `along` ; `Scenery.mixed` alterne
+  plusieurs modèles et des vides dans un alignement. Si l'écart fait toucher la route, l'exemplaire revient à une pose sage.
+- `pierre.py` cuit deux carreaux sans couture, pierre et tuiles, pour ce que le jeu construit lui-même : ponts, quais, tunnel (`Landmarks.carved`)
+  et salles (`Room.skin`, `carved_shell.gdshader`).
+- Une matière rend, pour N points, une couleur N x 3 et des nombres ou des listes de N : `made()` le vérifie, car un tableau N x N remplit la mémoire.
+  Blender est de toute façon plafonné à 4 ou 5 Go par `build.sh` et `atelier.sh`.
+- Implantation de Riviera : `tracks/circuit_one/circuit_one.gd` et `riviera_heights.gd`.
+
 ## Performances
+
+### Optimisation et écran partagé
+
+Course à 12 karts, GPU Intel intégré, fenêtre 1280×720, réglages par défaut. « Avant », en écran partagé, est sa première version.
+« Après » compte la résolution adaptative.
+
+| Cas | Avant | Après |
+|---|---|---|
+| Seul, Riviera | 63 à 68 images/s | 80 |
+| Seul, circuit 2 | 76 à 78 | 87 à 96 |
+| 2 joueurs, Riviera | 41 à 46 | 68 à 76 |
+| 4 joueurs, Riviera | 21 à 28 | 48 |
+| 4 joueurs, circuit 2 | non mesuré | 55 à 60 |
+
+Triangles par image, Riviera : 601 000 → 315 000 seul, 2 363 000 → 884 000 à quatre. Processeur par image : 10,1 → 8,5 ms seul, 22,3 → 14,1 ms à quatre.
+
+- **Niveaux de détail** : `PartMesh.with_lods()` les calcule au chargement pour décor, objets et karts ; `VergeGrass` a deux touffes simplifiées.
+  En écran partagé, `Graphics.SPLIT_LOD` les fait venir plus tôt.
+- **Ombres** : aucun kart n'en projette au-delà de 32 m ; portée de 40 m en écran partagé.
+- **`RouteTracker`** cherche autour de la dernière position, et largement une fois sur huit ou au bord de cette fenêtre.
+- **Résolution adaptative** (`core/render_scale.gd`) : la 3D descend jusqu'à 65 % de sa taille quand le GPU est en retard, puis remonte.
+  L'objectif est 60 images/s, ou la fréquence de l'écran si elle est plus basse. Elle ne baisse que si le GPU remplit 80 % de l'image : avant le
+  2026-12-29, une image en retard suffisait, et Riviera tournait à la définition minimale avec un GPU occupé à 53 %.
+- **Charge** (Riviera, 12 karts, 4 cœurs) : scripts 2,8 ms et physique 3,4 ms par image de 16,7 ms, sur un fil. Le processeur ne limite rien ;
+  un fil de rendu séparé ou une image d'avance n'apportent aucun gain mesurable.
+
+### Mesures précédentes
 
 Mesures du 2026-12-28 avec `tools/benchmark.sh <rendu> [actuel|details] [--fullscreen]`, GPU Intel ADL-N intégré,
 sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l'échelle du bureau.
@@ -140,7 +229,7 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
   Le décor coûte environ 2 ms de GPU. Sans effet mesurable : ciel en demi-définition, niveaux de détail du décor.
   Réserve connue : la qualité « Équilibrée » (810 lignes) rend 4 à 10 images/s, contre une image un peu moins nette.
   L'image remplit désormais un écran 16:10 (1440×900 en 3D au lieu de 1440×810) : 6 à 10 images/s. Le HUD : 2 à 3 images/s.
-- Coût des options graphiques, `tools/benchmark.sh mobile graphismes --fullscreen` : circuit 1, image figée, une option changée à la fois.
+- Coût des options graphiques, `tools/benchmark.sh mobile graphismes --fullscreen` : Riviera, image figée, une option changée à la fois.
   Référence (valeurs par défaut) : 62 à 64 images/s.
 
   | Option | Images/s | Option | Images/s |
@@ -158,7 +247,7 @@ sans synchro verticale. Le plein écran fait 3072×1920 à cause de la mise à l
   Circuits avec ouvrages et figures, course à 12 karts : 82 et 83 images/s au premier virage, 87 dans la double boucle, 94 entre pont et mur.
   Après le travail sur l'eau, le bitume, l'herbe et les panneaux : 74 à 80 images/s sur quatre passages, GPU 7,2 à 7,9 ms,
   1 % d'images au-delà de 17 à 21 ms.
-  Avec la côte refaite, l'herbe en relief et les modèles sculptés : 65 et 67 images/s sur le circuit 1 (GPU 9,5 à 10 ms), 75 et 82 sur le circuit 2 ;
+  Avec la côte refaite, l'herbe en relief et les modèles sculptés : 65 et 67 images/s sur Riviera (GPU 9,5 à 10 ms), 75 et 82 sur le circuit 2 ;
   1 % d'images au-delà de 17 à 26 ms. L'herbe coûte environ 1 ms ; les modèles sculptés (42 000 triangles par K-01), rien de mesurable.
   À éviter : lire la profondeur ou l'image de l'écran dans un shader de décor, 8 images/s de perdues.
 

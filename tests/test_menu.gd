@@ -17,6 +17,17 @@ func _presses(actions: Array[String]) -> void:
 		await _press(action)
 
 
+## Vrai bouton de manette, à travers l'InputMap.
+func _button(index: JoyButton) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = index
+		event.pressed = pressed
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+		await get_tree().process_frame
+
+
 func _menu() -> MainMenu:
 	GameSettings.path = "user://test/settings_%d.cfg" % OS.get_process_id()
 	DirAccess.make_dir_recursive_absolute(GameSettings.path.get_base_dir())
@@ -60,11 +71,27 @@ func test_race_with_chosen_kart_and_track() -> void:
 	_close(race, menu)
 
 
-func test_grand_prix_skips_the_track() -> void:
+func test_gamepad_confirms_and_goes_back() -> void:
+	var menu: MainMenu = await _menu()
+	await _button(JOY_BUTTON_A)
+	check(menu.screen == MainMenu.Screen.KART, "A valide : %d" % menu.screen)
+	await _button(JOY_BUTTON_A)
+	check(menu.screen == MainMenu.Screen.TRACK, "A valide le kart : %d" % menu.screen)
+	await _button(JOY_BUTTON_B)
+	check(menu.screen == MainMenu.Screen.KART, "B revient : %d" % menu.screen)
+	await _button(JOY_BUTTON_B)
+	check(menu.screen == MainMenu.Screen.TITLE, "B revient au titre : %d" % menu.screen)
+	_close(null, menu)
+
+
+func test_grand_prix_asks_for_a_cup() -> void:
 	var menu: MainMenu = await _menu()
 	await _presses(["ui_down", "ui_accept", "ui_accept"])
+	check(menu.screen == MainMenu.Screen.CUP, "écran de la coupe : %d" % menu.screen)
+	await _presses(["ui_cancel", "ui_accept", "ui_right", "ui_accept"])
 	var race := await _opened() as Race
-	check(race != null and race.grand_prix and race.track == 0, "Grand Prix ouvert")
+	check(race != null and race.grand_prix and race.track == TrackCatalog.CUPS[1][0], "Grand Prix ouvert sur la deuxième coupe")
+	GrandPrix.chosen_cup = 0
 	_close(race, menu)
 	GrandPrix.current = null
 

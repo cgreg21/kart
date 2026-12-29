@@ -12,13 +12,18 @@ var _flash: float = 0.0
 
 
 func _process(delta: float) -> void:
-	_shown = KartMath.damp(_shown, absf(race.viewed.kart.forward_speed) * 3.6, 14.0, delta)
-	_flash = move_toward(_flash, 1.0 if race.viewed.kart.boost.is_active() else 0.0, delta * 5.0)
+	_shown = KartMath.damp(_shown, absf(viewed.kart.forward_speed) * 3.6, 14.0, delta)
+	_flash = move_toward(_flash, 1.0 if viewed.kart.boost.is_active() else 0.0, delta * 5.0)
 	super(delta)
 
 
+func _state() -> Array:
+	var kart := viewed.kart
+	return [roundi(_shown * 2.0), _flash, kart.drift.is_drifting(), kart.drift.charge if kart.drift.is_drifting() else 0.0]
+
+
 func _draw() -> void:
-	var kart := race.viewed.kart
+	var kart := viewed.kart
 	var center := Vector2(size.x - 104.0, size.y - 98.0)
 	disc(center, RADIUS + 13.0, INK)
 	var ratio := clampf(_shown / MAX_KMH, 0.0, 1.0)

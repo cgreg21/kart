@@ -14,6 +14,11 @@ func _process(delta: float) -> void:
 	super(delta)
 
 
+## Une fois les lignes arrivées, seuls les temps des retardataires changent.
+func _state() -> Array:
+	return super() if _age < 2.0 else [race.gp_over, race.manager.racers.map(func(racer: Racer) -> Array: return [racer.rank, racer.finish_time])]
+
+
 func _draw() -> void:
 	if race.trial:
 		_draw_trial(race.trial)
@@ -26,11 +31,11 @@ func _draw() -> void:
 func _draw_arrival() -> void:
 	var order := race.manager.racers.duplicate()
 	order.sort_custom(func(a: Racer, b: Racer) -> bool: return a.rank < b.rank)
-	var top := _frame("ARRIVÉE", "%d%s" % [race.viewed.rank, "er" if race.viewed.rank == 1 else "e"], order.size(), "continuer" if race.grand_prix else "recommencer")
+	var top := _frame("ARRIVÉE", _ordinal(race.viewed.rank), order.size(), "continuer" if race.grand_prix else "recommencer")
 	for i: int in order.size():
 		var racer := order[i] as Racer
 		var y := top + i * ROW
-		var x := _row(y, i, racer.name, racer.color, racer == race.viewed)
+		var x := _row(y, i, racer.name, racer.color, racer == race.viewed or racer.is_player)
 		var finish := format_time(racer.finish_time) if racer.has_finished() else ""
 		var time_x := x + (372.0 if race.grand_prix else 500.0)
 		if finish.is_empty():
@@ -46,13 +51,15 @@ func _draw_arrival() -> void:
 func _draw_standings() -> void:
 	var names := race.cup.standings()
 	var place := names.find(race.viewed.name) + 1
-	var top := _frame("GRAND PRIX", "%d%s" % [place, "er" if place == 1 else "e"], names.size(), "nouveau Grand Prix")
+	var top := _frame(race.cup.title().to_upper(), _ordinal(place), names.size(), "nouveau Grand Prix")
 	for i: int in names.size():
 		var color := PAPER
+		var is_player := false
 		for racer: Racer in race.manager.racers:
 			if racer.name == names[i]:
 				color = racer.color
-		var x := _row(top + i * ROW, i, names[i], color, names[i] == race.viewed.name)
+				is_player = racer.is_player
+		var x := _row(top + i * ROW, i, names[i], color, names[i] == race.viewed.name or is_player)
 		var points := race.cup.total(names[i])
 		text(Vector2(x + 500, top + i * ROW + 26), "%d %s" % [points, "pts" if points > 1 else "pt"], 20, PAPER, 1.0, 0)
 
@@ -73,6 +80,11 @@ func _draw_trial(trial: TimeTrial) -> void:
 		slab(Rect2(x - 6, y + 2, WIDTH - 48, ROW - 4), Color(1, 1, 1, 0.12 if i == 0 else 0.05))
 		text(Vector2(x + 18, y + 26), lines[i][0], 19, PAPER, 0.0, 0)
 		digits(Vector2(x + 486, y + 26), lines[i][1], 22, lines[i][2], 1.0)
+
+
+## Place du joueur, en grand dans le titre ; à plusieurs, les lignes en couleur suffisent.
+func _ordinal(rank: int) -> String:
+	return "" if race.is_split() else "%d%s" % [rank, "er" if rank == 1 else "e"]
 
 
 ## Cadre, titre et touche ; retourne l'ordonnée de la première ligne.

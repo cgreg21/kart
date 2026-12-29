@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://tracks/daylight.tscn" id="2"]
 [ext_resource type="Script" path="res://ui/race_hud.gd" id="3"]
 [ext_resource type="Script" path="res://gameplay/audio/race_audio.gd" id="4"]
+[ext_resource type="Script" path="res://gameplay/audio/race_music.gd" id="5"]
 
 [node name="Race" type="Node3D"]
 script = ExtResource("1")
@@ -17,4 +18,9 @@ race = NodePath("..")
 
 [node name="Audio" type="AudioStreamPlayer" parent="." node_paths=PackedStringArray("race")]
 script = ExtResource("4")
+race = NodePath("..")
+
+[node name="Music" type="AudioStreamPlayer" parent="." node_paths=PackedStringArray("race")]
+process_mode = 3
+script = ExtResource("5")
 race = NodePath("..")

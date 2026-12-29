@@ -19,6 +19,8 @@ uniform float turf_above = -100.0;
 uniform vec3 turf_color : source_color;
 uniform vec3 turf_dry : source_color;
 uniform float turf_lawn = 1.0;
+// 1 : dalles jointes, pour les villes et les quais.
+uniform float paved = 0.0;
 varying vec3 world;
 
 #include "res://tracks/caustics.gdshaderinc"
@@ -31,6 +33,14 @@ void vertex() {
 void fragment() {
 	vec2 blades = texture(grain, world.xz / vec2(3.4, 4.6)).rg * 2.0 - 1.0;
 	vec3 color = turf(noise, grain, world.xz, base_color, patch_color, lawn);
+	if (paved > 0.5) {
+		vec2 cell = world.xz / 2.4;
+		vec2 gap = min(fract(cell), 1.0 - fract(cell)) * 2.4;
+		float blur = max(fwidth(world.x), fwidth(world.z));
+		float tint = fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453);
+		color *= 0.88 + 0.24 * tint * smoothstep(1.6, 0.4, blur);
+		color *= 1.0 - 0.35 * (1.0 - smoothstep(0.03, 0.07 + blur, min(gap.x, gap.y))) * smoothstep(0.8, 0.2, blur);
+	}
 	if (turf_above > -50.0) // Rivage : l'herbe du terrain descend en langues sur la grève.
 		color = mix(color, turf(noise, grain, world.xz, turf_color, turf_dry, turf_lawn),
 				smoothstep(-0.12, 0.12, world.y - turf_above + ragged(noise, grain, world.xz) * 0.16));
@@ -38,9 +48,16 @@ void fragment() {
 	color *= 1.0 + mown * 0.13 * (step(0.5, fract(UV.y / 12.0)) * 2.0 - 1.0);
 	color *= mix(1.0, smoothstep(-0.25, 1.1, wall - abs(UV.x)), 0.55 * step(0.1, wall));
 	color *= mix(0.72, 1.0, smoothstep(wet_below, wet_below + 0.5, world.y));
+	// Prairie : le vent y couche de longues vagues, et les pointes des brins luisent à contre-jour vers l'horizon.
+	float gust = texture(noise, world.xz / 40.0 + TIME * vec2(0.05, 0.03)).r - 0.5;
+	float graze = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	color *= 1.0 + lawn * (1.0 - paved) * (0.3 * gust * smoothstep(0.2, 0.9, graze) + 0.26 * graze * graze * graze);
 	ALBEDO = mix(color, vec3(0.97, 1.0, 1.0), foam(noise, world, TIME));
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.2;
-	if (world.y < WATER_LEVEL) EMISSION = caustics(noise, world, TIME);
-	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(blades.x, 0.0, blades.y, 0.0)).xyz * mix(0.45, 0.2, lawn));
+	if (world.y < water_level) {
+		EMISSION = caustics(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, TIME) * (ALBEDO * 1.3 + 0.12);
+		ALBEDO *= dimmed(world);
+	}
+	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(blades.x, 0.0, blades.y, 0.0)).xyz * mix(0.45, 0.2, lawn) * (1.0 - 0.7 * paved));
 }

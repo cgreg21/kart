@@ -22,8 +22,26 @@ static func glow_material() -> StandardMaterial3D:
 
 static func bubble_material() -> StandardMaterial3D:
 	if _bubble == null:
-		_bubble = _material(radial([0.0, 0.6, 0.82, 1.0], [Color(1, 1, 1, 0.25), Color(1, 1, 1, 0.3), Color.WHITE, Color(1, 1, 1, 0)]))
+		_bubble = _material(ImageTexture.create_from_image(_bubble_image()))
+		_bubble.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED # Le reflet reste en haut à gauche.
 	return _bubble
+
+
+## Bulle : paroi mince, reflet du soleil et son renvoi du côté opposé.
+static func _bubble_image() -> Image:
+	const SIZE := 64
+	var image := Image.create(SIZE, SIZE, true, Image.FORMAT_RGBA8)
+	for y: int in SIZE:
+		for x: int in SIZE:
+			var at := Vector2(x + 0.5, y + 0.5) / SIZE * 2.0 - Vector2.ONE
+			var r := at.length()
+			var shell := smoothstep(0.55, 0.9, r) * smoothstep(1.0, 0.92, r)
+			var shine := smoothstep(0.32, 0.1, at.distance_to(Vector2(-0.36, -0.42)))
+			var back := shell * smoothstep(0.2, 0.9, at.normalized().dot(Vector2(0.6, 0.8)))
+			var alpha := clampf(0.12 * smoothstep(1.0, 0.92, r) + 0.6 * shell + shine + 0.35 * back, 0.0, 1.0)
+			image.set_pixel(x, y, Color(Color(0.68, 0.9, 1.0).lerp(Color.WHITE, maxf(shine, back)), alpha))
+	image.generate_mipmaps()
+	return image
 
 
 ## Brins d'herbe et grains : opaques, éclairés comme le sol.

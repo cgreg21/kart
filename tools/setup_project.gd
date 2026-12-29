@@ -40,6 +40,9 @@ func _init() -> void:
 	_action("look_back", [_key(KEY_C), _button(JOY_BUTTON_Y)])
 	_action("pause", [_key(KEY_ESCAPE), _button(JOY_BUTTON_START)])
 	_action("mute", [_letter(KEY_M), _button(JOY_BUTTON_RIGHT_STICK)])
+	# Menus : Godot ne donne aucun bouton de manette à ces deux actions, seulement aux directions.
+	_action("ui_accept", [_letter(KEY_ENTER), _letter(KEY_KP_ENTER), _letter(KEY_SPACE), _button(JOY_BUTTON_A)], 0.5)
+	_action("ui_cancel", [_letter(KEY_ESCAPE), _button(JOY_BUTTON_B)], 0.5)
 	# Outils de développement.
 	_action("debug_reset", [_key(KEY_R), _button(JOY_BUTTON_BACK)])
 	_action("debug_next_section", [_key(KEY_PAGEDOWN), _button(JOY_BUTTON_DPAD_UP)])
@@ -56,14 +59,14 @@ func _init() -> void:
 	quit(ProjectSettings.save())
 
 
-## Master porte un limiteur ; World réunit moteurs et effets, avec un filtre actif seulement sous l'eau.
+## Master porte un limiteur ; World réunit moteurs et effets, avec un filtre actif seulement sous l'eau. Music a le sien.
 func _lay_out_buses() -> void:
 	while AudioServer.bus_count > 1:
 		AudioServer.remove_bus(1)
 	while AudioServer.get_bus_effect_count(0) > 0:
 		AudioServer.remove_bus_effect(0, 0)
 	AudioServer.add_bus_effect(0, AudioEffectHardLimiter.new())
-	for bus: Array in [["World", "Master"], ["Engines", "World"], ["Effects", "World"]]:
+	for bus: Array in [["World", "Master"], ["Engines", "World"], ["Effects", "World"], ["Music", "Master"]]:
 		var index := AudioServer.bus_count
 		AudioServer.add_bus()
 		AudioServer.set_bus_name(index, bus[0])
@@ -72,6 +75,10 @@ func _lay_out_buses() -> void:
 	muffled.cutoff_hz = 600.0
 	AudioServer.add_bus_effect(1, muffled)
 	AudioServer.set_bus_effect_enabled(1, 0, false)
+	var softened := AudioEffectLowPassFilter.new()
+	softened.cutoff_hz = 900.0
+	AudioServer.add_bus_effect(4, softened)
+	AudioServer.set_bus_effect_enabled(4, 0, false)
 	ResourceSaver.save(AudioServer.generate_bus_layout(), "res://default_bus_layout.tres")
 
 

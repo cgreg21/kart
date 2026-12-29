@@ -8,7 +8,7 @@ var _change: Color = PAPER
 
 
 func _process(delta: float) -> void:
-	var rank := race.viewed.rank
+	var rank := viewed.rank
 	if rank != _rank:
 		if _rank != 0 and race.manager.state == RaceManager.State.RACING:
 			_pop = 1.0
@@ -16,6 +16,10 @@ func _process(delta: float) -> void:
 		_rank = rank
 	_pop = move_toward(_pop, 0.0, delta * 2.2)
 	super(delta)
+
+
+func _state() -> Array:
+	return [_rank, _pop, race.trial and race.manager.time > 1.0, snappedf(race.trial.gap, 0.1) if race.trial else 0.0]
 
 
 func _draw() -> void:

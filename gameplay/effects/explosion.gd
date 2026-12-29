@@ -27,6 +27,7 @@ static func _spawn(parent: Node, at: Vector3, up: Vector3, color: Color, size: f
 func _build(color: Color, size: float, fiery: bool) -> void:
 	var pale := color.lerp(Color.WHITE, 0.6)
 	if fiery:
+		add_child(_boom(size))
 		var fire := _burst(Puffs.smoke_material(), 18, 0.85, 0.85 * size, 1.9, 5.5 * size, Puffs.gradient(
 				[0.0, 0.12, 0.28, 0.5, 1.0], [Color(1, 0.97, 0.75), Color(1, 0.72, 0.15), Color(1.0, 0.4, 0.07), Color(0.3, 0.27, 0.27, 0.6), Color(0.4, 0.4, 0.42, 0)]))
 		fire.color_initial_ramp = Puffs.gradient([0.0, 1.0], [Color.WHITE, Color(0.85, 0.6, 0.5)])
@@ -40,6 +41,18 @@ func _build(color: Color, size: float, fiery: bool) -> void:
 	flash.position.y = 0.6
 	_ring(color, 4.5 * size)
 	get_tree().create_timer(LIFE, false).timeout.connect(queue_free)
+
+
+func _boom(size: float) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = SoundBank.sound(&"explosion")
+	player.bus = &"Effects"
+	player.volume_db = SoundBank.SHOTS[&"explosion"] + linear_to_db(clampf(size, 0.3, 1.0))
+	player.pitch_scale = randf_range(0.92, 1.08)
+	player.unit_size = 9.0
+	player.max_distance = KartAudio.HEARING * 1.5
+	player.autoplay = true
+	return player
 
 
 func _burst(material: Material, amount: int, life: float, size: float, growth: float, speed: float, ramp: Gradient) -> CPUParticles3D:

@@ -7,9 +7,9 @@ Prototype de course de karts arcade sous Godot 4.8 (GDScript typé). Priorité a
 ```sh
 godot --path .          # menu principal
 godot --path . res://gameplay/race/race.tscn         # course directe, 3 tours contre 11 IA
-godot --path . res://gameplay/race/grand_prix.tscn   # Grand Prix : tous les circuits, classement par points
+godot --path . res://gameplay/race/grand_prix.tscn   # Grand Prix : une coupe, classement par points
 godot --path . res://gameplay/race/time_trial.tscn   # contre-la-montre avec fantôme
-tools/test.sh           # tests headless, environ 1 min
+tools/test.sh           # tests headless, @DUREE@
 tools/test.sh test_lab  # un seul fichier
 FPS=30 tools/test.sh    # même physique, affichage simulé à 30 images/s
 ```
@@ -35,6 +35,18 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 
 Développement : F1 télémétrie, F2, F3, F4, F7 variantes de vitesse, boost, caméra et accélération, F5 enregistrer, F6 rejouer, F8 pilote automatique.
 
+## Multijoueur local
+
+De 2 à 4 joueurs sur le même écran : « Multijoueur local » dans le menu principal.
+
+1. Chacun appuie sur A (manette) ou Entrée (clavier) pour entrer. Un seul joueur peut prendre le clavier.
+2. Gauche et droite changent de kart, A ou Entrée valide, B ou Échap annule puis quitte.
+3. Quand tout le monde est prêt, choisir course ou Grand Prix, la difficulté, puis le circuit ou la coupe.
+
+À deux, l'écran est coupé côte à côte ; à trois ou quatre, en quarts. À trois, le quart libre montre la carte et les places.
+Les adversaires complètent la grille jusqu'à 12 karts. La course se termine quand tous les joueurs sont arrivés.
+Une manette débranchée met la partie en pause. Ces courses ne sont pas ajoutées à `results.jsonl`.
+
 ## Affichage en course
 
 Tour et temps en haut à gauche, objets en haut au centre (l'anneau bleu est la durée de la Bulle), carte en haut à droite, place en bas
@@ -46,12 +58,12 @@ Tour et temps en haut à gauche, objets en haut au centre (l'anneau bleu est la 
 |---|---|---|---|---|---|---|
 | K-01 Classic | Équilibré, conduit par Niko | 10 | 10 | 10 | 10 | 10 |
 | Flèche | Monoplace rapide, lente à relancer | 15 | 5 | 11 | 6 | 6 |
-| Puce | Très vive, légère, lente en ligne droite | 6 | 18 | 3 | 17 | 14 |
+| K-03 Volt | Très vif, léger, lent en ligne droite, conduit par Zap | 6 | 18 | 3 | 17 | 14 |
 | Mastoc | Lourd et rapide, tourne large | 15 | 8 | 19 | 5 | 8 |
 | Rafale | Faite pour le dérapage | 9 | 9 | 8 | 13 | 17 |
 | Dune | Tout-terrain qui se relance bien | 10 | 15 | 14 | 11 | 9 |
 
-Niveaux de 1 à 20. Le dernier kart et le dernier circuit choisis dans le menu sont retenus.
+Niveaux de 1 à 20. Le dernier kart, le dernier circuit et la dernière coupe choisis dans le menu sont retenus.
 
 ## Objets
 
@@ -76,10 +88,24 @@ cherchent pas les boîtes et ignorent les raccourcis.
 
 ## Circuits
 
-- **Circuit 1**, côte méditerranéenne, 2,2 km : village et port, aqueducs fleuris, tunnel sous une colline, pont de pierre sur un lac, deux sauts, mur antigravité prolongé en vrille, vol plané, passage sous
-  le même lac, boucle verticale avant l'arrivée.
-- **Lagune**, île, 2,1 km : plongée entre les coraux, pont suspendu, tremplin, double boucle, grotte, falaise antigravité, grand saut, vrille, long vol
-  au-dessus du sable.
+Quatorze circuits, chacun avec son ciel, sa lumière, ses barrières, sa route, son décor et sa musique.
+
+| Circuit | Coupe | Longueur | Ambiance et figures |
+|---|---|---|---|
+| Riviera | Vagues | @circuit_one@ | Côte méditerranéenne : village et port, aqueducs fleuris, lac traversé puis plongé, vrille, vol plané, boucle |
+| Lagune | Vagues | @circuit_two@ | Île : plongée dans les coraux, pont suspendu, double boucle, grotte, falaise antigravité, long vol |
+| Pontons du lagon | Vagues | @pontons@ | Village sur pilotis au-dessus d'une eau turquoise : planches, deux tremplins, vol. Aucun sol sous la route |
+| Port aux cerisiers | Vagues | @cerisiers@ | Port japonais au soleil couchant : cerisiers, torii, pont rouge, vrille, vol |
+| Mine de cuivre | Cimes | @mine@ | Vallée alpine : viaduc à wagonnets, falaises et cascades, mur antigravité, vol |
+| Postes du ciel | Cimes | @courrier@ | Îles volantes au-dessus d'une mer de nuages : dirigeables, vrille, saut, vol. Aucun sol sous la route |
+| Palais de glace | Cimes | @glace@ | Nuit polaire : aurore, château de glace, lacets, vrille, vol, boucle |
+| Oasis du soleil | Braises | @oasis@ | Désert : souk, arches, dunes, falaise antigravité, saut du canyon |
+| Serre carnivore | Braises | @serre@ | Serre victorienne envahie de plantes carnivores : viaduc de fer, vrille, saut |
+| Fonderie | Braises | @fonderie@ | Usine dans un volcan : saut de lave, pont métallique, vrille, vol |
+| Port pirate | Braises | @pirates@ | Port sous l'orage : conteneurs, galions, coque antigravité, saut, vol |
+| Néopolis | Minuit | @neopolis@ | Mégalopole de néons la nuit : viaduc, tube antigravité, grand vol |
+| Cathédrale | Minuit | @cathedrale@ | Cathédrale hantée au clair de lune : vitraux, rosace en boucle, grand orgue antigravité |
+| Station abyssale | Minuit | @station@ | Base sous-marine : tunnel de verre, coraux lumineux, raies, boucle, vrille |
 
 Sur un tremplin, appuyer sur dérapage au moment de décoller fait une figure et donne un boost à l'atterrissage, ou à l'ouverture de
 l'aile avant un vol. Un panneau lumineux orange annonce un tremplin, bleu un vol, cyan une zone antigravité.
@@ -101,12 +127,12 @@ s'étonne en antigravité et retient son souffle sous l'eau.
 
 ## Raccourcis
 
-Deux chemins de terre par circuit, signalés par une pancarte en bois à flèche jaune. La terre freine : sans boost, on n'y gagne
+Deux chemins de terre sur Riviera et Lagune, un sur Oasis du soleil, signalés par une pancarte en bois à flèche jaune. La terre freine : sans boost, on n'y gagne
 rien ; avec une Turbine, 0,3 à 0,8 s. L'IA les prend quand elle a une Turbine.
 
 ## Grand Prix
 
-Le joueur part dernier à la première manche, puis à la place de son arrivée précédente. Barème : 15, 12, 10, 9, 8… 1 point.
+Quatre coupes de trois ou quatre circuits : Vagues, Cimes, Braises, Minuit. Le joueur part dernier à la première manche, puis à la place de son arrivée précédente. Barème : 15, 12, 10, 9, 8… 1 point.
 Quitter la scène abandonne le Grand Prix en cours.
 
 ## Contre-la-montre
@@ -116,7 +142,7 @@ au prochain essai ; l'écart en secondes s'affiche en bas à gauche. Supprimer l
 
 ## Options
 
-Volumes (général, moteurs, effets), plein écran et « Graphismes avancés », depuis le menu principal ou la pause. Chaque réglage
+Volumes (général, musique, moteurs, effets), plein écran et « Graphismes avancés », depuis le menu principal ou la pause. Chaque réglage
 s'applique aussitôt et est gardé dans `user://settings.cfg` ; supprimer ce fichier rétablit les valeurs d'origine.
 
 | Graphismes avancés | Choix | Par défaut |
@@ -124,6 +150,7 @@ s'applique aussitôt et est gardé dans `user://settings.cfg` ; supprimer ce fic
 | Préréglage | Bas, Moyen, Élevé, Ultra ; « Personnalisé » dès qu'un réglage s'en écarte | Élevé |
 | Résolution | Écran, 1440p, 1080p, 900p, 720p : toute l'image, interface comprise | 1080p |
 | Netteté de la 3D | Fluide (720 lignes), Équilibrée (810), Nette (900), Très nette (1080), Maximale : la 3D seule | Nette |
+| Résolution adaptative | Non, Oui : la 3D perd en netteté, jusqu'à 65 %, quand le GPU ne suit pas | Oui |
 | Anticrénelage | Non, FXAA, SMAA, MSAA 2x, MSAA 4x | MSAA 2x |
 | Ombres | Non, Basses, Moyennes, Élevées | Moyennes |
 | Halo lumineux | Non, Léger, Fort | Léger |
@@ -132,10 +159,14 @@ s'applique aussitôt et est gardé dans `user://settings.cfg` ; supprimer ce fic
 | Couleurs | Naturelles, Vives | Naturelles |
 | Synchro verticale, images/s | Non, Oui | Oui, Non |
 
-## Sons
+## Sons et musique
 
 Les sons sont synthétisés par `tools/make_sounds.gd` ; aucun ne vient d'un autre jeu. Pour en remplacer un, déposer un WAV du même nom
-dans `resources/sounds` et ne plus relancer l'outil, qui l'écraserait. Il n'y a pas encore de musique.
+dans `resources/sounds` et ne plus relancer l'outil, qui l'écraserait.
+
+Les musiques sont des thèmes originaux, composés et synthétisés par `tools/make_music.py` et `tools/songs.py` (Python avec numpy, et ffmpeg) dans
+`resources/music` : menu, un thème par circuit et tableau d'arrivée. En course, des percussions s'ajoutent quand le joueur mène ; au dernier
+tour, le thème reprend 1,2 fois plus vite et un demi-ton plus haut ; sous l'eau, il est étouffé ; en pause, il baisse.
 
 ## Documentation
 

@@ -10,10 +10,10 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, deux circuits décorés avec raccourcis, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix, six karts. Karts aux carrosseries galbées, pilotes animés, premier kart, pilote au visage animé et roues sculptés dans Blender d'après planches (K-01 et Niko), premier circuit refait (côte méditerranéenne), herbe en relief, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
-| 10 | Assets définitifs | Commencé : K-01 et Niko. Reste : les cinq autres karts et leurs pilotes |
-| 11 | Menus et interface | HUD de course, menu principal, choix du kart, de la difficulté et du circuit, options, graphismes avancés, pause. Reste : touches configurables |
-| 12 | Multijoueur et optimisation | À faire |
+| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, quatorze circuits décorés aux ambiances distinctes, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix en quatre coupes, six karts. Karts aux carrosseries galbées, pilotes animés, premier kart, pilote au visage animé et roues sculptés dans Blender d'après planches (K-01 et Niko), premier circuit refait (côte méditerranéenne), herbe en relief, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
+| 10 | Assets définitifs | Commencé : K-01 et Niko, K-03 Volt et Zap (modèles allégés). Reste : retopologie du K-01 et de Niko, les quatre autres karts et leurs pilotes |
+| 11 | Menus et interface | HUD de course, menu principal, choix du kart, de la difficulté, du circuit et de la coupe, options, graphismes avancés, pause. Reste : touches configurables |
+| 12 | Multijoueur et optimisation | Multijoueur local de 2 à 4 joueurs et première passe d'optimisation faits. Reste : essai avec plusieurs vraies manettes ; pas de jeu en ligne |
 
 
 ## Phase 5 : reste à mesurer sur vidéo
@@ -96,7 +96,7 @@ pour 12 karts, aucune réapparition. Quatre courses ne suffisent pas à mesurer 
 
 ## Équilibre des karts
 
-- Seul en piste, sans objet (`tests/test_karts.gd`) : 3,5 % au plus entre le plus rapide (Flèche) et le plus lent (Puce).
+- Seul en piste, sans objet (`tests/test_circuits.gd`) : 3,5 % au plus entre le plus rapide (Flèche) et le plus lent (K-03 Volt, ex-Puce, mêmes réglages).
 - En course avec objets, quatre courses simulées de 2 tours, deux karts de chaque : rang moyen de 4,8 (Flèche) à 8,3 (Mastoc)
   sur 12. L'échantillon est petit : l'incertitude est d'environ ± 1,2 place.
 
@@ -106,20 +106,23 @@ Mesures de `tests/test_shortcuts.gd`, pilotage automatique, même tronçon par l
 
 | Raccourci | Route | Chemin | Route + Turbine | Chemin + Turbine |
 |---|---|---|---|---|
-| Circuit 1, premier virage | 10,51 s | 10,62 s | 9,93 s | 9,65 s |
-| Circuit 1, dernier virage | 10,88 s | 11,23 s | 10,31 s | 9,99 s |
+| Riviera, premier virage | 10,51 s | 10,62 s | 9,93 s | 9,65 s |
+| Riviera, dernier virage | 10,88 s | 11,23 s | 10,31 s | 9,99 s |
 | Lagune, grande courbe | 10,10 s | 10,19 s | 9,52 s | 8,74 s |
 | Lagune, dernier virage | 9,43 s | 9,45 s | 8,85 s | 8,57 s |
+| Oasis du soleil, virage du fort | 11,15 s | 11,16 s | 10,57 s | 10,36 s |
 
 ## Limites connues
 
+- Écran partagé : à trois ou quatre, pas de flou de mouvement et FXAA au lieu du MSAA. Essayé avec des manettes simulées seulement ; mélange sonore jamais écouté.
 - Pas de demi-tour sur place ni d'assistance à la direction.
 - Pas d'interface pour reconfigurer les touches : passer par l'InputMap de l'éditeur.
 - L'IA n'esquive pas les autres karts.
 - Un record de contre-la-montre reste valable après un changement de réglages, même si la conduite est devenue plus rapide.
 - Le fantôme ne montre ni étincelles, ni flammes, ni fumée, ni traces.
-- Le Grand Prix n'a que deux manches et n'est pas sauvegardé.
+- Le Grand Prix n'est pas sauvegardé.
+- Les douze circuits à thème n'ont été parcourus que par l'IA ; un seul a un raccourci. Difficulté et équilibre n'y sont pas mesurés.
 - Défaut de Godot 4.8 : à des milliers d'images/s, changer le volume d'un son 3D peut faire planter le fil audio. Vu une fois dans les tests
   accélérés, reproduit hors du jeu. Les tests ne gardent donc le son que dans `test_audio`. Jamais vu à cadence normale, mais pas exclu.
 - Le préréglage Ultra tombe à 26 images/s sur le GPU intégré de développement.
-- Pas de musique ; niveaux sonores vérifiés par la mesure, pas encore à l'oreille.
+- Musique et niveaux sonores vérifiés par la mesure, pas encore à l'oreille. Instruments synthétisés, pas de réverbération dans les tunnels.

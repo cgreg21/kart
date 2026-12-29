@@ -8,9 +8,15 @@ extends Node3D
 ## Environnement appliqué quand l'œil de la caméra est sous l'eau.
 @export var underwater: Environment
 
+## Nombre de joueurs qui se partagent l'écran.
+var shared: int = 1
+
 var camera: Camera3D
 ## 0 à 1 : intensité de l'effet de boost.
 var boost_amount: float = 0.0
+
+## L'œil de la caméra est sous l'eau.
+var submerged: bool = false
 
 var _direction: Vector3 = Vector3.FORWARD
 var _up: Vector3 = Vector3.UP
@@ -20,6 +26,34 @@ var _side_offset: float = 0.0
 var _roll: float = 0.0
 var _clearance: float = INF
 var _glide: float = 0.0
+
+
+## Caméras de course en service, une par joueur.
+static var _active: Array[RacingCameraRig] = []
+
+
+## Carré de la distance entre `node` et la caméra la plus proche : à plusieurs, un kart loin de l'un peut être
+## près de l'autre. Négatif sans caméra.
+static func nearest_squared(node: Node3D) -> float:
+	var at := node.global_position
+	var best := -1.0
+	for rig: RacingCameraRig in _active:
+		var distance := rig.global_position.distance_squared_to(at)
+		if best < 0.0 or distance < best:
+			best = distance
+	if best < 0.0 and node.is_inside_tree(): # Menu : une caméra ordinaire.
+		var camera := node.get_viewport().get_camera_3d()
+		if camera:
+			best = camera.global_position.distance_squared_to(at)
+	return best
+
+
+func _enter_tree() -> void:
+	_active.append(self)
+
+
+func _exit_tree() -> void:
+	_active.erase(self)
 
 
 func _ready() -> void:
@@ -33,15 +67,23 @@ func _ready() -> void:
 	camera.make_current()
 	add_to_group("camera_rigs")
 	Graphics.apply_camera(self)
-	var blur := SpeedBlur.new()
-	blur.rig = self
-	add_child(blur)
+	if shared < 3: # Au-delà, les vues sont trop petites pour que le filé se remarque.
+		var blur := SpeedBlur.new()
+		blur.rig = self
+		add_child(blur)
 	kart.teleported.connect(snap)
 	snap()
 
 
 func _process(delta: float) -> void:
-	step(delta, kart.get_global_transform_interpolated(), Input.is_action_pressed("look_back"))
+	step(delta, kart.get_global_transform_interpolated(), _looks_back())
+
+
+func _looks_back() -> bool:
+	if shared == 1:
+		return Input.is_action_pressed("look_back")
+	var input := kart.command_source as PlayerInput # Null une fois l'arrivée franchie.
+	return input != null and input.looks_back()
 
 
 ## Place immédiatement la caméra derrière le kart, sans transition.
@@ -75,9 +117,10 @@ func step(delta: float, target: Transform3D, look_back: bool) -> void:
 	var focus := pivot + view * settings.look_ahead + side * offset
 
 	global_transform = Transform3D(Basis.looking_at(focus - eye, _up.rotated(view, _roll)), eye)
-	camera.environment = underwater if WaterZone.contains(get_world_3d(), eye) else null
+	submerged = WaterZone.contains(get_world_3d(), eye)
+	camera.environment = underwater if submerged else null
 	var speed_ratio := clampf(kart.forward_speed / kart.stats.max_speed, 0.0, 1.0)
-	camera.fov = settings.fov + settings.speed_fov * speed_ratio * speed_ratio + settings.boost_fov * boost_amount
+	camera.fov = settings.fov + (settings.narrow_fov if shared == 2 else 0.0) + settings.speed_fov * speed_ratio * speed_ratio + settings.boost_fov * boost_amount
 
 
 func _update_orientation(delta: float, target: Transform3D) -> void:

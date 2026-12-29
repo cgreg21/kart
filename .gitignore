@@ -1,4 +1,15 @@
+# Cache de Godot
 .godot/
+
+# Jeu exporté, captures et essais
 build/
+*.pck
+*.exe
+*.x86_64
+*.apk
+*.aab
+
+# Fichiers temporaires
 *.tmp
+*.blend[0-9]*
 __pycache__/

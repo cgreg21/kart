@@ -14,6 +14,10 @@ const FOOT := 8
 ## Touffes par échantillon et par bord de raccourci.
 const PATH_EDGE := 6
 
+## Taille (m) en dessous de laquelle un détail ne se voit plus : Godot en déduit la distance de chaque version simplifiée.
+const NEAR_LOD := 0.014
+const FAR_LOD := 0.04
+
 ## Nombre de touffes et de fleurs.
 var planted: int = 0
 
@@ -31,7 +35,7 @@ func _init(builder: RibbonBuilder) -> void:
 	var tuft := _tuft()
 	var flower := _flower()
 	for segment: RibbonBuilder.Segment in builder.segments:
-		if segment.style.shoulder <= 0.0 or segment.style.antigravity:
+		if segment.style.shoulder <= 0.0 or segment.style.antigravity or segment.style.verge.a > 0.0:
 			continue
 		for first: int in range(segment.first, segment.last, CHUNK):
 			var blades: PackedFloat32Array = []
@@ -137,7 +141,15 @@ static func _tuft() -> Mesh:
 			tool.set_normal(Vector3.UP)
 			tool.add_vertex(corner[0])
 	tool.index()
-	return tool.commit()
+	# De loin, un seul triangle par brin, puis cinq brins : trois à cinq fois moins de travail pour la même touffe.
+	var arrays := tool.commit_to_arrays()
+	var full := arrays[Mesh.ARRAY_INDEX] as PackedInt32Array
+	var thin: PackedInt32Array = []
+	for i: int in 9:
+		thin.append_array([full[i * 9], full[i * 9 + 7], full[i * 9 + 2]])
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {NEAR_LOD: thin, FAR_LOD: thin.slice(0, 15)})
+	return mesh
 
 
 ## Petite fleur : corolle plate au bout d'une tige. UV.x : 0 tige, 0,5 pétale, 1 cœur.

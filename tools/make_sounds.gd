@@ -8,14 +8,14 @@ const FOLDER := "res://resources/sounds/"
 const LOOP_TIME := 2.0
 
 ## Un moteur par kart, dans l'ordre de KartCatalog : explosions par seconde (entier, pour boucler),
-## résonance de l'échappement (Hz), durée d'une explosion (s), irrégularité, souffle, sifflement (Hz).
+## résonance de l'échappement (Hz), durée d'une explosion (s), irrégularité, souffle, sifflement (Hz), note de la transmission (Hz).
 const ENGINES: Array[Array] = [
-	[84, 210.0, 0.012, 0.25, 0.15, 0.0],
-	[128, 420.0, 0.007, 0.12, 0.10, 0.0],
-	[104, 520.0, 0.006, 0.20, 0.12, 0.0],
-	[52, 110.0, 0.022, 0.35, 0.20, 0.0],
-	[96, 330.0, 0.010, 0.15, 0.10, 1430.0],
-	[66, 160.0, 0.016, 0.45, 0.30, 0.0],
+	[84, 210.0, 0.012, 0.25, 0.15, 0.0, 330.0],
+	[128, 420.0, 0.007, 0.12, 0.10, 0.0, 440.0],
+	[104, 520.0, 0.006, 0.20, 0.12, 0.0, 466.0],
+	[52, 110.0, 0.022, 0.35, 0.20, 0.0, 220.0],
+	[96, 330.0, 0.010, 0.15, 0.10, 1430.0, 392.0],
+	[66, 160.0, 0.016, 0.45, 0.30, 0.0, 262.0],
 ]
 
 var _random := RandomNumberGenerator.new()
@@ -24,7 +24,8 @@ var _random := RandomNumberGenerator.new()
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	for i: int in ENGINES.size():
-		_save("engine_%d" % i, _engine(ENGINES[i]))
+		_save("engine_%d" % i, _engine(ENGINES[i], false))
+		_save("engine_%d_high" % i, _engine(ENGINES[i], true))
 	_make_loops()
 	_make_driving()
 	_make_items()
@@ -33,11 +34,28 @@ func _init() -> void:
 
 
 func _make_loops() -> void:
-	# Crissement : trois bandes étroites désaccordées sur un fond de souffle.
-	var low := _noise(2.3, func(t: float) -> float: return 930.0 + sin(t * 23.0) * 40.0, 0.06)
-	var middle := _noise(2.3, func(t: float) -> float: return 1240.0 + sin(t * 31.0) * 60.0, 0.06)
-	var hiss := _noise(2.3, func(_t: float) -> float: return 3200.0, 1.0)
-	_save("skid", _seamless(_render(2.3, func(_t: float, i: int) -> float: return low[i] + middle[i] * 0.7 + hiss[i] * 0.25)))
+	# Crissement : deux pneus qui accrochent et glissent par à-coups (dents de scie à la hauteur tremblante),
+	# noyés dans le frottement de la gomme. Trop pur, il sifflerait.
+	var shake := _noise(2.3, func(_t: float) -> float: return 26.0, 0.9)
+	var grab := _noise(2.3, func(_t: float) -> float: return 11.0, 0.9)
+	var scrub := _noise(2.3, func(t: float) -> float: return 1150.0 + sin(t * 17.0) * 200.0, 0.9)
+	var hiss := _noise(2.3, func(_t: float) -> float: return 3300.0, 0.9)
+	var rub := _noise(2.3, func(_t: float) -> float: return 320.0, 0.9)
+	var turns: Array[float] = [0.0, 0.0]
+	_save("skid", _soften(_seamless(_render(2.3, func(_t: float, i: int) -> float:
+		turns[0] += (655.0 * (1.0 + 0.08 * shake[i])) / RATE
+		turns[1] += (802.0 * (1.0 + 0.10 * shake[(i + 9000) % shake.size()])) / RATE
+		var left := _saw(turns[0]) * clampf(0.55 + 1.3 * grab[i], 0.05, 1.0)
+		var right := _saw(turns[1]) * clampf(0.45 + 1.3 * grab[(i + 21000) % grab.size()], 0.0, 1.0)
+		return tanh((left + right * 0.8) * 0.62 + scrub[i] * 0.7 + hiss[i] * 0.3 + rub[i] * 0.6))), 3800.0))
+	# Étincelles : une dizaine de décharges par seconde sur un grésillement électrique, bouclées exactement.
+	var arc := _noise(2.3, func(_t: float) -> float: return 2300.0, 0.6)
+	var fizz := _noise(2.3, func(_t: float) -> float: return 5200.0, 0.8)
+	_save("sparks", _soften(_seamless(_render(2.3, func(t: float, i: int) -> float:
+		var beat := fmod(t * 11.0, 1.0) / 11.0
+		var snap := exp(-beat / 0.016) + 0.45 * exp(-maxf(beat - 0.031, 0.0) / 0.010) * float(beat > 0.031)
+		var buzz := _saw(t * 120.0) * 0.5 + 0.5
+		return arc[i] * snap * 1.5 + fizz[i] * (0.22 + 0.5 * snap) * (0.5 + 0.5 * buzz) + sin(TAU * 1175.0 * t) * snap * 0.10)), 5000.0))
 	# Terre : grondement sourd et gravillons.
 	var rumble := _noise(2.3, func(_t: float) -> float: return 150.0, 0.7)
 	var grit := _noise(2.3, func(_t: float) -> float: return 1500.0, 0.5)
@@ -54,10 +72,15 @@ func _make_driving() -> void:
 	var rush := _noise(1.0, func(t: float) -> float: return 500.0 + 2600.0 * sin(minf(t * 4.0, 1.0) * PI * 0.75), 0.5)
 	_save("boost", _render(1.0, func(t: float, i: int) -> float:
 		return rush[i] * _envelope(t, 0.03, 0.3) + sin(TAU * _sweep(t, 150.0, 48.0, 0.3)) * _envelope(t, 0.005, 0.12) * 0.8 \
-				+ _saw(_sweep(t, 110.0, 330.0, 0.5)) * _envelope(t, 0.05, 0.2) * 0.2))
+				+ _saw(_sweep(t, 110.0, 330.0, 0.5)) * _envelope(t, 0.05, 0.2) * 0.2 \
+				+ _whistle(t, 880.0, 620.0, 0.75) * _envelope(t, 0.06, 0.28) * 0.34))
 	var spark := _noise(0.4, func(_t: float) -> float: return 5200.0, 0.4)
 	_save("charge", _render(0.4, func(t: float, i: int) -> float:
 		return _bell(t, 784.0, 0.12) + _bell(t - 0.05, 1176.0, 0.12) + spark[i] * _envelope(t, 0.002, 0.05) * 0.5))
+	# Morsure du pneu au début du dérapage : le crissement monte d'un coup puis s'installe.
+	var bite := _noise(0.4, func(t: float) -> float: return 900.0 + 900.0 * exp(-t * 9.0), 0.5)
+	_save("screech", _render(0.4, func(t: float, i: int) -> float:
+		return tanh((_saw(_sweep(t, 980.0, 660.0, 0.22)) * 0.4 + bite[i] * 1.5) * _envelope(t, 0.012, 0.09))))
 	_save("hop", _render(0.16, func(t: float, _i: int) -> float:
 		return sin(TAU * _sweep(t, 210.0, 460.0, 0.12)) * _envelope(t, 0.01, 0.05)))
 	var thud := _noise(0.5, func(t: float) -> float: return 700.0 - t * 1000.0, 0.8)
@@ -83,8 +106,18 @@ func _make_driving() -> void:
 
 func _make_items() -> void:
 	_save("pickup", _render(0.6, func(t: float, _i: int) -> float:
-		return _tune(t, [[0.0, 1319.0], [0.04, 1760.0], [0.08, 2217.0], [0.12, 2637.0]], 0.12)))
-	_save("ready", _render(0.4, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 740.0], [0.09, 1109.0]], 0.12)))
+		return _tune(t, [[0.0, 1175.0], [0.04, 1480.0], [0.08, 1760.0], [0.12, 2349.0]], 0.12)))
+	# Tirage d'objet : pentatonique de ré qui tourne puis ralentit, sur la durée d'ItemController.ROULETTE_TIME.
+	var spin: Array[Array] = []
+	var at := 0.0
+	while at < 1.2:
+		spin.append([at, [1175.0, 1480.0, 1760.0, 1976.0, 1760.0, 1319.0][spin.size() % 6]])
+		at += 0.065 + 0.06 * at * at
+	_save("roulette", _render(1.3, func(t: float, _i: int) -> float: return _tune(t, spin, 0.03)))
+	# Frelon en approche : deux notes brèves et nasillardes, faciles à distinguer de la musique.
+	_save("alert", _render(0.18, func(t: float, _i: int) -> float:
+		return _saw(t * (1245.0 if t < 0.07 else 1568.0)) * _envelope(fmod(t, 0.07) if t < 0.14 else t - 0.07, 0.004, 0.035)))
+	_save("ready", _render(0.4, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 880.0], [0.09, 1175.0]], 0.12)))
 	var jet := _noise(1.1, func(t: float) -> float: return 3200.0 * exp(-t * 3.0) + 150.0, 0.5)
 	_save("launch", _render(0.4, func(t: float, i: int) -> float:
 		return jet[i] * _envelope(t, 0.005, 0.1) + _saw(_sweep(t, 700.0, 160.0, 0.3)) * _envelope(t, 0.004, 0.1) * 0.5))
@@ -96,6 +129,11 @@ func _make_items() -> void:
 				* _envelope(t, 0.08, 0.22) * (0.75 + 0.25 * sin(TAU * 12.0 * t))))
 	_save("pop", _render(0.25, func(t: float, i: int) -> float:
 		return sin(TAU * _sweep(t, 600.0, 1700.0, 0.07)) * _envelope(t, 0.002, 0.03) + jet[i] * _envelope(t, 0.001, 0.03)))
+	var blast := _noise(1.2, func(t: float) -> float: return 1500.0 * exp(-t * 5.0) + 110.0, 0.9)
+	var debris := _noise(1.2, func(_t: float) -> float: return 2600.0, 0.8)
+	_save("explosion", _render(1.2, func(t: float, i: int) -> float:
+		return tanh(blast[i] * _envelope(t, 0.002, 0.28) * 2.6 + sin(TAU * _sweep(t, 140.0, 34.0, 0.35)) * _envelope(t, 0.002, 0.22) * 1.3) \
+				+ debris[i] * _envelope(t, 0.001, 0.05) * 0.8))
 	_save("wave", _render(1.1, func(t: float, i: int) -> float:
 		return sin(TAU * _sweep(t, 190.0, 36.0, 0.6)) * _envelope(t, 0.01, 0.3) + jet[i] * _envelope(t, 0.02, 0.25)))
 
@@ -104,39 +142,98 @@ func _make_race() -> void:
 	_save("tick", _render(0.08, func(t: float, _i: int) -> float: return _bell(t, 1480.0, 0.015)))
 	_save("confirm", _render(0.3, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 880.0], [0.05, 1319.0]], 0.08)))
 	_save("beep", _render(0.35, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 440.0]], 0.16)))
-	_save("go", _render(0.9, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 880.0], [0.0, 1109.0], [0.0, 1319.0]], 0.35)))
+	_save("go", _render(0.9, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 880.0], [0.0, 1175.0], [0.0, 1480.0], [0.0, 1760.0]], 0.35)))
 	_save("lap", _render(0.6, func(t: float, _i: int) -> float: return _tune(t, [[0.0, 880.0], [0.12, 1175.0]], 0.2)))
-	_save("last_lap", _render(1.3, func(t: float, _i: int) -> float:
-		return _tune(t, [[0.0, 740.0], [0.1, 880.0], [0.2, 1109.0], [0.4, 740.0], [0.5, 880.0], [0.6, 1109.0], [0.7, 1480.0]], 0.2)))
+	_save("last_lap", _render(1.6, func(t: float, _i: int) -> float:
+		return _fanfare(t, [[0.0, 587.0, 0.1], [0.12, 587.0, 0.1], [0.24, 740.0, 0.1], [0.36, 880.0, 0.3], [0.36, 587.0, 0.3],
+				[0.72, 740.0, 0.1], [0.84, 880.0, 0.1], [0.96, 1175.0, 0.45], [0.96, 880.0, 0.45], [0.96, 740.0, 0.45]])))
 	_save("finish", _render(2.4, func(t: float, _i: int) -> float:
-		return _tune(t, [[0.0, 587.0], [0.16, 740.0], [0.32, 880.0], [0.56, 784.0], [0.72, 988.0],
-				[0.96, 587.0], [0.96, 880.0], [0.96, 1175.0], [0.96, 1480.0]], 0.45)))
+		return _fanfare(t, [[0.0, 587.0, 0.14], [0.16, 740.0, 0.14], [0.32, 880.0, 0.22], [0.56, 784.0, 0.14], [0.56, 988.0, 0.14],
+				[0.72, 880.0, 0.2], [0.72, 1109.0, 0.2], [0.96, 587.0, 1.0], [0.96, 740.0, 1.0], [0.96, 880.0, 1.0], [0.96, 1175.0, 1.0]])))
 
 
-## Suite d'explosions amorties ajoutées en cercle : la boucle est parfaite par construction.
-func _engine(voice: Array) -> PackedFloat32Array:
+## Deux couches de même longueur, donc toujours en phase : grondement grave, ou éclat (`bright`) des hauts régimes.
+## Chaque explosion est un souffle filtré plus qu'une note, inégale et un peu décalée : c'est ce qui évite le bourdonnement.
+func _engine(voice: Array, bright: bool) -> PackedFloat32Array:
 	_random.seed = 7
-	var output := PackedFloat32Array()
-	output.resize(int(LOOP_TIME * RATE))
+	var size := int(LOOP_TIME * RATE)
+	var burst := PackedFloat32Array() # Souffle des explosions, à filtrer.
+	var body := PackedFloat32Array() # Coup sourd de chaque explosion.
+	burst.resize(size)
+	body.resize(size)
 	var decay: float = voice[2]
 	var cylinders: Array[float] = []
 	for i: int in 4:
 		cylinders.append(1.0 - _random.randf() * voice[3])
 	var count := int(voice[0] * LOOP_TIME)
-	var breath := 0.0 # Bruit adouci : un souffle blanc sonnerait comme un sifflement.
 	for k: int in count:
-		var start := int(float(k) / count * output.size())
-		var strength := cylinders[k % 4] * _random.randf_range(0.93, 1.0)
+		var start := posmod(int((k + _random.randf_range(-0.09, 0.09)) / count * size), size)
+		# Une explosion sur deux plus forte : une octave de graves en plus.
+		var strength := cylinders[k % 4] * _random.randf_range(0.7, 1.0) * (1.0 if k % 2 == 0 else 0.75)
+		var pitch: float = voice[1] * _random.randf_range(0.88, 1.12)
 		for j: int in int(decay * 6.0 * RATE):
 			var t := float(j) / RATE
-			var angle: float = TAU * voice[1] * t
-			breath += 0.25 * (_random.randf_range(-1.0, 1.0) - breath)
-			var pulse: float = sin(angle) + 0.5 * sin(angle * 2.1) + breath * voice[4] * 2.5
-			output[(start + j) % output.size()] += pulse * exp(-t / decay) * strength
+			var at := (start + j) % size
+			burst[at] += _random.randf_range(-1.0, 1.0) * exp(-t / (decay * (0.5 if bright else 0.9))) * strength
+			body[at] += sin(TAU * pitch * t * (1.0 + 0.35 * exp(-t / 0.004))) * exp(-t / decay) * strength
+	for i: int in size: # Souffle continu de l'échappement, entre les explosions.
+		burst[i] += _random.randf_range(-1.0, 1.0) * (0.22 + voice[4] * 0.5)
+	burst = _soften(burst, 3000.0 if bright else 1500.0)
+	var output := PackedFloat32Array()
+	output.resize(size)
+	# Résonances [fréquence, largeur, niveau] : le pot, puis la carrosserie et l'admission.
+	var tones: Array = [[700.0 + voice[1], 0.7, 0.55], [1900.0, 0.8, 0.8], [3300.0, 0.9, 0.22]] if bright \
+			else [[70.0, 0.8, 0.62], [voice[1] * 0.8, 0.9, 0.55], [620.0, 0.9, 0.42], [1500.0, 0.9, 0.30]]
+	for tone: Array in tones:
+		var band := _resonate(burst, tone[0], tone[1])
+		for i: int in size:
+			output[i] += band[i] * tone[2]
+	var level := 0.0
+	for sample: float in body:
+		level += sample * sample
+	level = (0.15 if bright else 0.26) / sqrt(level / size)
+	for i: int in size:
+		output[i] += body[i] * level
+		if bright: # Note claire de la transmission, qui monte avec le régime.
+			var angle: float = TAU * voice[6] * i / RATE + 0.5 * sin(TAU * 5.0 * i / RATE)
+			output[i] += (sin(angle) + 0.5 * sin(angle * 2.0) + 0.25 * sin(angle * 3.0)) * 0.07 + sin(TAU * voice[5] * i / RATE) * (0.04 if voice[5] > 0.0 else 0.0)
+		output[i] = tanh(output[i] * 1.5)
+	return output
+
+
+## Retire les aigus d'une boucle (deux pôles), sans clic au raccord.
+func _soften(samples: PackedFloat32Array, cutoff: float) -> PackedFloat32Array:
+	var output := samples.duplicate()
+	var rate := 1.0 - exp(-TAU * cutoff / RATE)
+	var first := 0.0
+	var second := 0.0
+	for turn: int in 2:
+		for i: int in samples.size():
+			first += rate * (samples[i] - first)
+			second += rate * (first - second)
+			output[i] = second
+	return output
+
+
+## Filtre en bande une boucle, ramenée à un niveau efficace de 0,3. Le premier passage met le filtre en régime :
+## le second reprend exactement où il finit, donc sans clic.
+func _resonate(samples: PackedFloat32Array, cutoff: float, width: float) -> PackedFloat32Array:
+	var output := PackedFloat32Array()
+	output.resize(samples.size())
+	var tuning := 2.0 * sin(PI * minf(cutoff, RATE / 6.5) / RATE)
+	var low := 0.0
+	var band := 0.0
+	var energy := 0.0
+	for turn: int in 2:
+		energy = 0.0
+		for i: int in samples.size():
+			low += tuning * band
+			band += tuning * (samples[i] - low - width * band)
+			output[i] = band
+			energy += band * band
+	var gain := 0.3 / sqrt(energy / samples.size())
 	for i: int in output.size():
-		output[i] = tanh(output[i] * 1.4)
-		if voice[5] > 0.0:
-			output[i] += sin(TAU * voice[5] * i / RATE) * 0.05
+		output[i] *= gain
 	return output
 
 
@@ -198,6 +295,28 @@ func _saw(phase: float) -> float:
 	for k: int in range(1, 7):
 		total += sin(TAU * phase * k) / k
 	return total * 0.6
+
+
+## Sifflement de turbine : monte de `base` à `base + rise` puis redescend, avec deux harmoniques.
+func _whistle(t: float, base: float, rise: float, duration: float) -> float:
+	var moving := minf(t, duration)
+	var phase := base * t + rise * duration / PI * (1.0 - cos(PI * moving / duration))
+	return sin(TAU * phase) + sin(TAU * phase * 2.0) * 0.45 + sin(TAU * phase * 3.0) * 0.2
+
+
+## Cuivres : notes [début, fréquence, durée], brillantes à l'attaque.
+func _fanfare(t: float, notes: Array) -> float:
+	var total := 0.0
+	for note: Array in notes:
+		var age: float = t - note[0]
+		if age < 0.0 or age > note[2] + 0.4:
+			continue
+		var level := minf(age / 0.015, 1.0) * (1.0 if age < note[2] else exp(-(age - note[2]) / 0.07))
+		var bright := 2.0 + 5.0 * minf(age / 0.04, 1.0) * exp(-age * 2.0)
+		var phase: float = note[1] * (age + 0.0008 * sin(TAU * 5.5 * age) * minf(age / 0.3, 1.0))
+		for k: int in range(1, 11):
+			total += sin(TAU * phase * k) * exp(-(k - 1) / bright) * level
+	return total
 
 
 func _bell(t: float, pitch: float, decay: float) -> float:

@@ -14,16 +14,25 @@ var _lights: float = 0.0
 var _lap: int = 0
 
 
+func _init() -> void:
+	rate = 0.0
+
+
 func _process(delta: float) -> void:
 	_left -= delta
 	_age += delta
 	_lights -= delta
-	var lap := race.viewed.tracker.lap + 1
+	var lap := viewed.tracker.lap + 1
 	if lap != _lap:
-		if lap == race.manager.laps and lap > 1 and _lap > 0 and not race.viewed.has_finished():
+		if lap == race.manager.laps and lap > 1 and _lap > 0 and not viewed.has_finished():
 			announce("DERNIER TOUR !", ACCENT, 1.6)
 		_lap = lap
 	super(delta)
+
+
+## Vide la plupart du temps. En pause, l'annonce laisse la place au menu.
+func _state() -> Array:
+	return [get_tree().paused, super() if _left > 0.0 or _lights > 0.0 else []]
 
 
 func announce(message: String, color: Color = PAPER, duration: float = 1.5) -> void:

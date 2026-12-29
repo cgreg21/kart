@@ -6,6 +6,7 @@ extends RefCounted
 const BLUE: Array[Color] = [Color(0.02, 0.1, 0.55), Color(0.1, 0.75, 1.0), Color(0.95, 1.0, 1.0)]
 const CYAN: Array[Color] = [Color(0.0, 0.25, 0.5), Color(0.1, 0.95, 0.9), Color(0.3, 0.55, 1.0)]
 const ORANGE: Array[Color] = [Color(0.75, 0.06, 0.02), Color(1.0, 0.62, 0.05), Color(1.0, 0.95, 0.6)]
+const FORK: Array[Color] = [Color(0.1, 0.12, 0.2), Color(0.2, 0.22, 0.34), Color(1.0, 0.82, 0.2)]
 ## Longueur d'un panneau, en échantillons.
 const PANEL := 3
 
@@ -44,25 +45,53 @@ func add_boost_pad(section: String, along: float, side: float, spec: BoostSpec) 
 
 ## Panneau lumineux en travers de la route, au bout d'une section : tremplin ou envol. Visuel seulement.
 func add_panel(section: String, colors: Array[Color]) -> void:
-	_panel(_builder.segment_named(section).last - PANEL, colors)
+	_panel(_builder.ribbon_of(section), _builder.segment_named(section).last - PANEL, colors)
 
 
 ## Panneau à chaque entrée de zone antigravité.
 func add_antigravity_panels() -> void:
-	for i: int in range(1, _builder.segments.size()):
-		if _builder.segments[i].style.antigravity and not _builder.segments[i - 1].style.antigravity:
-			_panel(_builder.segments[i].first, CYAN)
+	for ribbon: RibbonBuilder in _builder.ribbons():
+		for i: int in ribbon.segments.size():
+			if ribbon.segments[i].style.antigravity and (i == 0 or not ribbon.segments[i - 1].style.antigravity) and (i > 0 or ribbon != _builder):
+				_panel(ribbon, ribbon.segments[i].first + (0 if i > 0 else 12), CYAN)
 
 
-func _panel(first: int, colors: Array[Color]) -> void:
-	var half := _builder.segments[0].style.width / 2.0
-	for segment: RibbonBuilder.Segment in _builder.segments:
+## Flèches au sol et double panneau à chaque embranchement, dans le coin entre les deux routes.
+## `scenery`, `signs` : panneaux propres au circuit, [route de gauche, de droite].
+func add_fork_signs(scenery: Scenery = null, signs: Array[Mesh] = []) -> void:
+	for fork: RibbonBuilder.Cut in _builder.forks:
+		var path := fork.path
+		var half := path.segments[0].style.width / 2.0
+		if not path.segments[0].style.antigravity:
+			_panel(path, 7, FORK)
+		for i: int in path.samples.size():
+			var corner := path.samples[i] * Vector3(-fork.side * (half + 0.5), 0, 0)
+			if _builder.covers(corner, 0.8):
+				continue
+			var ahead := -_builder.samples[fork.first].basis.z
+			var stand := Transform3D(Basis.looking_at(-ahead), path.samples[i] * Vector3(-fork.side * (half + 0.9), 0, 0) + ahead * 1.5)
+			if signs:
+				if scenery.blocks(signs[int(fork.side > 0.0)], stand.scaled_local(Vector3(1.3, 1, 1))):
+					continue # Plus loin, là où le coin est assez large pour lui.
+				scenery.single(signs[int(fork.side > 0.0)], stand)
+				break
+			var instance := MeshInstance3D.new()
+			instance.mesh = SceneryModels.fork_sign(fork.side)
+			instance.material_override = PartMesh.material()
+			instance.transform = stand
+			_parent.add_child(instance)
+			break
+
+
+func _panel(ribbon: RibbonBuilder, first: int, colors: Array[Color]) -> void:
+	var half := ribbon.segments[0].style.width / 2.0
+	for segment: RibbonBuilder.Segment in ribbon.segments:
 		if first >= segment.first and first <= segment.last:
 			half = segment.style.width / 2.0 - 0.1
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	for i: int in PANEL + 1:
-		var sample := _builder.samples[first + i]
+		var sample := ribbon.samples[first + i]
 		for side: float in [-1.0, 1.0]:
 			tool.set_normal(sample.basis.y)
 			tool.set_uv(Vector2(side * half, i * RibbonBuilder.STEP))
@@ -86,7 +115,7 @@ func add_glide_gate(section: String, along: float) -> void:
 	var parts := PartMesh.new()
 	parts.finish = PartMesh.Finish.PAINT
 	var blue := Color(0.12, 0.62, 0.95)
-	var half := _builder.segments[0].style.width / 2.0 + 0.5
+	var half := _builder.segment_named(section).style.width / 2.0 + 0.5
 	parts.tube([Vector3(-half, -0.4, 0), Vector3(-half * 0.96, 3.4, 0), Vector3(-half * 0.55, 6.6, 0), Vector3(0, 7.6, 0), Vector3(half * 0.55, 6.6, 0),
 			Vector3(half * 0.96, 3.4, 0), Vector3(half, -0.4, 0)] as Array[Vector3], 0.34, blue, 10, 5)
 	for side: float in [-1.0, 1.0]: # Paire d'ailes au sommet.

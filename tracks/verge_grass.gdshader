@@ -23,7 +23,7 @@ void vertex() {
 
 	float wide = textureLod(noise, root.xz / 170.0, 0.0).r;
 	float fine = textureLod(noise, root.xz / 23.0, 0.0).r;
-	vec3 ground = mix(base_color, patch_color, smoothstep(0.4, 0.62, wide) * 0.45) * (0.84 + 0.3 * smoothstep(0.42, 0.58, fine));
+	vec3 ground = mix(base_color, patch_color, smoothstep(0.34, 0.7, wide) * 0.45) * (0.8 + 0.38 * smoothstep(0.28, 0.74, fine));
 	tint = mix(ground * 0.6, mix(ground, patch_color, 0.22 * seed) * (1.15 + 0.3 * seed), UV.y);
 	if (petals > 0.5 && UV.x > 0.25) {
 		vec3 bloom = seed < 0.55 ? vec3(0.95, 0.94, 0.88) : (seed < 0.8 ? vec3(1.0, 0.62, 0.05) : vec3(0.85, 0.08, 0.32));
@@ -36,6 +36,6 @@ void fragment() {
 	ALBEDO = tint;
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.15;
-	BACKLIGHT = tint * 0.25;
+	BACKLIGHT = tint * vec3(0.5, 0.48, 0.2); // Le soleil traverse les brins.
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL; // Éclairé comme le sol, des deux côtés.
 }

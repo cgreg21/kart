@@ -7,6 +7,14 @@ const LEVEL_COLORS: Array[Color] = [Color(0.8, 0.8, 0.8), Color(0.2, 0.55, 1.0),
 ## Mesurés sur vidéo : culbute de 32 images, aile presque verticale en virage soutenu.
 const TUMBLE_TIME := 0.55
 const GLIDE_BANK := deg_to_rad(65.0)
+## Au-delà (m), l'ombre portée se confond avec l'ombre de contact : inutile de redessiner le kart pour elle.
+const SHADOW_RANGE := 32.0
+## Sous l'eau, le kart porte à peine sur ses roues : hauteur moyenne (m) et balancement (rad).
+## La hauteur dépasse toujours ce que le roulis et le ballant font descendre.
+const FLOAT_LIFT := 0.17
+const FLOAT_BOB := 0.055
+const FLOAT_TILT := 0.035
+const CONTACT_HEIGHT := 0.03
 ## Lueur des roues repliées en antigravité.
 const HOVER := Color(0.15, 0.8, 1.0)
 
@@ -45,8 +53,13 @@ var _fins: Array[Node3D] = []
 var _halos: Array[MeshInstance3D] = []
 var _halo_material: StandardMaterial3D
 var _time: float = 0.0
+## Deux karts côte à côte ne se balancent pas ensemble.
+var _phase: float = randf() * 60.0
 var _contact: MeshInstance3D
 var _spin_out: float = 0.0
+## Pièces qui portent ombre, et état actuel.
+var _casters: Array[GeometryInstance3D] = []
+var _casting: bool = true
 var _wave: MeshInstance3D
 var _wave_time: float = 0.0
 ## Groupe mobile -> mesh en construction.
@@ -76,6 +89,7 @@ func _process(delta: float) -> void:
 	var drift := _kart.drift
 	_spin_out = move_toward(_spin_out, 0.0, delta / _kart.stats.hit_spin_time)
 	_place(-drift.slip_angle)
+	_float()
 	_wave_time = move_toward(_wave_time, 0.0, delta / 0.4)
 	_wave.visible = _wave_time > 0.0
 	_wave.scale = Vector3.ONE * lerpf(ItemController.WAVE_RADIUS, 0.5, _wave_time)
@@ -88,7 +102,7 @@ func _process(delta: float) -> void:
 	_suspension = clampf(_suspension, -suspension_travel, suspension_travel)
 
 	_trick = move_toward(_trick, 0.0, delta / 0.45)
-	_lean = KartMath.damp(_lean, _kart.yaw_rate / 1.4, 10.0, delta)
+	_lean = KartMath.damp(_lean, _kart.yaw_rate / 1.4 * (1.0 + 0.7 * _dive), lerpf(10.0, 3.0, _dive), delta) # L'eau freine le roulis et le fait durer.
 	_chassis.position.y = _suspension + _rumble()
 	_chassis.rotation = Vector3(
 			clampf(_kart.acceleration * 0.0012, -0.06, 0.06),
@@ -114,9 +128,19 @@ func _process(delta: float) -> void:
 		var fold := Basis(Vector3.BACK, side * _wheel_fold * PI / 2.0)
 		_wheels[i].basis = steering * fold * Basis(Vector3.RIGHT, -fmod(_rolled / _wheel_radii[i], TAU))
 	_time += delta
+	_update_shadow()
 	_driver.animate(delta, _suspension)
 	_update_halos()
 	_update_diving(delta)
+
+
+func _update_shadow() -> void:
+	var casting := RacingCameraRig.nearest_squared(self) < SHADOW_RANGE * SHADOW_RANGE
+	if casting == _casting:
+		return
+	_casting = casting
+	for part: GeometryInstance3D in _casters:
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casting else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Anneau lumineux sous chaque roue repliée ; il bat plus vite avec la vitesse et prend la couleur du boost.
@@ -157,6 +181,23 @@ func _place(yaw: float) -> void:
 	var turn := Basis(Vector3.RIGHT, smoothstep(0.0, 1.0, t) * TAU if flipping else 0.0)
 	basis = Basis(Vector3.UP, yaw) * turn
 	position = center - basis * center + Vector3.UP * (sin(t * PI) * 1.3 if flipping else 0.0)
+
+
+## Flottement sous l'eau : le kart monte, descend et se balance sur des rythmes qui ne retombent jamais ensemble.
+## L'ombre de contact reste au sol. La conduite n'est pas touchée.
+func _float() -> void:
+	if _dive < 0.002:
+		_contact.transform = Transform3D(Basis.IDENTITY, Vector3.UP * CONTACT_HEIGHT)
+		return
+	var now := _time + _phase
+	var tilt := Basis.from_euler(FLOAT_TILT * _dive * Vector3(
+			sin(now * 1.55) + 0.35 * sin(now * 2.9),
+			0.6 * sin(now * 0.83),
+			0.9 * sin(now * 1.17 + 1.3) + 0.35 * sin(now * 2.3)))
+	var drift := Vector3(0.05 * sin(now * 0.71), FLOAT_LIFT + FLOAT_BOB * (sin(now * 1.9) + 0.4 * sin(now * 3.1 + 0.8)), 0.0)
+	var afloat := Transform3D(tilt, drift * _dive)
+	transform *= afloat
+	_contact.transform = afloat.affine_inverse() * Transform3D(Basis.IDENTITY, Vector3.UP * CONTACT_HEIGHT)
 
 
 ## Secousse sur l'herbe, la terre ou le sable, selon la distance roulée et le nombre de roues dehors.
@@ -204,6 +245,7 @@ func _build() -> void:
 			if body.sculpted_wheel:
 				var wheel := _sculpt(body.sculpted_wheel)
 				wheel.scale = Vector3(axle[3], axle[2], axle[2])
+				wheel.rotation.y = PI if side < 0.0 else 0.0 # Le beau côté de la jante est vers +X.
 				pivot.add_child(wheel)
 			else:
 				_parts[pivot] = PartMesh.new()
@@ -273,7 +315,7 @@ func _contact_shadow() -> MeshInstance3D:
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	instance.position.y = 0.03
+	instance.position.y = CONTACT_HEIGHT
 	add_child(instance)
 	return instance
 
@@ -304,10 +346,12 @@ func _commit_parts() -> void:
 		if mesh.get_surface_count() == 0: # Remplacé par un modèle sculpté.
 			continue
 		var instance := MeshInstance3D.new()
-		instance.mesh = mesh
+		instance.mesh = PartMesh.with_lods(mesh)
 		instance.material_override = _paint
 		parent.add_child(instance)
 	_parts.clear()
-	if translucent:
-		for instance: GeometryInstance3D in find_children("*", "MeshInstance3D", true, false):
+	for instance: GeometryInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if translucent:
 			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif instance.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON:
+			_casters.append(instance)

@@ -34,6 +34,9 @@ func _fit() -> void:
 	var bounds := Rect2(_flat(builder().samples[0].origin), Vector2.ZERO)
 	for sample: Transform3D in builder().samples:
 		bounds = bounds.expand(_flat(sample.origin))
+	for fork: RibbonBuilder.Cut in builder().forks:
+		for sample: Transform3D in fork.path.samples:
+			bounds = bounds.expand(_flat(sample.origin))
 	var room := size - Vector2.ONE * PADDING * 2.0
 	_scale = minf(room.x / bounds.size.x, room.y / bounds.size.y)
 	_origin = bounds.position
@@ -47,6 +50,10 @@ func _draw_track() -> void:
 		var path := _line(shortcut.path.samples)
 		_track.draw_polyline(path, Color(0.05, 0.07, 0.14, 0.7), 5.5, true)
 		_track.draw_polyline(path, Color(0.86, 0.6, 0.32), 2.6, true)
+	for fork: RibbonBuilder.Cut in builder().forks:
+		var path := _line(fork.path.samples)
+		_track.draw_polyline(path, Color(0.05, 0.07, 0.14, 0.85), 8.0, true)
+		_track.draw_polyline(path, Color(1.0, 0.82, 0.2), 4.0, true)
 	var road := _line(builder().samples)
 	road.append(road[0])
 	_track.draw_polyline(road, Color(0.05, 0.07, 0.14, 0.85), 11.0, true)

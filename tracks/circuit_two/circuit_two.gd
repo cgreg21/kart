@@ -30,6 +30,9 @@ static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
 	props.add_panel("Envol", TrackProps.BLUE)
 	props.add_panel("Tremplin", TrackProps.ORANGE)
 	props.add_antigravity_panels()
+	props.add_boost_pad("Passerelle des palmiers", 0.4, 0.0, pad)
+	props.add_boost_pad("Passerelle des palmiers", 0.65, 0.0, pad)
+	props.add_fork_signs()
 	if with_items:
 		for row: Array in [["Départ", 0.4], ["Plongée", 0.3], ["Crête", 0.3], ["Plage", 0.863]]:
 			props.add_item_row(row[0], row[1])
@@ -50,8 +53,9 @@ static func _add_scenery(scenery: Scenery, track: RibbonBuilder) -> void:
 	var landmarks := Landmarks.new(scenery.parent(), track, scenery)
 	landmarks.water(Color(0.1, 0.68, 0.74))
 	landmarks.trench("Plongée", REEF, Color(0.78, 0.66, 0.48))
-	landmarks.reef("Plongée", REEF, [SceneryModels.coral(Color(0.98, 0.42, 0.42)), SceneryModels.kelp(), SceneryModels.coral(Color(0.98, 0.72, 0.25)),
+	landmarks.reef("Plongée", REEF, [SceneryModels.coral(Color(0.98, 0.42, 0.42)), SceneryModels.coral(Color(0.98, 0.72, 0.25)),
 			SceneryModels.rock(Color(0.6, 0.55, 0.5)), SceneryModels.coral(Color(0.72, 0.4, 0.9))])
+	landmarks.seabed("Plongée", REEF)
 	landmarks.suspension_bridge("Pont suspendu", Color(0.92, 0.3, 0.2))
 	landmarks.tunnel("Grotte", Color(0.62, 0.52, 0.36), Color(0.76, 0.64, 0.46), [SceneryModels.bush(Color(0.24, 0.6, 0.32), Color(1.0, 0.4, 0.55))], 0.0)
 
@@ -139,4 +143,7 @@ static func lay_out() -> RibbonBuilder:
 	track.add_shortcut("Plage", 0.642, "Ligne d'arrivée", 0.313, -1.0, 25.0, 0.795)
 	track.dig("Plongée", REEF)
 	track.lakes = [Rect2(-225.0, -186.0, 50.0, 70.0)]
+	var side := elevated.duplicate_style() # Autre route, sur pilotis, qui passe par-dessus le virage.
+	side.width = 10.0
+	track.add_fork("Passerelle des palmiers", ["Crête", 0.12, 1.0], ["Grande courbe", 0.99, -1.0], [["Crête", 0.85, 20.0, 7.0], ["Grande courbe", 0.35, 0.0, 9.0]], side)
 	return track

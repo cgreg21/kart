@@ -27,7 +27,7 @@ static func _build(model: StringName) -> Mesh:
 		&"puck": _puck(parts)
 		&"hornet": _hornet(parts)
 		_: _jelly(parts)
-	return parts.commit()
+	return PartMesh.with_lods(parts.commit())
 
 
 ## Cage arrondie bicolore autour d'une étoile, posée sur un coin.
