@@ -208,11 +208,11 @@ def guirlande_halle():
     t = np.linspace(-1, 1, 25)
     drape = lambda s: top - 1.3 * (1 - np.abs(np.sin(s * np.pi * 1.5 + np.pi / 2)) ** .9)
     line = [(s * half, drape(s), 0) for s in t]
-    lobes = [((s * half, drape(s) - .02, 0), (.72, .32, .4)) for s in np.linspace(-.97, .97, 21)]
-    seats = [(s * half, drape(s) - .4, .3 * (-1) ** i) for i, s in enumerate(np.linspace(-.93, .93, 20))]
+    lobes = [((s * half, drape(s) - .02, 0), (.86, .36, .45)) for s in np.linspace(-.97, .97, 17)]
+    seats = [(s * half, drape(s) - .4, .3 * (-1) ** i) for i, s in enumerate(np.linspace(-.93, .93, 12))]
     lamps = [(x * half, top - 1.66, 0) for x in (-.5, 0, .5)]
     return bake("guirlande_halle", [
-        lambda: crown("feuilles", lobes, leaves((.05, .16, .04), (.3, .52, .13), .2, (1, .98, .92), .12), 130, .42, 2, .09, 61),
+        lambda: crown("feuilles", lobes, leaves((.05, .16, .04), (.3, .52, .13), .2, (1, .98, .92), .12), 70, .42, 2, .09, 61),
         lambda: fruits("citrons", seats, .17, lemon),
         lambda: made("fils", *tubes([[(x, top - .1, z), (x, top - .8, z), (x, top - 1.45, z)] for x, _, z in lamps], .035, 3), iron(), density=.4),
         lambda: made("chapeaux", *group(*[spin([(.12, .33), (.18, .32), (.36, .1), (.4, .02)], 8, at) for at in lamps]), iron((.2, .36, .33)), density=.7),

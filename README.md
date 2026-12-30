@@ -30,8 +30,10 @@ Les scripts utilisent la variable `GODOT` si elle est définie, sinon la command
 | Pause et menu | Échap | Start |
 | Menus : choisir, régler, valider, revenir | Flèches, Entrée, Échap, ou souris | Croix ou stick, A, B |
 | Couper, rétablir le son | M | Clic du stick droit |
-| Replacer le kart ; recommencer en contre-la-montre | R | Back |
+| Appeler Pico, qui repose le kart sur la route ; recommencer en contre-la-montre | R | Back |
 | Section suivante, précédente (Physics Lab) | Page ↓, Page ↑ | Croix ↑, ↓ |
+
+Hors du circuit, Pico le macareux vient tout seul : il accroche le kart à son treuil et le repose sur la route, à l'arrêt, en deux secondes. Si tu roules à contresens, il se place devant toi avec un panneau de demi-tour jusqu'à ce que tu te remettes dans le bon sens.
 
 Développement : F1 télémétrie, F2, F3, F4, F7 variantes de vitesse, boost, caméra et accélération, F5 enregistrer, F6 rejouer, F8 pilote automatique.
 
@@ -57,7 +59,7 @@ Tour et temps en haut à gauche, objets en haut au centre (l'anneau bleu est la 
 | Kart | Caractère | Vitesse | Accélération | Poids | Maniabilité | Mini-turbo |
 |---|---|---|---|---|---|---|
 | K-01 Classic | Équilibré, conduit par Niko | 10 | 10 | 10 | 10 | 10 |
-| Flèche | Monoplace rapide, lente à relancer | 15 | 5 | 11 | 6 | 6 |
+| Flèche | Kart-fusée rapide, lent à relancer | 15 | 5 | 11 | 6 | 6 |
 | K-03 Volt | Très vif, léger, lent en ligne droite, conduit par Zap | 6 | 18 | 3 | 17 | 14 |
 | Mastoc | Lourd et rapide, tourne large | 15 | 8 | 19 | 5 | 8 |
 | Rafale | Faite pour le dérapage | 9 | 9 | 8 | 13 | 17 |
@@ -92,14 +94,14 @@ Quatorze circuits, chacun avec son ciel, sa lumière, ses barrières, sa route, 
 
 | Circuit | Coupe | Longueur | Ambiance et figures |
 |---|---|---|---|
-| Riviera | Vagues | @circuit_one@ | Côte méditerranéenne : village et port, aqueducs fleuris, lac traversé puis plongé, vrille, vol plané, boucle |
+| Riviera | Vagues | @circuit_one@ | Inspiré du circuit de Monaco : port, montée jusqu'au casino, épingle autour du phare, tunnel, chicane, descente au fond du port dans une cité engloutie, Rascasse ; route au plafond, grand saut, boucle, envol final en deltaplane |
 | Lagune | Vagues | @circuit_two@ | Île : plongée dans les coraux, pont suspendu, double boucle, grotte, falaise antigravité, long vol |
 | Pontons du lagon | Vagues | @pontons@ | Village sur pilotis au-dessus d'une eau turquoise : planches, deux tremplins, vol. Aucun sol sous la route |
 | Port aux cerisiers | Vagues | @cerisiers@ | Port japonais au soleil couchant : cerisiers, torii, pont rouge, vrille, vol |
 | Mine de cuivre | Cimes | @mine@ | Vallée alpine : viaduc à wagonnets, falaises et cascades, mur antigravité, vol |
 | Postes du ciel | Cimes | @courrier@ | Îles volantes au-dessus d'une mer de nuages : dirigeables, vrille, saut, vol. Aucun sol sous la route |
 | Palais de glace | Cimes | @glace@ | Nuit polaire : aurore, château de glace, lacets, vrille, vol, boucle |
-| Oasis du soleil | Braises | @oasis@ | Désert : souk, arches, dunes, falaise antigravité, saut du canyon |
+| Oasis du soleil | Braises | @oasis@ | Désert au couchant, 98 m de dénivelé : crêtes de sable, plafond autour d'un cadran solaire géant, bassin aux lotus, saut au-dessus des cascades, rempart antigravité, souk couvert |
 | Serre carnivore | Braises | @serre@ | Serre victorienne envahie de plantes carnivores : viaduc de fer, vrille, saut |
 | Fonderie | Braises | @fonderie@ | Usine dans un volcan : saut de lave, pont métallique, vrille, vol |
 | Port pirate | Braises | @pirates@ | Port sous l'orage : conteneurs, galions, coque antigravité, saut, vol |
@@ -127,8 +129,9 @@ s'étonne en antigravité et retient son souffle sous l'eau.
 
 ## Raccourcis
 
-Deux chemins de terre sur Riviera et Lagune, un sur Oasis du soleil, signalés par une pancarte en bois à flèche jaune. La terre freine : sans boost, on n'y gagne
+Deux chemins de terre sur Riviera et Lagune, signalés par une pancarte en bois à flèche jaune. La terre freine : sans boost, on n'y gagne
 rien ; avec une Turbine, 0,3 à 0,8 s. L'IA les prend quand elle a une Turbine.
+Sur Oasis du soleil, une paroi antigravité coupe à travers le bassin : plus courte, plus étroite, à peine plus rapide.
 
 ## Grand Prix
 

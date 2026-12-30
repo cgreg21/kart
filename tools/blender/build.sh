@@ -13,5 +13,6 @@ if [ "$1" = "--essai" ]; then
 fi
 for model in "$@"; do
 	script="$model.py"; [ -f "$script" ] || script=riviera.py # Un modèle sans fichier à lui est une fonction de riviera.py.
+	case "$model" in pilote_*_assis) script=pilotes.py;; pico_anime) script=pico.py;; kart_*|pilote_*|pico|roue_fusee|roue_vague|roue_eclair) script=retopo.py;; esac # Modèles déposés dans sources/, à retopologiser.
 	$CAP "$BLENDER" --background --factory-startup --python-exit-code 1 --python "$script" -- "$model" 2>&1 | grep -vE "^(Blender|Fra:|Saved|Info|INFO|$)|^[0-9:]+ \| (INFO|WARNING)" || exit 1
 done

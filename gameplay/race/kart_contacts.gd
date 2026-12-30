@@ -41,7 +41,7 @@ func _physics_process(delta: float) -> void:
 			var a := karts[i]
 			var b := karts[j]
 			var offset := b.global_position - a.global_position
-			if offset.length_squared() > DRAFT_RANGE.y * DRAFT_RANGE.y:
+			if a.carried or b.carried or offset.length_squared() > DRAFT_RANGE.y * DRAFT_RANGE.y:
 				continue
 			_collide(a, b, offset, i * 64 + j)
 			if _is_behind(a, offset):

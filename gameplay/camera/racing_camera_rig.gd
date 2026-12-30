@@ -26,6 +26,7 @@ var _side_offset: float = 0.0
 var _roll: float = 0.0
 var _clearance: float = INF
 var _glide: float = 0.0
+var _rescue: float = 0.0
 
 
 ## Caméras de course en service, une par joueur.
@@ -97,6 +98,7 @@ func snap() -> void:
 	_clearance = INF
 	boost_amount = 0.0
 	_glide = 0.0
+	_rescue = 0.0
 	step(0.0, kart.global_transform, false)
 
 
@@ -108,9 +110,9 @@ func step(delta: float, target: Transform3D, look_back: bool) -> void:
 	var view := -_direction if look_back else _direction
 	var side := view.cross(_up).normalized()
 	var anchor := target.origin + _up * _vertical_lag
-	var pivot := anchor + _up * settings.look_height
-	var distance := settings.distance + settings.boost_distance * boost_amount + settings.glide_distance * _glide
-	var height := settings.height + settings.glide_height * _glide
+	var pivot := anchor + _up * (settings.look_height + settings.rescue_look * _rescue)
+	var distance := settings.distance + settings.boost_distance * boost_amount + settings.glide_distance * _glide + settings.rescue_distance * _rescue
+	var height := settings.height + settings.glide_height * _glide + settings.rescue_height * _rescue
 	var wanted := anchor - view * distance + _up * height
 	var eye := _avoid_obstacles(delta, pivot, wanted)
 	var offset := -_side_offset if look_back else _side_offset
@@ -125,7 +127,9 @@ func step(delta: float, target: Transform3D, look_back: bool) -> void:
 
 func _update_orientation(delta: float, target: Transform3D) -> void:
 	var previous_up := _up
-	_up = KartMath.damp_direction(_up, target.basis.y.normalized(), settings.up_response, delta, _direction)
+	# Le balancement au bout du câble ne doit pas faire tanguer la vue.
+	var up_response := settings.up_response * (0.2 if kart.carried else 1.0)
+	_up = KartMath.damp_direction(_up, target.basis.y.normalized(), up_response, delta, _direction)
 	# Transporte le cap avec la verticale : indispensable dans les boucles.
 	_direction = _rotate_with(previous_up, _up, _direction).slide(_up).normalized()
 
@@ -155,6 +159,7 @@ func _update_effects(delta: float) -> void:
 	boost_amount = KartMath.damp(boost_amount, strength,
 			settings.boost_attack if boosting else settings.boost_release, delta)
 	_glide = KartMath.damp(_glide, 1.0 if kart.glide.active else 0.0, settings.glide_response, delta)
+	_rescue = KartMath.damp(_rescue, 1.0 if kart.carried else 0.0, settings.rescue_response, delta)
 	var drifting := kart.drift.is_drifting()
 	var side := kart.command.steer * settings.steer_anticipation
 	var roll := 0.0
@@ -173,6 +178,7 @@ func _avoid_obstacles(delta: float, pivot: Vector3, wanted: Vector3) -> Vector3:
 			KartController.LAYER_TRACK | KartController.LAYER_WALLS)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var free := maxf(pivot.distance_to(hit.position) - settings.obstacle_margin, 0.4) if hit else full
+	free = maxf(free, minf(settings.rescue_clearance * _rescue, full)) # Porté, il frôle murs et tabliers : pas de gros plan.
 	_clearance = free if free < _clearance else KartMath.damp(_clearance, free, settings.obstacle_release, delta)
 	return pivot + ray.normalized() * minf(_clearance, full)
 

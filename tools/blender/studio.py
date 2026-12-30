@@ -13,6 +13,7 @@ import volumes as V
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FOLDER = os.path.join(ROOT, "assets", "karts")
+SHADOW = (.45, .45, .45)  # Part de l'ombre cuite mêlée à chaque couleur ; les décors la teintent (maconnerie.py).
 
 
 def to_blender(p):
@@ -44,6 +45,8 @@ def only(*things):
 
 
 class Part:
+    sun = .07    # Part de clarté en plus sur le dessus, en moins dessous.
+    edge = 0.0   # Largeur des arêtes éclaircies et des creux assombris, comme peints à la main. 0 : aucun.
     snaps = 2    # Pas de 6 mm pour ramener un point du maillage léger sur la vraie surface.
 
     """`paint(points)` -> couleur sRGB (N,3), rugosité, métal, lueur. `relief(points)` : hauteur (m) des détails fins.
@@ -87,6 +90,8 @@ class Part:
         colour, rough, metal, glow = self.paint(p)
         one = np.ones(len(p), np.float32)
         normal = V.gradient(self.shape, p, 0.0015)
+        if self.edge:
+            colour = self._drawn(p, normal, np.broadcast_to(colour, (len(p), 3)))
         if self.relief is not None:  # La pente ne compte que dans le plan de la surface : deux directions suffisent.
             aside = np.cross(normal, np.where(np.abs(normal[:, :1]) < .7, np.float32([[1, 0, 0]]), np.float32([[0, 1, 0]])))
             aside = (aside / np.maximum(V.length(aside), 1e-6)[:, None]).astype(np.float32)
@@ -96,6 +101,15 @@ class Part:
             normal /= V.length(normal)[:, None]
         shared = one if self.mask is None else 1 - .5 * np.clip(self.mask(p), 0, 1)  # Alpha : 0,5 à la couleur du pilote.
         return np.concatenate([np.broadcast_to(colour, (len(p), 3)), shared[:, None]], -1), np.stack([one * glow, one * rough, one * metal], -1), normal
+
+
+    def _drawn(self, p, normal, colour):
+        """Volume souligné : arêtes saillantes plus claires, creux plus profonds et plus chauds, dessus un peu plus lumineux que le dessous."""
+        ridge = V.smoothstep(.15, 1, 1 + self.shape(p - normal * self.edge) / self.edge)[:, None]
+        hollow = V.smoothstep(.15, 1, 1 - self.shape(p + normal * self.edge) / self.edge)[:, None]
+        colour = colour + (np.clip(colour * 1.22 + .09, 0, 1) - colour) * ridge * .6
+        colour = colour * (1 - hollow * np.array((.3, .42, .34), np.float32))
+        return (colour * (1 - .7 * self.sun + self.sun * normal[:, 1:2])).astype(np.float32)
 
 
 class Retopo(Part):
@@ -349,7 +363,7 @@ def build(name, makers, size=1024, joints=None, parents=None, samples=24, levels
     shade = _smooth(_pixels(slot.image), coarse).reshape(-1, 3)[source].reshape(size, size, 3)
     glow = stuff[:, :, :1]
     # Une part de l'ombre va dans la couleur : elle reste visible en plein soleil.
-    dark = 1 - (1 - shade) * 0.45 * (1 - glow)
+    dark = 1 - (1 - shade) * np.array(SHADOW, np.float32) * (1 - glow)
     masked = any(part.mask for part in parts)
     _save(name + "_couleur", np.concatenate([colour * dark, shared], -1) if masked else colour * dark)
     _save(name + "_matiere", np.stack([shade[:, :, 0], stuff[:, :, 1], stuff[:, :, 2]], -1))

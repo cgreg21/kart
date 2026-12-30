@@ -10,9 +10,11 @@ uniform float half_width = 7.0;
 uniform float marking = 1.0;
 // Autre route posée sur le tracé (UV2.x = 1) : elle en prend la couleur et perd ses marquages.
 uniform vec3 merge_color : source_color = vec3(0.3);
+// Autre route aux raccords fondus : UV2 = débord hors de la chaussée du tracé, puis marge avant la limite de l'évasement (m). Le reste est caché.
+uniform float flared = 0.0;
 uniform float glow = 0.0;
 uniform float surface_roughness = 0.7;
-// Habillage (TrackLook) : 0 bitume, 1 dalles de pierre, 2 planches, 3 plaques rivetées, 4 glace.
+// Habillage (TrackLook) : 0 bitume, 1 dalles de pierre, 2 planches, 3 plaques rivetées, 4 glace, 5 lapis à étoiles d'or.
 uniform int kind = 0;
 uniform vec3 kerb_light : source_color = vec3(0.95, 0.95, 0.9);
 uniform float kerb_width = 0.6;
@@ -29,6 +31,32 @@ uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 world;
 
 #include "res://tracks/caustics.gdshaderinc"
+
+// Étoile à huit branches au trait : deux carrés croisés. Rend la distance au contour (m).
+float star(vec2 p, float size) {
+	vec2 q = vec2(p.x + p.y, p.x - p.y) * 0.7071;
+	return min(max(abs(p.x), abs(p.y)), max(abs(q.x), abs(q.y))) - size;
+}
+
+// Lapis : dalles bleu nuit irisées, étoiles et liserés d'or. Rend la couleur, puis la part d'or.
+vec4 lapis(vec3 color, vec2 uv, float wear, float half_road) {
+	vec2 size = vec2(1.6, 2.3);
+	vec2 cell = uv / size;
+	cell.x += 0.5 * mod(floor(cell.y), 2.0);
+	float tint = fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453);
+	vec2 gap = min(fract(cell), 1.0 - fract(cell)) * size;
+	float blur = max(fwidth(uv.y), fwidth(uv.x));
+	color *= 0.7 + 0.65 * tint;
+	color = mix(color, color.brg * 0.9 + color * 0.4, 0.28 * step(0.82, tint)); // Une dalle sur cinq tire sur le violet.
+	color *= 1.0 - 0.5 * (1.0 - smoothstep(0.02, 0.05 + blur, min(gap.x, gap.y))) * smoothstep(0.8, 0.2, blur);
+	float row = (fract(uv.y / 15.0) - 0.5) * 15.0;
+	float large = abs(star(vec2(uv.x, row), 2.35));
+	float small = abs(star(vec2(abs(uv.x) - half_road * 0.56, (fract(uv.y / 15.0 + 0.5) - 0.5) * 15.0), 0.85));
+	float inlay = 1.0 - smoothstep(0.1, 0.13 + blur, min(large, small + 0.03));
+	float trim = 1.0 - smoothstep(0.09, 0.12 + blur, abs(half_road - abs(uv.x) - 1.55));
+	float gold = max(inlay, trim) * (0.78 + 0.22 * smoothstep(0.3, 0.6, wear));
+	return vec4(mix(color, vec3(0.86, 0.55, 0.19) * (0.8 + 0.4 * wear), gold), gold);
+}
 
 // Dalles, planches et plaques : couleur, puis part de joint.
 vec4 paving(vec3 color, vec2 uv, float wear, vec2 bumps) {
@@ -67,7 +95,8 @@ void vertex() {
 void fragment() {
 	float across = abs(UV.x);
 	float edge = half_width - across;
-	float merged = smoothstep(0.25, 0.9, UV2.x);
+	if (flared > 0.5 && min(UV2.x, UV2.y) < 0.0) discard;
+	float merged = flared > 0.5 ? smoothstep(4.6, 1.0, UV2.x) : smoothstep(0.25, 0.9, UV2.x);
 	float paint = marking * (1.0 - merged);
 	float inner = edge - (kerb_width - 0.6); // Un vibreur large repousse la ligne et le damier.
 	if (!FRONT_FACING) { // Caissons entre des poutres, filet lumineux sous les parties antigravité.
@@ -102,6 +131,12 @@ void fragment() {
 			color = mix(color, vec3(0.8, 0.9, 1.0), smoothstep(0.62, 0.72, scratch) * smoothstep(0.45, 0.62, mottle) * 0.16 + smoothstep(0.42, 0.66, wide) * 0.12);
 			color = mix(color, vec3(0.9, 0.95, 1.0), smoothstep(3.2, 0.9, edge + bumps.x * 0.9 + (wide - 0.5) * 6.0) * 0.8);
 		}
+		float gilt = 0.0;
+		if (kind == 5) {
+			vec4 laid = lapis(mix(base_color, merge_color, merged), UV, wide, half_width);
+			color = laid.rgb;
+			gilt = laid.a * (1.0 - merged);
+		}
 		// Bandes transversales discrètes : elles donnent la sensation de vitesse.
 		color *= 1.0 - 0.06 * step(0.5, fract(UV.y / 8.0));
 		// Gomme déposée sur les trajectoires, poussière claire au bord.
@@ -115,7 +150,7 @@ void fragment() {
 		// Antigravité : dalles jointes, et une file de balises allumées de chaque côté.
 		float floating = step(0.01, glow);
 		vec2 slab = min(fract(UV / vec2(2.0, 3.0)), 1.0 - fract(UV / vec2(2.0, 3.0))) * vec2(2.0, 3.0);
-		color *= 1.0 - floating * 0.35 * (1.0 - smoothstep(0.02, 0.06 + fwidth(UV.y), min(slab.x, slab.y)));
+		color *= 1.0 - floating * (kind == 5 ? 0.0 : 0.35) * (1.0 - smoothstep(0.02, 0.06 + fwidth(UV.y), min(slab.x, slab.y)));
 		float strip = band(edge, 1.1, 3.0) * floating * (1.0 - merged);
 		color = mix(color, vec3(0.05, 0.2, 0.5), strip);
 		vec2 lamp = vec2(edge - 2.05, (fract(UV.y / 5.0) - 0.5) * 5.0);
@@ -157,6 +192,10 @@ void fragment() {
 		float puddle = wetness * smoothstep(0.3, 0.62, mottle * 0.5 + wide * 0.5);
 		sleek = mix(sleek, 0.12, max(puddle, wetness * 0.45)) + 0.3 * joint_depth;
 		ALBEDO *= 1.0 - 0.35 * wetness;
+		if (kind == 5) { // Pierre polie : le couchant y glisse.
+			sleek = mix(0.42 + 0.2 * mottle, 0.3, gilt);
+			METALLIC = 0.55 * gilt;
+		}
 		ROUGHNESS = mix(sleek, 0.28, on_kerb);
 		SPECULAR = 0.5;
 		vec2 slope = bumps * 0.28 * coarse * (1.0 - on_kerb) * (1.0 - 0.75 * wetness);

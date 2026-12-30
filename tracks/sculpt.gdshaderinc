@@ -31,6 +31,9 @@ void fragment() {
 	vec4 paint = texture(couleur, UV);
 	ALBEDO = paint.rgb * COLOR.rgb * mix(tint, vec3(1.0), smoothstep(0.55, 0.95, paint.a));
 	SPECULAR = 0.35;
+	// Même lumière que les pilotes : liseré clair sur les contours, vernis sur les surfaces lisses.
+	RIM = 0.22;
+	RIM_TINT = 0.6;
 #ifdef LOIN
 	ROUGHNESS = 0.85;
 	ALBEDO *= mix(0.6, 1.0, texture(matiere, UV).r);
@@ -41,12 +44,14 @@ void fragment() {
 	AO_LIGHT_AFFECT = 0.25;
 	ROUGHNESS = surface.g;
 	METALLIC = surface.b;
+	CLEARCOAT = 0.7 * smoothstep(0.5, 0.3, surface.g) * (1.0 - surface.b);
+	CLEARCOAT_ROUGHNESS = 0.12;
 	NORMAL_MAP = texture(relief, UV).rgb;
 	NORMAL_MAP_DEPTH = 1.0;
 	EMISSION = texture(lueur, UV).rgb * 2.2 * lamps;
 	// Grain fin, visible de tout près seulement : la texture cuite n'a que quelques centimètres de précision.
 	float near = smoothstep(30.0, 6.0, -VERTEX.z);
-	ALBEDO *= 1.0 + (texture(grain, vec2(world.x + world.z, world.y) * 0.45).r - 0.5) * 0.55 * near;
+	ALBEDO *= 1.0 + (texture(grain, vec2(world.x + world.z, world.y) * 0.45).r - 0.5) * 0.18 * near;
 #endif
 	if (motion >= 13) { // Sous l'eau : les caustiques courent sur les algues et les bêtes, comme sur le fond.
 		EMISSION += ALBEDO * caustics(world, 0.8, TIME) * 1.3;

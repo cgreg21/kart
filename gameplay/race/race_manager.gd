@@ -20,9 +20,16 @@ const FALL_LIMIT := -25.0
 const MAX_AIR_TIME := 4.0
 ## Au-delà de cette distance au tracé, le kart a quitté le circuit.
 const OFF_TRACK := 32.0
+## Tombé de cette hauteur et de cette distance au tracé, sans plus aucun sol dessous : Pico n'attend pas qu'il s'enfonce.
+const LOST_DROP := 5.0
+const LOST_SIDE := 10.0
+const LOST_DEPTH := 60.0
 const STUCK_TIME := 2.5
 ## Une IA qui roule sans avancer sur le tracé (tombée sous la boucle, par exemple) est replacée.
 const IDLE_TIME := 6.0
+## Contresens : cosinus entre le nez du kart et la route au-dessous duquel il compte, au-dessus duquel il cesse, et patience de Pico (s).
+const WRONG_WAY := Vector2(-0.4, 0.1)
+const WRONG_WAY_TIME := 1.0
 
 var builder: RibbonBuilder
 var racers: Array[Racer] = []
@@ -34,6 +41,8 @@ var state: State = State.WAITING
 var time: float = 0.0
 var contacts := KartContacts.new()
 
+## Secouristes déjà venus, réutilisés ; un par kart à secourir au même moment.
+var _picos: Array[Pico] = []
 var _countdown: float = 0.0
 var _random := RandomNumberGenerator.new()
 
@@ -41,6 +50,7 @@ var _random := RandomNumberGenerator.new()
 func _ready() -> void:
 	process_physics_priority = 10 # Après les karts et leurs contacts.
 	add_child(contacts)
+	_free_pico() # Prêt d'avance : rien à charger en pleine course.
 
 
 ## `racers` est ordonné de la première à la dernière place de la grille.
@@ -129,13 +139,19 @@ func _step_countdown(delta: float) -> void:
 
 func _step_racer(racer: Racer, delta: float) -> void:
 	var kart := racer.kart
+	if racer.is_player:
+		_watch_heading(racer, delta)
+	if kart.carried:
+		return
 	racer.tracker.step(delta, kart.global_position)
+	if kart.grounded and kart.surface() and not kart.surface().is_offroad() and racer.tracker.offset < LOST_SIDE:
+		racer.tracker.mark_safe()
 	if not racer.has_finished() and racer.tracker.lap >= laps:
 		_finish(racer)
 	if not racer.is_player:
 		racer.ai.pace = _pace(racer)
 	racer.stuck_time = racer.stuck_time + delta if absf(kart.forward_speed) < 1.5 and kart.command.throttle > 0.0 else 0.0
-	racer.idle_time += delta
+	racer.idle_time = 0.0 if kart.locked else racer.idle_time + delta # Retenu exprès, il n'est pas en panne.
 	if racer.progress() > racer.furthest:
 		racer.furthest = racer.progress()
 		racer.idle_time = 0.0
@@ -143,16 +159,59 @@ func _step_racer(racer: Racer, delta: float) -> void:
 			or (kart.air_time > MAX_AIR_TIME and not kart.glide.active) \
 			or racer.stuck_time > STUCK_TIME \
 			or racer.tracker.offset > OFF_TRACK \
+			or _is_lost(racer) \
 			or (racer.idle_time > IDLE_TIME and not racer.is_player)
 	if stranded:
 		respawn(racer)
 
 
-## Replace le kart au milieu de la piste, au dernier point atteint, sans modifier ses tours.
+## Un joueur tourné vers l'arrière de la route voit venir Pico et son panneau ; il repart dès que le kart se remet dans le bon sens.
+func _watch_heading(racer: Racer, delta: float) -> void:
+	var kart := racer.kart
+	var along := kart.forward().dot(-racer.tracker.nearest().basis.z.normalized()) # 1 : dans le bon sens.
+	if along > WRONG_WAY.y or kart.carried or racer.has_finished():
+		racer.wrong_way_time = 0.0
+		if racer.guide:
+			racer.guide.dismiss()
+			racer.guide = null
+	elif along < WRONG_WAY.x and kart.grounded:
+		racer.wrong_way_time += delta
+		if racer.wrong_way_time > WRONG_WAY_TIME and racer.guide == null:
+			racer.guide = _free_pico()
+			racer.guide.warn(kart)
+
+
+func _is_lost(racer: Racer) -> bool:
+	var kart := racer.kart
+	if kart.grounded or kart.glide.active or racer.tracker.offset < LOST_SIDE:
+		return false
+	if kart.global_position.y > racer.tracker.lowest_near() - LOST_DROP:
+		return false
+	var below := PhysicsRayQueryParameters3D.create(kart.global_position, kart.global_position + Vector3.DOWN * LOST_DEPTH, KartController.LAYER_TRACK)
+	return kart.get_world_3d().direct_space_state.intersect_ray(below).is_empty()
+
+
+## Pico ramène le kart au milieu de la piste, un peu avant l'endroit où il l'a quittée, sans modifier ses tours.
 func respawn(racer: Racer) -> void:
+	if racer.kart.carried:
+		return
 	racer.respawns += 1
 	racer.stuck_time = 0.0
-	racer.kart.teleport(racer.tracker.place().translated_local(Vector3.UP * 0.1))
+	# S'il est déjà là avec son panneau, c'est lui qui s'en charge.
+	var pico := racer.guide if racer.guide else _free_pico()
+	racer.guide = null
+	pico.rescue(racer.kart, racer.tracker.step_back())
+	pico.delivered.connect(racer.forget_progress, CONNECT_ONE_SHOT)
+
+
+func _free_pico() -> Pico:
+	for pico: Pico in _picos:
+		if pico.is_free():
+			return pico
+	var pico := Pico.new()
+	_picos.append(pico)
+	add_child(pico)
+	return pico
 
 
 ## Régulation légère : l'IA très en avance lève le pied, celle en retard donne tout ce que son niveau permet.
@@ -190,11 +249,15 @@ func _update_ranks() -> void:
 		racer.kart.items.target_ahead = (order[i - 1] as Racer).kart if i > 0 else null
 
 
-## Deux files en quinconce derrière la ligne.
+## Deux files en quinconce derrière la ligne, le long de la route même si elle arrive en courbe.
 func _place_on_grid(racer: Racer, place: int) -> void:
-	var line := builder.samples[0]
+	var back := 6.0 + place * GRID_SPACING
+	var last := builder.samples.size() - 1
+	while builder.distances[-1] - builder.distances[last] < back:
+		last -= 1
+	var line := builder.samples[last].translated_local(Vector3(0, 0, back - builder.distances[-1] + builder.distances[last]))
 	var side := GRID_WIDTH if place % 2 == 0 else -GRID_WIDTH
-	racer.kart.teleport(line.translated_local(Vector3(side, 0.1, 6.0 + place * GRID_SPACING)))
+	racer.kart.teleport(line.translated_local(Vector3(side, 0.1, 0)))
 	# Les karts partent de la fin du tracé : franchir la ligne ouvre le premier tour.
 	racer.tracker.jump_to(_nearest_index(racer.kart.global_position))
 	racer.tracker.lap = -1

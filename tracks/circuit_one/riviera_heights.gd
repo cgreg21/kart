@@ -1,8 +1,11 @@
 class_name RivieraHeights
 extends RefCounted
-## Côte est de Riviera, tout en hauteur, avec les décors sculptés de assets/decor : phare et sa rampe sur piles, aqueduc des citronniers
-## sous lequel la route passe à l'envers, campanile traversé par l'autre route, viaducs du belvédère et de la corniche, rochers.
+## Hauts de Riviera, avec les décors sculptés de assets/decor : viaducs de la place du casino et de la corniche, campanile traversé par l'autre
+## route, aqueduc des citronniers sous lequel la route passe à l'envers, phare et sa rampe sur piles, rochers.
 
+## Sections portées par des arches sculptées ; la montée, plus longue, est un pont de pierre (Landmarks.stone_bridge).
+const VIADUCTS: Array[String] = ["Virage de l'opéra", "Place du casino", "Descente des jardins", "La bosse", "Belvédère", "Mirabelle", "Parvis du campanile", "Corniche", "Saut de la marina",
+		"Dernier virage", "Avant la boucle", "Après la boucle", "Envol"]
 const SEA := -3.0
 ## Travée de l'arche et hauteur d'un tronçon de pile (m).
 const BAY := 20.0
@@ -26,7 +29,8 @@ static func build(scenery: Scenery, track: RibbonBuilder) -> void:
 	heights._lighthouse()
 	heights._aqueduct()
 	heights._bell_tower()
-	for section: String in ["Belvédère", "Virage du campanile", "Parvis du campanile", "Saut de la marina", "Corniche", "Envol"]:
+	heights._casino()
+	for section: String in VIADUCTS:
 		heights._viaduct(section)
 	heights._cliffs()
 	heights._sculpt.plant("arche", heights._arches)
@@ -37,7 +41,7 @@ static func build(scenery: Scenery, track: RibbonBuilder) -> void:
 
 ## Centre de la spirale, au niveau de la mer.
 static func beacon(track: RibbonBuilder) -> Vector3:
-	var segment := track.segment_named("Spirale du phare")
+	var segment := track.segment_named("Épingle du phare")
 	var low := Vector3.INF
 	var high := -Vector3.INF
 	for i: int in range(segment.first, segment.first + (segment.last - segment.first) / 2):
@@ -97,32 +101,31 @@ func _lighthouse() -> void:
 	var center := beacon(_track)
 	_sculpt.single("phare", Transform3D(Basis(Vector3.UP, 0.4), center + Vector3.DOWN * 0.8))
 	_beams_of_light(center + Vector3.UP * 66.2)
-	var segment := _track.segment_named("Spirale du phare")
-	# Passages de la rampe devant chaque pile, du plus bas au plus haut.
+	var segment := _track.segment_named("Épingle du phare")
+	var outside := signf((_track.samples[segment.first].affine_inverse() * center).x) * -6.4 # Bord extérieur de la rampe.
+	# Passages de la rampe devant chaque pile, du plus haut au plus bas.
 	var passes: Array[Array] = []
 	for k: int in PIERS:
 		var out := Vector3(sin(TAU * k / PIERS), 0, cos(TAU * k / PIERS))
 		var here: Array[Transform3D] = []
-		var best := -1.0
 		for i: int in range(segment.first, segment.last + 1):
 			var facing := Vector3(_track.samples[i].origin.x - center.x, 0, _track.samples[i].origin.z - center.z).normalized().dot(out)
-			if facing > 0.998 and (here.is_empty() or _track.samples[i].origin.y - here[-1].origin.y > 9.0):
+			if facing > 0.998 and (here.is_empty() or here[-1].origin.y - _track.samples[i].origin.y > 9.0):
 				here.append(_track.samples[i])
-				best = facing
 		passes.append(here)
 	for k: int in PIERS:
 		var out := Vector3(sin(TAU * k / PIERS), 0, cos(TAU * k / PIERS))
 		var foot := center + out * OUT + Vector3.UP * SEA
 		if passes[k].is_empty():
 			continue
-		var top: float = (passes[k][-1] as Transform3D).origin.y + 4.0
+		var top: float = (passes[k][0] as Transform3D).origin.y + 4.0
 		if not _is_clear(foot, top, 1.0) or _crosses_road(foot, Vector3(foot.x, top, foot.z), 1.9):
 			passes[k] = []
 			continue
 		_pile(foot, top, Vector2(0.95, 0.95), TAU * k / PIERS)
 		for sample: Transform3D in passes[k]:
 			_beam(Vector3(foot.x, sample.origin.y - 5.5, foot.z), sample * Vector3(0, -0.7, 0), 0.5)
-			_beam(Vector3(foot.x, sample.origin.y + 2.5, foot.z), sample * Vector3(-6.4, -0.5, 0), 0.4)
+			_beam(Vector3(foot.x, sample.origin.y + 2.5, foot.z), sample * Vector3(outside, -0.9, 0), 0.4)
 	for k: int in PIERS:
 		var next := (k + 1) % PIERS
 		var a := center + Vector3(sin(TAU * k / PIERS), 0, cos(TAU * k / PIERS)) * OUT
@@ -132,7 +135,8 @@ func _lighthouse() -> void:
 				if absf(sample.origin.y - other.origin.y) < 5.0: # Même tour. Le sommet de l'arc affleure sous le bord de la rampe.
 					var drop := Vector3.UP * (sample.origin.y - 9.0)
 					var drop_next := Vector3.UP * (other.origin.y - 9.0)
-					if _is_clear((a + b) / 2.0 + drop, sample.origin.y + 3.0, 0.5):
+					var crown := Vector3.UP * 10.0 # Là où la corniche quitte la rampe, l'arc lui barrerait la route.
+					if _is_clear((a + b) / 2.0 + drop, sample.origin.y + 3.0, 0.5) and not _crosses_road(a + drop + crown, b + drop_next + crown, 1.0):
 						_bay(a + drop, b + drop_next, 0.6)
 
 
@@ -205,6 +209,21 @@ func _bell_tower() -> void:
 		_sculpt.swaying("cloche", (stand * Transform3D(Basis.IDENTITY, bell[0])).scaled_local(Vector3.ONE * (bell[1] as float)), 24.0, bell[2])
 
 
+## Casino sur sa terrasse, au milieu du virage qui en fait le tour ; façade vers le milieu du virage.
+func _casino() -> void:
+	const RADIUS := 42.0
+	var from := _track.at("Place du casino", 0.0)
+	var middle := _track.at("Place du casino", 0.5)
+	var center := from.origin + Vector3(from.basis.z.z, 0, -from.basis.z.x).normalized() * RADIUS
+	var ahead := Vector3(middle.origin.x - center.x, 0, middle.origin.z - center.z).normalized()
+	var stand := Transform3D(Basis.looking_at(ahead), center + Vector3.DOWN * 0.2)
+	_sculpt.single("casino", stand)
+	var palms: Array[Transform3D] = []
+	for lawn: Vector2 in [Vector2(-13.5, -15.5), Vector2(13.5, -15.5), Vector2(-15, 15), Vector2(15, 15), Vector2(-22, -4), Vector2(22, -4)]:
+		palms.append(stand * Transform3D(Basis(Vector3.UP, lawn.x * 1.7).scaled(Vector3.ONE * (0.8 + 0.12 * sin(lawn.x + lawn.y))), Vector3(lawn.x, 0, lawn.y)))
+	_sculpt.plant("palmier", palms)
+
+
 ## Viaduc sous une route en hauteur : une travée tous les 20 m environ, sur deux files de piles.
 func _viaduct(section: String) -> void:
 	var from := _track.index_at(section, 0.0)
@@ -217,6 +236,8 @@ func _viaduct(section: String) -> void:
 		var a := _track.samples[from + (to - from) * i / bays]
 		var flat := Vector3(a.basis.z.x, 0, a.basis.z.z).normalized()
 		var right := Vector3.UP.cross(flat)
+		if a.basis.y.y < 0.97: # Encore couchée sur le flanc : la rampe du phare la porte.
+			continue
 		if i < bays:
 			var b := _track.samples[from + (to - from) * (i + 1) / bays]
 			_bay(a.origin + deck, b.origin + deck, 4.3, 1.0, (a.basis.x.y + b.basis.x.y) / 2.0)
@@ -241,7 +262,7 @@ func _cliffs() -> void:
 	for k: int in 11:
 		var angle := TAU * (k + 0.5) / 11.0
 		spots.append(Vector3(center.x + sin(angle) * luck.randf_range(44, 60), center.z + cos(angle) * luck.randf_range(44, 60), luck.randf_range(0.6, 1.25)))
-	for section: String in ["Aqueduc des citronniers", "Sortie de l'aqueduc", "Belvédère", "Virage du campanile", "Corniche"]:
+	for section: String in ["Place du casino", "Belvédère", "Mirabelle", "Aqueduc des citronniers", "Sortie de l'aqueduc", "Corniche"]:
 		for along: float in [0.15, 0.5, 0.85]:
 			var sample := _track.at(section, along)
 			var right := Vector3(sample.basis.z.z, 0, -sample.basis.z.x).normalized()

@@ -20,12 +20,12 @@ def bay():
     def look(p):
         r, a = np.hypot(p[:, 0], p[:, 1] - SPRING), np.arctan2(p[:, 1] - SPRING, p[:, 0])
         vault = (r < OPEN + 1.06) & (p[:, 1] > SPRING)
-        g, t, b = courses(p[:, 0] + p[:, 2], p[:, 1])
-        g2, t2, b2 = courses(r * 0 + p[:, 2] + 40, a * OPEN / 1.0, 1.5, OPEN * np.pi / 23)  # Un claveau par rang.
+        g, t, b = courses(p[:, 0] + p[:, 2], p[:, 1], 1.7, .82)
+        g2, t2, b2 = courses(r * 0 + p[:, 2] + 40, a * OPEN / 1.0, 1.5, OPEN * np.pi / 17)  # Un claveau par rang.
         face = np.abs(p[:, 2]) > DEPTH / 2 - .02
-        g2 = np.where(face, 1 - smoothstep(.012, .05, (.5 - np.abs(np.mod(a * 23 / np.pi, 1) - .5)) * np.pi / 23 * OPEN), g2)
+        g2 = np.where(face, 1 - smoothstep(.012, .05, (.5 - np.abs(np.mod(a * 17 / np.pi, 1) - .5)) * np.pi / 17 * OPEN), g2)
         g2 = np.maximum(g2, face * (1 - smoothstep(.0, .06, np.abs(r - OPEN - 1.05))))
-        t2 = np.where(face, hash2(np.floor(a * 23 / np.pi), 5.0), t2)
+        t2 = np.where(face, hash2(np.floor(a * 17 / np.pi), 5.0), t2)
         return np.where(vault, g2, g), np.where(vault, .35 + .65 * t2, t), np.where(vault, b2, b), vault
 
     def paint(p):
@@ -54,7 +54,7 @@ def trims():
 
     def paint(p):
         joint = 1 - smoothstep(.012, .045, (.5 - np.abs(np.mod(p[:, 0] / 1.6, 1) - .5)) * 1.6)
-        c = stone(p, .6 + .4 * hash2(np.floor(p[:, 0] / 1.6)), joint, light=v(.98, .9, .74))
+        c = stone(p, .6 + .4 * hash2(np.floor(p[:, 0] / 1.6)), joint, light=v(1.0, .92, .72))
         return c * (1 - .3 * (dentil(p) == 0) * (p[:, 1] < TOP - .46) * (p[:, 1] > TOP - .9))[:, None], .8, 0.0, 0.0
 
     def relief(p):

@@ -88,7 +88,7 @@ void moved(inout vec3 p, inout vec3 n, vec3 home, vec3 facing, float now) {
 		float lap = fract(now * pace * (0.8 + 0.4 * luck) / (reach * 4.0) + luck) * 4.0;
 		float step_ = now * pace * 4.6 * (0.8 + 0.4 * luck) + phase;
 		float way = p.x > 0.0 ? 1.0 : -1.0;
-		bool arm = abs(p.x) > (p.y < 0.68 ? 0.35 : 0.26); // Le panier suit le bras.
+		bool arm = abs(p.x) > (p.y < 0.68 ? 0.35 : 0.33 - 0.08 * clamp((p.y - 0.7) * 2.0, 0.0, 1.0)); // Le panier suit le bras ; le ventre, non.
 		if (p.y < 1.27 && arm) {
 			float swing = walk > 0.0 ? -sin(step_) * way * 0.4 : 0.12 * sin(now * 1.3 + phase + way) - (way < 0.0 ? max(sin(now * 0.5 + phase) - 0.3, 0.0) * 1.6 : 0.0);
 			p.yz = turned(p.yz - vec2(1.24, 0.0), swing) + vec2(1.24, 0.0);
@@ -197,6 +197,24 @@ void moved(inout vec3 p, inout vec3 n, vec3 home, vec3 facing, float now) {
 		p.x -= p.z * p.z / reach * 0.5; // Le banc épouse son cercle.
 		p.y += sin(now * 0.5 + phase * 3.0 + p.z * 0.4) * 0.5;
 		on_circle(p, n, reach, swim);
+	} else if (motion == 18) { // Dromadaire : l'amble, les deux pattes d'un côté ensemble, l'encolure qui avance et recule. `reach` nul : à l'arrêt.
+		float walk = reach > 0.0 ? 1.0 : 0.0;
+		float lap = fract(now * pace * (0.85 + 0.3 * luck) / max(reach * 4.0, 1.0) + luck) * 4.0;
+		float step_ = now * pace * 2.3 + phase;
+		float leg = smoothstep(1.5, 0.9, p.y) * smoothstep(0.08, 0.2, abs(p.x));
+		p.z += sin(step_ + (p.x > 0.0 ? 0.0 : PI) + (p.z > 0.0 ? 0.5 : 0.0)) * 0.42 * walk * leg * (1.5 - p.y) / 1.5;
+		float neck = smoothstep(-1.0, -1.9, p.z) * smoothstep(1.7, 2.4, p.y);
+		p.z += sin(step_ * 2.0) * 0.09 * neck * walk;
+		p.y += neck * (0.05 * sin(step_ * 2.0 + 1.0) * walk + (1.0 - walk) * 0.12 * sin(now * 0.4 + phase));
+		p.x += neck * 0.25 * sin(now * 0.35 + phase) * (1.0 - 0.6 * walk);
+		p.y += (abs(sin(step_)) * 0.05 * walk + sin(now * 1.3 + phase) * 0.012) * (1.0 - leg);
+		if (walk > 0.0) { // Aller, demi-tour, retour.
+			float back = smoothstep(1.9, 2.1, lap) - smoothstep(3.9, 4.0, lap);
+			float at = lap < 2.0 ? lap - 1.0 : 3.0 - lap;
+			p.xz = turned(p.xz, back * PI);
+			n.xz = turned(n.xz, back * PI);
+			p.z -= at * reach;
+		}
 	} else if (motion == 17) { // Tortue : elle plane sur ses palettes et donne un long coup de temps en temps.
 		float stroke = sin(now * 1.5 + phase) * 0.8 + sin(now * 3.0 + phase) * 0.2;
 		float tip = max(abs(p.x) - 0.42, 0.0);

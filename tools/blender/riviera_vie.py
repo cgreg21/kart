@@ -1,5 +1,5 @@
 """Riviera, la vie : oiseaux, dauphin, passants, pêcheur, chat, linge ; et des variantes d'arbres, de murets et de maisons contre la répétition.
-Les mouvements sont dans tracks/sculpt.gdshaderinc : hanches des passants à 0,78 m, épaules à 1,24 m, bras au-delà de 0,2 m de l'axe,
+Les mouvements sont dans tracks/sculpt.gdshaderinc : hanches des passants à 0,78 m, épaules à 1,24 m, bras au-delà de 0,25 à 0,33 m de l'axe,
 ailes le long de X, fil à linge à 2,6 m entre deux poteaux à 3 m de l'axe."""
 import maconnerie as M
 from maconnerie import *
@@ -27,35 +27,44 @@ def zones(base, *pairs):
 
 # --- Bêtes
 def mouette():
-    """Ailes ouvertes, 1,5 m d'envergure. Origine au centre."""
+    """Mouette joufflue, ailes ouvertes, 1,5 m d'envergure. Origine au centre."""
     M.SCALE = 4.0
-    wing = lambda s: [[(s * x, .02 + .07 * np.sin(min(x / .75, 1) * 2.6), z0 + .02), (s * x, .035 + .07 * np.sin(min(x / .75, 1) * 2.6), (z0 + z1) / 2), (s * x, .02 + .07 * np.sin(min(x / .75, 1) * 2.6), z1)]
-            for x, z0, z1 in ((.05, -.14, .13), (.3, -.18, .1), (.54, -.12, .09), (.78, .04, .1))]
-    tail = [[(-.05, .01, .2), (.05, .01, .2)], [(-.11, .02, .42), (.11, .02, .42)]]
+    lift = lambda x: .03 + .07 * np.sin(min(x / .75, 1) * 2.6)
+    wing = lambda s: [[(s * x, lift(x), z0), (s * x, lift(x) + .02, (z0 + z1) / 2), (s * x, lift(x), z1)]
+            for x, z0, z1 in ((.05, -.15, .15), (.3, -.2, .13), (.55, -.14, .12), (.72, -.03, .12), (.8, .06, .11))]
+    tail = [[(-.06, .02, .2), (.06, .02, .2)], [(-.14, .035, .4), (.14, .035, .4)]]
+
+    def head(p):
+        c = full(WHITE, p)
+        return _eyes(p, c, .062, .085, p[:, 2] < -.27, (.034, .042), (.15, .3, .45)), .7, 0.0, 0.0, 0 * p[:, 0]
     return bake("mouette", [
-        lambda: limb("corps", [([(0, 0, .3), (0, .01, .12), (0, 0, -.1), (0, .05, -.27), (0, .05, -.36)], [.03, .1, .11, .075, .05])], zones(WHITE, (lambda p: (p[:, 2] < -.3) & (np.hypot(np.abs(p[:, 0]) - .05, p[:, 1] - .07) < .022), (.05, .05, .06))), 6),
-        lambda: limb("bec", [([(0, .04, -.36), (0, .03, -.43), (0, .0, -.47)], [.03, .012])], lambda p: plain(p, (1, .62, .1), .5), 4),
-        lambda: made("ailes", *skin([wing(1), wing(-1)], .012), zones((.66, .71, .77), (lambda p: np.abs(p[:, 0]) > .62, (.12, .13, .15)), (lambda p: p[:, 2] > .08, WHITE))),
-        lambda: made("queue", *skin([tail], .012), lambda p: plain(p, WHITE))], 256)
+        lambda: made("corps", *blob((0, -.01, .02), (.125, .115, .25), 3), lambda p: plain(p, WHITE)),
+        lambda: made("tete", *blob((0, .07, -.27), (.105, .1, .1), 3), head, density=1.6),
+        lambda: limb("bec", [([(0, .05, -.36), (0, .045, -.43), (0, .015, -.47)], [.035, .028, .012])], zones((1.0, .72, .12), (lambda p: p[:, 2] < -.445, (.95, .3, .15))), 5),
+        lambda: made("ailes", *skin([wing(1), wing(-1)], .016), zones((.62, .7, .8), (lambda p: np.abs(p[:, 0]) > .64, (.2, .22, .28)), (lambda p: p[:, 2] > .07 + .02 * np.abs(np.sin(p[:, 0] * 24)), WHITE))),
+        lambda: made("queue", *skin([tail], .014), lambda p: plain(p, WHITE))], 256)
 
 
 def pigeon():
-    """Ailes ouvertes ; le jeu les replie au sol. Pattes à l'origine."""
+    """Pigeon rond comme une balle. Ailes ouvertes ; le jeu les replie au sol. Pattes à l'origine."""
     M.SCALE = 2.0
-    wing = lambda s: [[(s * x, .2, z0), (s * x, .2, z1)] for x, z0, z1 in ((.06, -.12, .1), (.22, -.14, .08), (.42, -.02, .08))]
-    tail = [[(-.04, .17, .12), (.04, .17, .12)], [(-.07, .14, .3), (.07, .14, .3)]]
+    wing = lambda s: [[(s * x, .2, z0), (s * x, .2, z1)] for x, z0, z1 in ((.06, -.12, .1), (.22, -.15, .09), (.42, -.03, .09))]
+    tail = [[(-.05, .17, .1), (.05, .17, .1)], [(-.09, .16, .27), (.09, .16, .27)]]
 
     def plumage(p):
-        neck = (p[:, 1] > .2) & (p[:, 1] < .28) & (p[:, 2] < -.06)
-        c = np.where(neck[:, None], mix(full((.12, .4, .32), p), full((.42, .2, .46), p), noise(p * 30)), v(.5, .55, .63))
-        eye = np.hypot(p[:, 1] - .325, p[:, 2] + .165) < .012
-        return plain(p, np.where(eye[:, None], v(.9, .4, .1), c), .6)
+        neck = smoothstep(.2, .25, p[:, 1]) * smoothstep(0, -.05, p[:, 2])
+        c = mix(full((.6, .68, .8), p), mix(full((.15, .62, .5), p), full((.6, .3, .7), p), smoothstep(.24, .3, p[:, 1])), neck)
+        return c, .55, 0.0, 0.0, 0 * p[:, 0]
+
+    def head(p):
+        return _eyes(p, full((.5, .58, .72), p), .042, .335, p[:, 2] < -.1, (.022, .028), (1.0, .5, .1)), .6, 0.0, 0.0, 0 * p[:, 0]
     return bake("pigeon", [
-        lambda: limb("corps", [([(0, .16, .16), (0, .16, .05), (0, .18, -.06), (0, .26, -.13), (0, .33, -.15)], [.03, .085, .09, .055, .045])], plumage, 6),
-        lambda: limb("bec", [([(0, .325, -.18), (0, .315, -.22), (0, .3, -.24)], [.015, .006])], lambda p: plain(p, (.25, .2, .2), .5), 4),
-        lambda: limb("pattes", [([(s * .035, .11, 0), (s * .035, .05, 0), (s * .035, 0, -.02)], [.012, .014]) for s in (-1, 1)], lambda p: plain(p, (.85, .3, .25)), 4),
-        lambda: made("ailes", *skin([wing(1), wing(-1)], .01), zones((.62, .66, .73), (lambda p: np.abs(np.abs(p[:, 0]) - .2) < .035, (.16, .17, .2)), (lambda p: np.abs(p[:, 0]) > .36, (.3, .32, .37)))),
-        lambda: made("queue", *skin([tail], .01), lambda p: plain(p, (.35, .38, .44)))], 256)
+        lambda: made("corps", *blob((0, .175, 0), (.1, .105, .15), 2, V.rot(x=-18)), plumage),
+        lambda: made("tete", *blob((0, .32, -.12), (.068, .068, .066), 2), head, density=1.6),
+        lambda: limb("bec", [([(0, .315, -.175), (0, .3, -.23)], [.02, .009])], lambda p: plain(p, (1.0, .7, .3), .4), 4),
+        lambda: limb("pattes", [([(s * .045, .1, 0), (s * .045, .015, -.01), (s * .045, .01, -.05)], [.013, .016]) for s in (-1, 1)], lambda p: plain(p, (1.0, .42, .3)), 4),
+        lambda: made("ailes", *skin([wing(1), wing(-1)], .012), zones((.68, .76, .86), (lambda p: np.abs(np.abs(p[:, 0]) - .2) < .035, (.25, .28, .4)), (lambda p: np.abs(p[:, 0]) > .36, (.4, .45, .58)))),
+        lambda: made("queue", *skin([tail], .012), lambda p: plain(p, (.4, .45, .58)))], 256)
 
 
 def dauphin():
@@ -80,107 +89,204 @@ def dauphin():
         lambda: made("nageoires", *skin(fins, .025), lambda p: plain(p, (.22, .33, .45), .3))], 512)
 
 
+def blob(c, r, n=2, turn=None):
+    """Boule ou œuf de quads."""
+    shape = V.ellipsoid(c, r, turn)
+    return thin(shape, .5 * min(r)), ball(c, r, n, turn).on(shape, settle=False)
+
+
+def _eyes(p, c, at, y, front, size=(.062, .088), iris=(.2, .42, .5), closed=False):
+    """Grands yeux de dessin animé peints sur une tête : blanc, iris, pupille, reflet et cil. `at`, `y` : écart et hauteur des yeux ; `front` : face avant."""
+    x = np.abs(p[:, 0]) - at
+    h = p[:, 1] - y
+    e = np.hypot(x / size[0], h / size[1])
+    if closed:  # Œil rieur : un arc.
+        arc = np.abs(h - size[1] * .5 * (1 - (x / size[0]) ** 2)) < size[1] * .2
+        return np.where((front & arc & (np.abs(x) < size[0]))[:, None], v(.12, .07, .09), c)
+    for limit, colour in ((np.where(h > 0, 1.17, 1.05), (.2, .11, .11)), (1.0, (.99, .99, .97))):
+        c = np.where((front & (e < limit))[:, None], v(*colour), c)
+    k = np.hypot((x + .012) / size[0], h / size[1])
+    c = np.where((front & (k < .8))[:, None], v(*iris) * np.clip(1.15 - 1.5 * h / size[1] * .4, .6, 1.5)[:, None], c)
+    c = np.where((front & (k < .52))[:, None], v(.05, .04, .06), c)
+    shine = np.hypot((p[:, 0] - np.sign(p[:, 0]) * at + size[0] * .22) / size[0], (h - size[1] * .34) / size[1]) < .24
+    return np.where((front & shine)[:, None], v(1, 1, 1), c)
+
+
 def chat():
-    """Chat roux assis, la queue sur le côté."""
+    """Gros chat roux assis, tête ronde et grands yeux verts, la queue sur le côté."""
     M.SCALE = 2.0
-    ears = [[[(s * .02, .5, -.12), (s * .1, .48, -.12)], [(s * .075, .6, -.12), (s * .08, .6, -.12)]] for s in (-1, 1)]
+    ORANGE, DEEP, MILK = (.98, .58, .2), (.8, .34, .1), (1.0, .95, .87)
 
     def fur(p):
-        c = mix(full((.93, .56, .22), p), full((.68, .32, .1), p), smoothstep(.1, .5, np.sin(p[:, 1] * 42 + 2 * noise(p * 6)) * (p[:, 2] > -.1)))
-        c = np.where(((p[:, 1] < .06) | ((p[:, 2] < -.12) & (p[:, 1] < .42) & (np.abs(p[:, 0]) < .07)))[:, None], v(.97, .93, .86), c)
-        front = p[:, 2] < -.17
-        c = np.where((front & (np.hypot(np.abs(p[:, 0]) - .05, p[:, 1] - .45) < .02))[:, None], v(.1, .28, .1), c)
-        return np.where((front & (np.hypot(p[:, 0], p[:, 1] - .41) < .014))[:, None], v(.8, .35, .35), c), .95, 0.0, 0.0, .01 * noise(p * 30)
-    return bake("chat", [
-        lambda: limb("corps", [([(0, .03, .08), (0, .14, .07), (0, .28, -.01), (0, .38, -.06)], [.13, .15, .11, .07])], fur, 8),
-        lambda: made("tete", *spin([(.34, .05), (.38, .1), (.46, .125), (.53, .09), (.55, .02)], 8, (0, 0, -.1)), fur),
-        lambda: limb("pattes", [([(s * .06, .24, -.08), (s * .06, .1, -.13), (s * .06, .02, -.15)], [.04, .032]) for s in (-1, 1)] + [([(.1, .05, .16), (.24, .05, .2), (.34, .1, .12), (.36, .2, .08)], [.035, .03, .022])], fur, 5),
-        lambda: made("oreilles", *skin(ears, .012), lambda p: plain(p, (.8, .42, .16)))], 256)
-
-
-# --- Gens
-def _face(skin, hair, long=False):
-    def f(p):
         x, y, z = p.T
+        stripe = smoothstep(.62, .72, np.sin(y * 34 + 1.4 * np.cos(x * 9))) * (z > -.1)
+        c = mix(full(ORANGE, p), full(DEEP, p), stripe)
+        return np.where(((y < .05) | ((z < -.1) & (y < .33) & (np.abs(x) < .1 - .15 * np.abs(y - .2))) | (x > .33))[:, None], v(*MILK), c), .8, 0.0, 0.0, .004 * noise(p * 30)
+
+    def face(p):
+        x, y, z = p.T
+        c = full(ORANGE, p)
+        crown_ = (y > .56) & (np.abs(np.mod(x / .055 + .5, 1) - .5) < .22) & (np.abs(x) < .09)
+        cheek = (np.abs(y - .47 + .03 * np.cos(x * 20)) < .012) & (np.abs(x) > .15)
+        c = np.where((crown_ | cheek)[:, None], v(*DEEP), c)
         front = z < -.1
-        c = full(skin, p)
-        nape = (z > .02 + .35 * (1.52 - y)) | (y > 1.66)
-        c = np.where(nape[:, None], full(hair, p) * (.8 + .5 * noise(p * v(30, 3, 30)))[:, None], c)
-        c = np.where((front & (np.hypot((np.abs(x) - .08) * 1.3, y - 1.56) < .03))[:, None], v(.06, .04, .04), c)
-        c = np.where((front & (np.abs(y - 1.445 - x * x * 2) < .016) & (np.abs(x) < .075))[:, None], v(.6, .18, .15), c)
-        return c, .6, 0.0, 0.0, .004 * noise(p * 12)
-    return f
+        c = np.where((front & (np.hypot(x / 1.35, y - .435) < .055))[:, None], v(*MILK), c)
+        c = _eyes(p, c, .075, .52, front, (.04, .052), (.3, .72, .3))
+        nose = front & (np.abs(x) < .022 - .8 * (.468 - y)) & (y < .468) & (y > .445)
+        grin = front & (np.abs(y - .425 - .012 * np.cos(np.abs(x) * 95)) < .006) & (np.abs(x) < .05)
+        c = np.where(nose[:, None], v(.95, .45, .5), np.where(grin[:, None], v(.35, .14, .12), c))
+        return c, .75, 0.0, 0.0, .004 * noise(p * 26)
+
+    def ear(s):
+        shape, cage = spin([(0, .07), (.05, .058), (.115, .012)], 6)
+        r = V.rot(z=-s * 22)
+        cage.points, cage.normals = cage.points @ r.T + v(s * .1, .585, -.05), cage.normals @ r.T
+        return (lambda p: shape((p - v(s * .1, .585, -.05)) @ r)), cage
+    return bake("chat", [
+        lambda: made("corps", *spin([(0, .13), (.05, .185), (.15, .18), (.28, .12), (.38, .08)], 10, (0, 0, .03)), fur),
+        lambda: made("tete", *blob((0, .5, -.06), (.185, .158, .16), 4), face, density=2.0),
+        lambda: limb("pattes", [([(s * .07, .2, -.1), (s * .075, .08, -.15), (s * .08, .035, -.19)], [.045, .045, .05]) for s in (-1, 1)] + [([(.1, .05, .16), (.24, .05, .2), (.35, .1, .13), (.37, .22, .08)], [.045, .05, .04])], fur, 6),
+        lambda: made("oreilles", *group(ear(-1), ear(1)), zones(ORANGE, (lambda p: (p[:, 2] < -.075) & (np.abs(np.abs(p[:, 0]) - .108) < .03) & (p[:, 1] < .665), (1.0, .7, .62))))], 512)
 
 
-HEAD = [(1.3, .08), (1.38, .15), (1.52, .2), (1.66, .17), (1.74, .05)]
+# --- Gens : des animaux habillés, grosse tête et grands yeux, comme les pilotes
+def _arms(fur, sleeve, cut):
+    ends = [(.14, 1.23, 0), (.27, 1.17, 0), (.39, .98, .0), (.43, .74, -.05)]
+    lines = [([(s * x, y, z) for x, y, z in ends], [.08, .075, .07]) for s in (-1, 1)]
+    hands = [([(s * .435, .73, -.05), (s * .44, .66, -.07)], [.085, .075]) for s in (-1, 1)]
+    return lambda: limb("bras", lines + hands, zones(fur, (lambda p: p[:, 1] > cut, sleeve)), 5)
 
 
-def _arms(skin, sleeve, cut, bent=False):
-    ends = [(.3, 1.22, 0), (.36, .98, .0), (.37, .74, -.05)]
-    lines = [([(s * x, y, z) for x, y, z in ends], [.065, .055, .045]) for s in (-1, 1)]
-    return lambda: limb("bras", lines, zones(skin, (lambda p: p[:, 1] > cut, sleeve)), 5)
-
-
-def _legs(cloth_, shoe, thick=.09, top=.8, skin=None, cut=0.0):
-    lines = [([(s * .12, top, 0), (s * .12, .42, 0), (s * .12, .06, 0)], [thick, thick * .8, thick * .7]) for s in (-1, 1)]
-    feet = [([(s * .12, .06, .05), (s * .12, .055, -.05), (s * .12, .045, -.17)], [.07, .07, .05]) for s in (-1, 1)]
-    return [lambda: limb("jambes", lines, zones(cloth_, (lambda p: p[:, 1] < cut, skin or cloth_)), 6), lambda: limb("souliers", feet, lambda p: plain(p, shoe, .6), 5)]
+def _legs(cloth_, shoe, thick=.11, top=.78):
+    lines = [([(s * .13, top, 0), (s * .135, .42, 0), (s * .135, .1, 0)], [thick, thick * .85, thick * .8]) for s in (-1, 1)]
+    feet = [([(s * .14, .08, .05), (s * .145, .085, -.08), (s * .15, .075, -.2)], [.09, .1, .085]) for s in (-1, 1)]
+    return [lambda: limb("jambes", lines, lambda p: plain(p, cloth_), 5), lambda: limb("souliers", feet, zones(shoe, (lambda p: p[:, 1] < .035, (.97, .94, .87))), 6)]
 
 
 def _shirt(stripes):
     def f(p):
-        c = full(WHITE, p) * (.82 + .2 * fbm(p * 6))[:, None]
+        c = full(WHITE, p)
         if stripes:
-            c = np.where((np.mod(p[:, 1] / .1, 1) < .4)[:, None], v(.16, .24, .42), c)
-        return c, .92, 0.0, 0.0, .012 * noise(p * 9)
+            c = np.where((np.mod(p[:, 1] / .13, 1) < .45)[:, None], v(.13, .27, .55), c)
+        else:  # Boutons et poche.
+            button = (np.hypot(p[:, 0], np.mod(p[:, 1] / .14, 1) * .14 - .07) < .018) & (p[:, 2] < 0)
+            c = np.where(button[:, None], v(.98, .8, .35), c)
+        fold = noise(p * 4)
+        return c * (.92 + .12 * fold)[:, None], .85, 0.0, 0.0, .02 * fold
     return f
 
 
 def passante():
-    """Robe d'été, capeline et panier. La robe et le ruban prennent la teinte du jeu."""
+    """Brebis en robe d'été, capeline et panier de citrons. La robe et le ruban prennent la teinte du jeu."""
+    FACE, WOOL = (.96, .78, .66), (1.0, .96, .88)
+
+    def dots(p):
+        d = cells(p, .17)[0]
+        return d < .26
+
     def dress(p):
-        dots = cells(p * v(1, 1, 1), .13)[0] < .2
-        fold = np.sin(np.arctan2(p[:, 0], p[:, 2]) * 11) * smoothstep(1.0, .5, p[:, 1])
-        c = np.where(dots[:, None], v(1, .98, .93), v(.86, .84, .82)) * (.9 + .1 * fold)[:, None]
-        return c, .92, 0.0, 0.0, .015 * fold
-    plaid = lambda p: (cells(p, .13)[0] >= .2).astype(F)
-    straw = lambda p: (np.where((np.abs(p[:, 1] - 1.7) < .025)[:, None], v(.85, .2, .16), v(.95, .82, .54)) * (.8 + .25 * np.abs(np.sin(p[:, 1] * 150)))[:, None], .95, 0.0, 0.0, .004 * np.sin(p[:, 1] * 150))
-    basket = [(.42, .08), (.5, .13), (.64, .15)]
+        fold = np.sin(np.arctan2(p[:, 0], p[:, 2]) * 9) * smoothstep(1.0, .55, p[:, 1])
+        hem = p[:, 1] < .5
+        c = np.where((dots(p) | hem)[:, None], v(1, .98, .93), v(.94, .93, .92)) * (.94 + .08 * fold)[:, None]
+        return c, .85, 0.0, 0.0, .025 * fold
+    tinted = lambda p: (~dots(p) & (p[:, 1] >= .5)).astype(F)
+
+    def face(p):
+        x, y, z = p.T
+        c = full(FACE, p)
+        front = z < -.1
+        c = np.where((front & (np.hypot(np.abs(x) - .165, y - 1.545) < .042))[:, None], v(1.0, .6, .56), c)
+        c = _eyes(p, c, .112, 1.65, front, (.066, .09), (.45, .3, .16))
+        lash = front & (np.abs(y - 1.72 - .8 * (np.abs(x) - .185)) < .012) & (np.abs(np.abs(x) - .195) < .025)
+        nose = front & (np.abs(x) < .035 - .7 * (1.575 - y)) & (y < 1.575) & (y > 1.535)
+        smile = front & (np.abs(y - 1.462 - 5 * x * x) < .011) & (np.abs(x) < .09)
+        return np.where((lash | smile)[:, None], v(.4, .16, .14), np.where(nose[:, None], v(.86, .4, .42), c)), .7, 0.0, 0.0, 0 * x
+
+    def wool(p):
+        d, edge, tone = cells(p, .13)
+        return full(WOOL, p) * (.84 + .16 * smoothstep(0, .3, edge))[:, None], .9, 0.0, 0.0, .03 * (1 - d)
+
+    def straw(p):
+        weave = np.abs(np.sin(p[:, 1] * 75 + np.hypot(p[:, 0], p[:, 2]) * 60))
+        band = (p[:, 1] > 1.885) & (p[:, 1] < 1.95) & (np.hypot(p[:, 0], p[:, 2]) < .27)
+        return np.where(band[:, None], v(.95, .25, .3), v(1.0, .84, .48) * (.88 + .16 * weave)[:, None]), .8, 0.0, 0.0, .008 * weave
+    curls = [((s * .2, 1.79, -.04), (.13, .13, .15)) for s in (-1, 1)] + [((0, 1.7, .13), (.27, .25, .2))]
+    ears = [([(s * .25, 1.68, 0), (s * .37, 1.63, -.02), (s * .44, 1.55, -.03)], [.045, .06, .035]) for s in (-1, 1)]
     return bake("passante", [
-        lambda: made("robe", *spin([(.44, .34), (.62, .28), (.88, .19), (1.02, .175), (1.2, .21), (1.31, .1)], 10), dress, plaid),
-        *_legs(TAN, (.8, .3, .2), .07, .6),
-        _arms(TAN, TAN, 9),
-        lambda: made("tete", *spin(HEAD, 8), _face(TAN, (.32, .16, .08)), density=1.5),
-        lambda: made("chapeau", *spin([(1.64, .4), (1.67, .4), (1.7, .2), (1.8, .17), (1.84, .04)], 12, start=True), straw),
-        lambda: made("panier", *spin(basket, 8, (.54, 0, -.06), start=True, end=True), lambda p: (full((.74, .52, .28), p) * (.7 + .4 * np.abs(np.sin(p[:, 1] * 70)))[:, None], .95, 0.0, 0.0, .01 * np.sin(p[:, 1] * 70))),
-        lambda: fruits("citrons", [(.49, .68, -.1), (.59, .69, -.05), (.52, .7, .02)], .065, lemon)], 512)
+        lambda: made("robe", *spin([(.42, .32), (.46, .34), (.66, .3), (.9, .215), (1.02, .205), (1.2, .215), (1.3, .15), (1.4, .1)], 12), dress, tinted),
+        *_legs(WOOL, (.92, .32, .3), .08, .6),
+        _arms(FACE, (1, .97, .92), 1.1),
+        lambda: made("tete", *blob((0, 1.6, -.05), (.27, .285, .24), 3), face, density=2.6),
+        lambda: made("laine", *group(*[blob(c, r) for c, r in curls]), wool),
+        lambda: limb("oreilles", ears, lambda p: plain(p, FACE), 5),
+        lambda: made("chapeau", *spin([(1.84, .43), (1.87, .47), (1.9, .44), (1.9, .245), (2.02, .22), (2.09, .13), (2.1, .02)], 14, start=True), straw),
+        lambda: made("panier", *spin([(.4, .1), (.46, .16), (.62, .19), (.65, .19)], 9, (.59, 0, -.08), start=True, end=True), lambda p: (full((.86, .6, .3), p) * (.75 + .3 * np.abs(np.sin(p[:, 1] * 50) * np.sin(np.arctan2(p[:, 2] + .08, p[:, 0] - .59) * 8)))[:, None], .85, 0.0, 0.0, .012 * np.sin(p[:, 1] * 50))),
+        lambda: fruits("citrons", [(.52, .69, -.13), (.65, .7, -.07), (.55, .71, .02)], .075, lemon)], 1024)
 
 
 def passant():
-    """Chemise teintée par le jeu, pantalon clair, canotier."""
+    """Gros ours en chemise d'été, bermuda et canotier. La chemise prend la teinte du jeu."""
+    FUR, SNOUT = (.64, .4, .24), (.95, .77, .56)
+
+    def face(p):
+        x, y, z = p.T
+        c = full(FUR, p)
+        front = z < -.1
+        c = _eyes(p, c, .115, 1.69, front, (.058, .078), (.42, .26, .12))
+        brow = front & (np.abs(y - 1.795 + .35 * (np.abs(x) - .1)) < .016) & (np.abs(np.abs(x) - .1) < .05)
+        return np.where(brow[:, None], v(.3, .16, .1), c), .8, 0.0, 0.0, .006 * noise(p * 16)
+
+    def snout(p):
+        x, y, z = p.T
+        nose = (np.hypot(x / 1.45, y - 1.625) < .042) & (z < -.29)
+        smile = (np.abs(y - 1.475 - 5 * x * x) < .012) & (np.abs(x) < .105) | (np.abs(x) < .008) & (y > 1.475) & (y < 1.6)
+        return np.where(nose[:, None], v(.16, .1, .1), np.where(smile[:, None], v(.4, .2, .14), v(*SNOUT))), np.where(nose, .3, .75).astype(F), 0.0, 0.0, 0 * x
     return bake("passant", [
-        lambda: made("chemise", *spin([(.74, .2), (.8, .215), (1.0, .2), (1.2, .24), (1.31, .1)], 9), _shirt(False), lambda p: (np.abs(p[:, 0]) > .02).astype(F)),
-        *_legs((.88, .82, .7), (.42, .26, .16)),
-        _arms(BROWN, WHITE, 1.02),
-        lambda: made("tete", *spin(HEAD, 8), _face(BROWN, (.12, .08, .06)), density=1.5),
-        lambda: made("canotier", *spin([(1.66, .29), (1.685, .29), (1.69, .185), (1.8, .18), (1.81, .02)], 12, start=True), zones((.96, .87, .62), (lambda p: np.abs(p[:, 1] - 1.725) < .03, (.12, .2, .42))))], 512)
+        lambda: made("chemise", *spin([(.7, .25), (.78, .3), (.93, .295), (1.12, .25), (1.27, .19), (1.38, .13)], 11), _shirt(False), lambda p: ((np.abs(p[:, 0]) > .035) | (p[:, 2] > 0)).astype(F)),
+        *_legs((.98, .86, .62), (.35, .5, .72), .125),
+        _arms(FUR, (.97, .95, .9), 1.02),
+        lambda: made("tete", *blob((0, 1.63, 0), (.31, .3, .275), 3), face, density=2.4),
+        lambda: made("museau", *blob((0, 1.545, -.215), (.165, .12, .14), 2), snout, density=2.4),
+        lambda: made("oreilles", *group(*[blob((s * .27, 1.84, .03), (.1, .1, .06)) for s in (-1, 1)]), zones(FUR, (lambda p: p[:, 2] < -.0, SNOUT))),
+        lambda: made("canotier", *spin([(1.86, .33), (1.885, .345), (1.91, .33), (1.91, .205), (2.03, .2), (2.045, .16), (2.05, .02)], 14, start=True), zones((1.0, .88, .54), (lambda p: (p[:, 1] > 1.915) & (p[:, 1] < 1.975) & (np.hypot(p[:, 0], p[:, 2]) < .23), (.16, .3, .66))))], 1024)
 
 
 def pecheur():
-    """Assis au bord d'un ponton, les jambes dans le vide, sa ligne à l'eau, vers -Z. Origine sur le tablier."""
+    """Vieux morse en marinière assis au bord d'un ponton, les jambes dans le vide, sa ligne à l'eau, vers -Z. Origine sur le tablier."""
     M.SCALE = 8.0
-    legs = [([(s * .12, .14, .1), (s * .13, .15, -.3), (s * .13, -.2, -.38), (s * .13, -.42, -.4)], [.1, .09, .07]) for s in (-1, 1)]
-    arms = [([(s * .24, .62, 0), (s * .3, .42, -.16), (s * .1, .38, -.4)], [.065, .055, .045]) for s in (-1, 1)]
-    shift = lambda p: p + v(0, .66, 0)
+    HIDE, PALE_ = (.62, .47, .42), (.86, .7, .6)
+    legs = [([(s * .15, .16, .1), (s * .17, .17, -.32), (s * .17, -.2, -.41), (s * .17, -.38, -.42)], [.13, .12, .1]) for s in (-1, 1)]
+    boots = [([(s * .17, -.4, -.41), (s * .17, -.47, -.45), (s * .175, -.48, -.6)], [.125, .12, .1]) for s in (-1, 1)]
+    arms = [([(s * .27, .6, 0), (s * .34, .4, -.18), (s * .1, .38, -.42)], [.09, .085, .075]) for s in (-1, 1)]
+
+    def face(p):
+        x, y, z = p.T
+        c = full(HIDE, p)
+        front = z < -.08
+        c = _eyes(p, c, .11, 1.05, front, (.042, .052), (.25, .45, .6))
+        brow = front & (np.abs(y - 1.14 + .25 * (np.abs(x) - .1)) < .025) & (np.abs(np.abs(x) - .11) < .065)
+        return np.where(brow[:, None], v(.96, .95, .92), c), .6, 0.0, 0.0, .006 * noise(p * 9)
+    beard = [((s * .085, .92, -.23), (.12, .085, .1)) for s in (-1, 1)]
+    tusks = [spin([(-.17, .012), (-.08, .03), (.02, .035)], 6, (s * .075, .87, -.25)) for s in (-1, 1)]
+
+    def whiskers(p):
+        dot = cells(p, .05)[0] < .22
+        return np.where((dot & (p[:, 1] < .95))[:, None], v(.45, .3, .27), v(*PALE_)), .7, 0.0, 0.0, 0 * p[:, 0]
     return bake("pecheur", [
-        lambda: made("mariniere", *spin([(.08, .22), (.2, .23), (.4, .21), (.6, .23), (.7, .1)], 9), lambda p: _shirt(True)(p)),
-        lambda: limb("jambes", legs, zones((.2, .33, .5), (lambda p: p[:, 1] < -.2, BROWN)), 6),
-        lambda: limb("bras", arms, zones(BROWN, (lambda p: p[:, 1] > .45, WHITE)), 5),
-        lambda: made("tete", *spin([(y - .66, r) for y, r in HEAD], 8), lambda p: _face(BROWN, (.75, .74, .72))(shift(p)), density=1.5),
-        lambda: made("casquette", *spin([(.95, .215), (1.02, .21), (1.1, .15), (1.13, .02)], 9, start=True), lambda p: plain(p, (.13, .2, .36))),
-        lambda: made("canne", *tubes([[(0, .36, -.36), (0, 1.1, -1.7), (0, 1.55, -3.1)]], .025, 4), lambda p: plain(p, (.62, .44, .22))),
-        lambda: made("fil", *tubes([[(0, 1.55, -3.1), (0, .1, -3.2), (0, -1.9, -3.22)]], .02, 3), lambda p: plain(p, WHITE), density=.5),
-        lambda: made("seau", *spin([(0, .13), (.05, .14), (.28, .18)], 8, (.62, 0, .1), end=True), lambda p: plain(p, (.2, .48, .55), .4))], 512)
+        lambda: made("mariniere", *spin([(.03, .28), (.14, .35), (.34, .34), (.56, .28), (.7, .19), (.8, .14)], 11), _shirt(True)),
+        lambda: limb("jambes", legs, lambda p: plain(p, (.24, .42, .68)), 7),
+        lambda: limb("bottes", boots, lambda p: plain(p, (1.0, .76, .16), .35), 7),
+        lambda: limb("bras", arms, zones(HIDE, (lambda p: (p[:, 1] > .4) | (np.abs(p[:, 0]) > .2), WHITE)), 6),
+        lambda: made("tete", *blob((0, .99, 0), (.29, .29, .265), 4), face, density=2.4),
+        lambda: made("moustache", *group(*[blob(c, r, 3) for c, r in beard]), whiskers, density=1.8),
+        lambda: made("defenses", *group(*tusks), lambda p: plain(p, (1.0, .96, .84), .35)),
+        lambda: made("nez", *blob((0, .985, -.29), (.05, .036, .035)), lambda p: plain(p, (.25, .16, .17), .3)),
+        lambda: made("casquette", *group(spin([(1.12, .262), (1.18, .272), (1.27, .25), (1.35, .13), (1.37, .02)], 12, start=True), blob((0, 1.15, -.24), (.17, .025, .13))), zones((.15, .27, .52), (lambda p: np.abs(p[:, 1] - 1.17) < .025, (.98, .8, .35)))),
+        lambda: made("canne", *tubes([[(0, .36, -.36), (0, 1.1, -1.7), (0, 1.55, -3.1)]], .03, 5), lambda p: plain(p, (.8, .55, .25))),
+        lambda: made("fil", *tubes([[(0, 1.55, -3.1), (0, .1, -3.2), (0, -1.8, -3.22)]], .02, 3), lambda p: plain(p, WHITE), density=.5),
+        lambda: made("bouchon", *blob((0, -1.8, -3.22), (.1, .13, .1)), zones((.95, .2, .16), (lambda p: p[:, 1] < -1.8, WHITE))),
+        lambda: made("seau", *spin([(0, .16), (.05, .17), (.3, .215), (.33, .23), (.33, .2)], 10, (.68, 0, .1), end=True), lambda p: plain(p, (.2, .62, .72), .35)),
+        lambda: made("poisson", *blob((.68, .36, .1), (.05, .14, .09), 2), zones((.98, .6, .2), (lambda p: np.hypot(p[:, 1] - .43, p[:, 2] - .07) < .022, (.06, .05, .07))))], 1024)
 
 
 # --- Linge
@@ -208,10 +314,12 @@ def linge():
 
 # --- Variantes végétales
 def cypres_fourchu():
-    """Cyprès plus large, à deux têtes."""
+    """Deux flammes torsadées sur un même tronc, la grande et la petite."""
+    green = leaves((.045, .17, .07), (.22, .46, .16), .3)
     return bake("cypres_fourchu", [
-        lambda: limb("tronc", [([(0, -.2, 0), (-.03, .7, 0), (0, 1.5, 0)], [.3, .2])], bark(), 6),
-        lambda: crown("feuillage", [((-.1, 3.3, 0), (1.2, 2.6, 1.1)), ((-.4, 5.4, .1), (.62, 2.4, .6)), ((.55, 4.6, -.1), (.55, 2.0, .55))], leaves((.045, .14, .07), (.2, .37, .15), .24), 95, .6, 3, .17, 8, droop=-.9)], 512)
+        lambda: limb("tronc", [([(0, -.2, 0), (-.03, .7, 0), (0, 1.5, 0)], [.36, .24])], bark(), 7),
+        lambda: flame("grande", (-.25, .7, .1), 7.1, 1.12, green, 2.2, sway=-.5),
+        lambda: flame("petite", (.62, .85, -.15), 5.1, .85, green, -2.4, rings_=9, sway=.45)], 512)
 
 
 def olivier():
@@ -219,7 +327,7 @@ def olivier():
     lobes = [((-.9, 3.0, .2), (1.35, .85, 1.2)), ((.95, 3.35, -.2), (1.3, .8, 1.15)), ((.1, 3.95, .1), (1.05, .65, 1.0))]
     return bake("olivier", [
         lambda: limb("tronc", [([(.15, -.2, 0), (-.2, .6, .1), (.1, 1.3, -.1), (-.1, 1.9, 0)], [.42, .3, .24]), ([(-.1, 1.7, 0), (-.6, 2.3, .15), (-1.0, 2.9, .2)], [.2, .1]), ([(-.05, 1.7, 0), (.5, 2.4, -.1), (1.0, 3.2, -.2)], [.2, .1])], bark((.44, .38, .32)), 7),
-        lambda: crown("feuillage", lobes, leaves((.17, .23, .15), (.6, .66, .5), .22), 110, .5, 3, .2, 15, droop=.05)], 512)
+        lambda: crown("feuillage", lobes, leaves((.17, .23, .15), (.6, .66, .5), .24), 72, .5, 3, .2, 15, droop=.05)], 512)
 
 
 def agave():

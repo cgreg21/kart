@@ -9,6 +9,8 @@ const GROUND := -0.35
 ## Épaisseur des barrières (m) et longueur, en échantillons, d'un entonnoir.
 const WALL_DEPTH := 0.35
 const FUNNEL := 8
+## Écart maximal (m) entre deux barrières qui se séparent, à fermer par une pointe.
+const NOSE := 9.0
 ## Côté (m) des cases qui accélèrent covers() et passes_near().
 const CELL := 8.0
 
@@ -94,6 +96,14 @@ var look := TrackLook.new()
 var trenches: Array[Rect2] = []
 var lakes: Array[Rect2] = []
 
+## Raccords fondus : chaussée, bas-côtés et barrières changent de largeur en douceur d'une section à l'autre, les autres routes s'écartent du
+## tracé en s'évasant, un seuil marque le passage du bitume à l'antigravité.
+var seamless := false
+## Bassin profond où la route plonge, compris dans `lakes` : voir Landmarks.basin().
+var basin := Rect2()
+## Bouts de barrière, là où elle s'ouvre : repères sur la chaussée, à coiffer d'une borne.
+var barrier_ends: Array[Transform3D] = []
+
 var _position := Vector3.ZERO
 ## Cap horizontal (rad), positif vers la droite.
 var _heading := 0.0
@@ -103,6 +113,8 @@ var _rolls: PackedFloat32Array = []
 ## Case (x, z) -> échantillons à portée, et demi-largeur de chacun, bas-côtés compris : voir covers().
 var _cells: Dictionary[Vector2i, PackedInt32Array] = {}
 var _edges: PackedFloat32Array = []
+## Avec `seamless` : demi-largeur de la chaussée puis de la chaussée et des bas-côtés, échantillon par échantillon.
+var _spans: PackedVector2Array = []
 
 
 func _init(start: Vector3, heading_degrees: float = 0.0) -> void:
@@ -187,6 +199,60 @@ func vertical_loop(name: String, style: Style, radius: float, shift: float) -> v
 		_store(Transform3D(Basis(right, up, right.cross(up)), origin))
 	_position = start + right * shift
 	_close(name, style, first)
+
+
+## Suit un axe donné point par point : `knots`, à la suite, distance vue de dessus, x, y, z (m) et dévers (degrés, positif vers la droite).
+## `sections` : [nom, style, distance où elle finit] ; un style nul laisse un vide.
+func follow(knots: PackedFloat32Array, sections: Array[Array]) -> void:
+	const FINE := 0.5
+	const ROW := 5
+	var count := knots.size() / ROW
+	var from := 0.0
+	var k := 0
+	for section: Array in sections:
+		var style: Style = section[1]
+		var to := minf(section[2], knots[-ROW])
+		var points: PackedVector3Array = []
+		var rolls: PackedFloat32Array = []
+		var travelled: PackedFloat32Array = [0.0]
+		var steps := maxi(ceili((to - from) / FINE), 2)
+		for i: int in steps + 1:
+			var here := lerpf(from, to, float(i) / steps)
+			while k < count - 2 and knots[(k + 1) * ROW] <= here:
+				k += 1
+			var values: PackedFloat32Array = []
+			for column: int in range(1, ROW): # Hermite, pentes prises sur les points voisins.
+				var ends: PackedFloat32Array = []
+				for at: int in [k, k + 1]:
+					var before := maxi(at - 1, 0) * ROW
+					var after := mini(at + 1, count - 1) * ROW
+					ends.append((knots[after + column] - knots[before + column]) / (knots[after] - knots[before]))
+				var span := knots[(k + 1) * ROW] - knots[k * ROW]
+				var t := (here - knots[k * ROW]) / span
+				values.append(cubic(t, knots[k * ROW + column], knots[(k + 1) * ROW + column], ends[0] * span, ends[1] * span))
+			points.append(Vector3(values[0], values[1], values[2]))
+			rolls.append(deg_to_rad(values[3]))
+			if i > 0:
+				travelled.append(travelled[-1] + points[i - 1].distance_to(points[i]))
+		from = to
+		if style == null:
+			holes[samples.size() - 1] = points[0].distance_to(points[-1])
+			continue
+		_begin()
+		var rows := maxi(ceili(travelled[-1] / STEP), 2)
+		for i: int in rows + 1:
+			var want := travelled[-1] * i / rows
+			var next := clampi(travelled.bsearch(want), 1, travelled.size() - 1)
+			var t := inverse_lerp(travelled[next - 1], travelled[next], want)
+			_add(points[next - 1].lerp(points[next], t), lerpf(rolls[next - 1], rolls[next], t))
+		_commit(section[0], style)
+	_position = samples[-1].origin
+
+
+static func cubic(t: float, a: float, b: float, rise_a: float, rise_b: float) -> float:
+	var t2 := t * t
+	var t3 := t2 * t
+	return (2.0 * t3 - 3.0 * t2 + 1.0) * a + (t3 - 2.0 * t2 + t) * rise_a + (3.0 * t2 - 2.0 * t3) * b + (t3 - t2) * rise_b
 
 
 ## Rejoint le départ par une courbe de Bézier.
@@ -307,9 +373,9 @@ func add_shortcut(from: String, from_along: float, to: String, to_along: float, 
 ## `to` peut finir par une hauteur : la route s'arrête alors en l'air et l'on retombe sur le tracé.
 ## `via` : points de passage [section, place, écart à l'axe (m), hauteur au-dessus du tracé (m), dévers (degrés)], les deux derniers
 ## facultatifs. `leaps` : tremplins [distance depuis l'entrée (m), hauteur (m), vide (m)] ; la suite reprend au niveau prévu.
-func add_fork(name: String, from: Array, to: Array, via: Array, style: Style, leaps: Array = []) -> Cut:
+## `part` : échantillons pour s'écarter du tracé avant de monter ; 0 : elle file droit vers le premier point de passage.
+func add_fork(name: String, from: Array, to: Array, via: Array, style: Style, leaps: Array = [], part: int = 28) -> Cut:
 	const RUN := 6
-	const PART := 28 # Échantillons pour s'écarter du tracé avant de monter.
 	const RAMP := 14
 	var fork := Cut.new()
 	fork.paved = true
@@ -320,8 +386,11 @@ func add_fork(name: String, from: Array, to: Array, via: Array, style: Style, le
 	var rolls: PackedFloat32Array = []
 	var headings: Array[Vector3] = [] # Direction imposée, nulle aux points de passage.
 	var above: Array[bool] = [] # Points au-dessus du tracé : la route n'y monte ou n'en descend qu'une fois écartée.
-	var ends: Array[Array] = [[fork.first, from[2], 0.0], [fork.first + RUN, from[2], 0.0], [fork.first + RUN + PART, from[2], 0.6, true], [],
-			[fork.last - RUN - PART, to[2], 0.6, true], [fork.last - RUN, to[2], 0.0], [fork.last, to[2], 0.0]]
+	var ends: Array[Array] = [[fork.first, from[2], 0.0], [fork.first + RUN, from[2], 0.0], [fork.first + RUN + part, from[2], 0.6, true], [],
+			[fork.last - RUN - part, to[2], 0.6, true], [fork.last - RUN, to[2], 0.0], [fork.last, to[2], 0.0]]
+	if part == 0:
+		ends.remove_at(4)
+		ends.remove_at(2)
 	if to.size() > 3:
 		ends.resize(4)
 		ends.append([fork.last - RUN, to[2], to[3]])
@@ -347,14 +416,27 @@ func add_fork(name: String, from: Array, to: Array, via: Array, style: Style, le
 	var path := RibbonBuilder.new(Vector3.ZERO)
 	path._thread(points, headings, rolls, above)
 	# Près des embranchements, la route épouse les bosses et les pentes du tracé, juste au-dessus de lui.
-	for k: int in RUN + PART:
+	var near := RUN + part if part else path._points.size() / 2
+	var free := path._points.duplicate()
+	var leaning := path._rolls.duplicate()
+	var apart: PackedFloat32Array = [] # Sans `part` : 0 contre le tracé, 1 une fois écartée ; elle ne se dresse qu'alors.
+	apart.resize(free.size())
+	for k: int in near:
 		_rest_on(path._points, k, fork.first + k, k, style.width / 2.0)
 		if to.size() < 4:
 			_rest_on(path._points, path._points.size() - 1 - k, fork.last - k, k, style.width / 2.0)
-	for k: int in RUN + PART: # Une fois toutes les hauteurs connues : l'inclinaison dépend de la pente.
+		if part == 0:
+			for side: Vector2i in [Vector2i(k, fork.first + k), Vector2i(free.size() - 1 - k, fork.last - k)]:
+				apart[side.x] = smoothstep(1.0, 11.0, _beside(free[side.x], side.y, style.width / 2.0)) if k > RUN else 0.0
+				path._points[side.x].y = lerpf(path._points[side.x].y, free[side.x].y, apart[side.x])
+	for k: int in near: # Une fois toutes les hauteurs connues : l'inclinaison dépend de la pente.
 		_lean_on(path, k, fork.first + k, style.width / 2.0)
 		if to.size() < 4:
 			_lean_on(path, path._points.size() - 1 - k, fork.last - k, style.width / 2.0)
+	if part == 0:
+		for k: int in free.size():
+			var low := lerpf(path._rolls[k], 0.0, smoothstep(0.0, 0.3, apart[k]))
+			path._rolls[k] = lerpf(low if absf(path._rolls[k] - leaning[k]) < 0.01 else path._rolls[k], leaning[k], apart[k])
 	# Découpe aux tremplins.
 	var line := path._points.duplicate()
 	var banks := path._rolls.duplicate()
@@ -364,8 +446,8 @@ func add_fork(name: String, from: Array, to: Array, via: Array, style: Style, le
 		var beyond := lip + roundi((leaps[i][2] as float) / STEP)
 		var ramp := style.duplicate_style()
 		ramp.trick = true
-		var part := name if i == 0 else "%s, suite %d" % [name, i]
-		path._cut(line.slice(start, lip - RAMP + 1), banks.slice(start, lip - RAMP + 1), part, style)
+		var stretch := name if i == 0 else "%s, suite %d" % [name, i]
+		path._cut(line.slice(start, lip - RAMP + 1), banks.slice(start, lip - RAMP + 1), stretch, style)
 		var rise := line.slice(lip - RAMP, lip + 1)
 		for k: int in rise.size():
 			rise[k].y += (leaps[i][1] as float) * pow(float(k) / RAMP, 2.0)
@@ -508,7 +590,7 @@ func _index_cells() -> void:
 			for i: int in range(_edges.size(), segment.last + 1):
 				# Avant une section plus étroite, la barrière se resserre (_funnel).
 				var squeeze := clampf(float(i - segment.last + FUNNEL) / FUNNEL, 0.0, 1.0) if segment.style.walls and next.walls else 0.0
-				_edges.append(lerpf(segment.style.width / 2.0 + segment.style.shoulder, tight, squeeze))
+				_edges.append(span_at(i, segment.style).y if seamless else lerpf(segment.style.width / 2.0 + segment.style.shoulder, tight, squeeze))
 				var reach := _edges[-1] + 2.0
 				var at := Vector2(samples[i].origin.x, samples[i].origin.z)
 				var low := Vector2i(((at - Vector2.ONE * reach) / CELL).floor())
@@ -518,6 +600,49 @@ func _index_cells() -> void:
 						var here := _cells.get(Vector2i(x, y), PackedInt32Array()) as PackedInt32Array
 						here.append(i)
 						_cells[Vector2i(x, y)] = here
+
+
+## Demi-largeurs (chaussée, bas-côtés compris) à un échantillon.
+func span_at(index: int, style: Style) -> Vector2:
+	if not seamless:
+		return Vector2(style.width / 2.0, style.width / 2.0 + style.shoulder)
+	if _spans.size() != samples.size():
+		_measure_spans()
+	return _spans[index]
+
+
+## La section la plus large se resserre à l'approche de sa voisine, des deux côtés du raccord.
+func _measure_spans() -> void:
+	const BLEND := 12
+	_spans.clear()
+	for segment: Segment in segments:
+		for i: int in range(segment.first, segment.last + 1):
+			_spans.append(Vector2(segment.style.width / 2.0, segment.style.width / 2.0 + segment.style.shoulder))
+	for k: int in segments.size():
+		var before := segments[k]
+		var after := segments[(k + 1) % segments.size()]
+		if samples[before.last].origin.distance_to(samples[after.first].origin) > 0.05:
+			continue
+		var tight := _spans[before.last].min(_spans[after.first])
+		for i: int in BLEND + 1:
+			var t := smoothstep(0.0, 1.0, float(i) / BLEND)
+			if before.last - i >= before.first:
+				_spans[before.last - i] = _spans[before.last - i].min(tight.lerp(Vector2(before.style.width / 2.0, before.style.width / 2.0 + before.style.shoulder), t))
+			if after.first + i <= after.last:
+				_spans[after.first + i] = _spans[after.first + i].min(tight.lerp(Vector2(after.style.width / 2.0, after.style.width / 2.0 + after.style.shoulder), t))
+
+
+## Écart à l'axe prévu pour la largeur normale de la section, ramené à la largeur réelle à cet échantillon.
+func _fit(x: float, index: int, style: Style) -> float:
+	if not seamless:
+		return x
+	var half := style.width / 2.0
+	var span := span_at(index, style)
+	if absf(x) <= half + 0.001:
+		return x * span.x / half
+	if absf(x) <= half + style.shoulder + 0.001:
+		return signf(x) * lerpf(span.x, span.y, (absf(x) - half) / style.shoulder)
+	return signf(x) * (span.y + absf(x) - half - style.shoulder)
 
 
 ## Le point est-il sur la chaussée ou les bas-côtés, à `margin` mètres près ? Une route qui passe au-dessus ne compte pas.
@@ -583,6 +708,12 @@ func build(parent: Node3D) -> void:
 		dirt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for x: float in [-half, half]:
 			path._wall(parent, segment, x, _on_main_road.bind(shortcut))
+			for tip: int in [0, path.samples.size() - 1]: # Bout du chemin, encore à l'écart de la route.
+				var end := path.samples[tip] * Transform3D(Basis.IDENTITY, Vector3(x + signf(x) * WALL_DEPTH / 2.0, 0, 0))
+				if not _on_main_road(path.samples[tip] * Vector3(x, 0, 0), shortcut):
+					barrier_ends.append(end)
+		barrier_ends.append_array(path.barrier_ends)
+	var fork_ends := barrier_ends.duplicate()
 	for segment: Segment in segments:
 		var half := segment.style.width / 2.0
 		_strip(parent, segment, -half, half, segment.style, 4)
@@ -618,19 +749,73 @@ func build(parent: Node3D) -> void:
 	if grassy:
 		parent.add_child(VergeGrass.new(self))
 	for i: int in segments.size():
-		_funnel(parent, segments[i], segments[(i + 1) % segments.size()])
+		if seamless:
+			_threshold(parent, segments[i], segments[(i + 1) % segments.size()])
+		else:
+			_funnel(parent, segments[i], segments[(i + 1) % segments.size()])
+	if seamless:
+		for end: Transform3D in barrier_ends.slice(fork_ends.size()):
+			for other: Transform3D in fork_ends:
+				var gap := other.origin.distance_to(end.origin)
+				if gap > 0.05 and gap < NOSE and absf((end.affine_inverse() * other.origin).x) < 3.5:
+					_nose(parent, other, end)
 
 
 ## Une autre route n'a pas de bas-côtés, et ses barrières s'ouvrent sur le tracé `main`.
 func _build_fork(parent: Node3D, main: RibbonBuilder) -> void:
+	seamless = false
+	var shapes := _blend_with(main) if main.seamless else PackedVector2Array()
 	for property: StringName in [&"look", &"offroad_color", &"patch_color", &"stone_walls", &"grassy", &"barrier_color"]:
 		set(property, main.get(property))
 	for segment: Segment in segments:
 		var half := segment.style.width / 2.0
-		var road := _strip(parent, segment, -half, half, segment.style, 8, main)
+		var road := _strip(parent, segment, -half, half, segment.style, 16 if main.seamless else 8, main, shapes)
 		(road.material_override as ShaderMaterial).set_shader_parameter("merge_color", main.segments[0].style.color)
 		for x: float in [-half, half]:
 			_wall(parent, segment, x, main.covers.bind(0.0))
+	main.barrier_ends.append_array(barrier_ends)
+
+
+## Pour chaque échantillon d'une autre route : échantillon voisin du tracé `main`, et débord permis au-delà de sa chaussée (m). La route sort
+## du bord du tracé en s'évasant, au lieu d'y poser un rectangle.
+func _blend_with(main: RibbonBuilder) -> PackedVector2Array:
+	const FLARE := 16.0
+	var found: PackedVector2Array = []
+	for i: int in samples.size():
+		var best := 0
+		for k: int in main.samples.size():
+			if main.samples[k].origin.distance_squared_to(samples[i].origin) < main.samples[best].origin.distance_squared_to(samples[i].origin):
+				best = k
+		found.append(Vector2(best, 14.0 * smoothstep(0.0, 1.0, minf(i, samples.size() - 1 - i) / FLARE)))
+	return found
+
+
+## Seuil de pierre là où la route change de couleur, avec un filet lumineux avant et après une section antigravité.
+func _threshold(parent: Node3D, before: Segment, after: Segment) -> void:
+	var powered := before.style.antigravity != after.style.antigravity
+	if not powered and before.style.color.is_equal_approx(after.style.color) or samples[before.last].origin.distance_to(samples[after.first].origin) > 0.05:
+		return
+	var here := samples[before.last]
+	var half := span_at(before.last, before.style).x
+	for part: Array in [[-0.75, 0.75, 0.025, Color(0.96, 0.9, 0.76), 0.0], [-0.2, 0.2, 0.04, Color(0.2, 0.85, 1.0), 1.4]].slice(0, 2 if powered else 1):
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+		for side: float in [-half, half]:
+			for z: float in [part[0], part[1]]:
+				tool.set_normal(here.basis.y)
+				tool.add_vertex(here * Vector3(side, part[2], z))
+		var material := StandardMaterial3D.new()
+		material.albedo_color = part[3]
+		material.roughness = 0.55
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		material.emission_enabled = part[4] > 0.0
+		material.emission = part[3]
+		material.emission_energy_multiplier = part[4]
+		var band := MeshInstance3D.new()
+		band.mesh = tool.commit()
+		band.material_override = material
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(band)
 
 
 ## Dessin d'un chemin : la surface de conduite, avec ce qu'il faut à dirt.gdshader pour fondre ses bords.
@@ -726,7 +911,7 @@ func _close(name: String, style: Style, first: int) -> void:
 
 
 ## Surface de conduite d'une section. `main` : le tracé, quand la bande appartient à une autre route.
-func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Style, columns: int, main: RibbonBuilder = null) -> MeshInstance3D:
+func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Style, columns: int, main: RibbonBuilder = null, shapes: PackedVector2Array = []) -> MeshInstance3D:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i: int in range(segment.first, segment.last + 1):
@@ -735,9 +920,13 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 			tool.set_normal(samples[i].basis.y)
 			tool.set_tangent(Plane(samples[i].basis.x, 1.0))
 			tool.set_uv(Vector2(x, distances[i]))
-			if main: # Là où une autre route recouvre le tracé, ses marquages s'effacent.
+			if not shapes.is_empty(): # Débord au-delà de la chaussée du tracé, et au-delà de ce qui est permis : road.gdshader n'en montre que l'utile.
+				var beside := main.samples[int(shapes[i].x)].affine_inverse() * (samples[i] * Vector3(x, 0, 0))
+				var out := absf(beside.x) - main.span_at(int(shapes[i].x), main._segment_of(int(shapes[i].x)).style).x if absf(beside.y) < 1.2 else 99.0
+				tool.set_uv2(Vector2(clampf(out, -20.0, 20.0), clampf(shapes[i].y - out, -20.0, 20.0) if shapes[i].y < 13.9 else 20.0))
+			elif main: # Là où une autre route recouvre le tracé, ses marquages s'effacent.
 				tool.set_uv2(Vector2(float(main.covers(samples[i] * Vector3(x, 0, 0), -0.3)), 0))
-			tool.add_vertex(samples[i] * Vector3(x, 0, 0))
+			tool.add_vertex(samples[i] * Vector3(_fit(x, i, segment.style), 0, 0))
 	_index_grid(tool, segment.last - segment.first, columns)
 	var mesh := tool.commit()
 
@@ -753,6 +942,8 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 	body.collision_layer = KartController.LAYER_TRACK
 	body.collision_mask = 0
 	var road := _add_mesh(body, mesh, _road_material(style))
+	if not shapes.is_empty():
+		(road.material_override as ShaderMaterial).set_shader_parameter("flared", 1.0)
 	if style.shoulder > 0.0:
 		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # Posé au sol : ombre invisible.
 	_add_collision(body, mesh)
@@ -763,9 +954,13 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 func _wall(parent: Node3D, segment: Segment, x: float, is_open: Callable) -> void:
 	var open: PackedByteArray = []
 	for i: int in range(segment.first, segment.last + 1):
-		open.append(1 if is_open.call(samples[i] * Vector3(x, 0, 0)) else 0)
+		open.append(1 if is_open.call(samples[i] * Vector3(_fit(x, i, segment.style), 0, 0)) else 0)
 	if open.count(0) < 2:
 		return
+	for k: int in open.size() - 1:
+		if open[k] != open[k + 1]:
+			var at := segment.first + k + open[k]
+			barrier_ends.append(samples[at] * Transform3D(Basis.IDENTITY, Vector3(_fit(x, at, segment.style) + signf(x) * WALL_DEPTH / 2.0, 0, 0)))
 	# La collision dépasse la barrière visible pour retenir un kart qui saute.
 	var solid := SurfaceTool.new()
 	solid.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -816,6 +1011,29 @@ func _funnel(parent: Node3D, wide: Segment, narrow: Segment) -> void:
 		parent.add_child(body, true)
 
 
+## Pointe d'un embranchement : relie le début de la barrière d'une autre route à celui de la barrière du tracé. Sans elle, un kart se coince entre les deux.
+func _nose(parent: Node3D, from: Transform3D, to: Transform3D) -> void:
+	var a := from.origin
+	var b := to.origin
+	var up := to.basis.y
+	var back := (b - a).cross(up).normalized() * WALL_DEPTH / 2.0
+	var top := _barrier_height(segments[0].style)
+	var body := StaticBody3D.new()
+	body.collision_layer = KartController.LAYER_WALLS
+	body.collision_mask = 0
+	var visual := SurfaceTool.new()
+	visual.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var solid := SurfaceTool.new()
+	solid.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side: float in [-1.0, 1.0]:
+		_quad(visual, a + back * side, b + back * side, up, Vector2(-0.3, top), Vector3.ZERO, Vector3.ZERO, back.normalized() * side)
+		_quad(solid, a + back * side, b + back * side, up, Vector2(-0.3, 2.6), Vector3.ZERO, Vector3.ZERO, back.normalized() * side)
+	_quad(visual, a, b, up, Vector2(top, top), -back, back, up)
+	_add_mesh(body, visual.commit(), _barrier_material(segments[0].style)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add_collision(body, solid.commit())
+	parent.add_child(body, true)
+
+
 ## Panneau de a vers b entre deux hauteurs ; UV du shader de barrière.
 func _quad(tool: SurfaceTool, a: Vector3, b: Vector3, up: Vector3, heights: Vector2, low: Vector3, high: Vector3, normal: Vector3) -> void:
 	var corners: Array[Vector3] = [a + up * heights.x + low, b + up * heights.x + low, a + up * heights.y + high, b + up * heights.y + high]
@@ -834,7 +1052,7 @@ func _wall_face(tool: SurfaceTool, segment: Segment, from: Vector2, to: Vector2,
 			tool.set_normal(samples[i].basis * Vector3(-out.x, -out.y, 0))
 			tool.set_uv(Vector2(point.y, distances[i]))
 			tool.set_uv2(Vector2(face, 0))
-			tool.add_vertex(samples[i] * Vector3(point.x, point.y, 0))
+			tool.add_vertex(samples[i] * Vector3(_fit(point.x, i, segment.style), point.y, 0))
 	_index_grid(tool, segment.last - segment.first, 1, open, face * 2 * (segment.last - segment.first + 1))
 
 
@@ -913,11 +1131,11 @@ func blend_shore(material: ShaderMaterial, level: float) -> void:
 
 
 func _barrier_height(style: Style) -> float:
-	return 0.7 if style.antigravity else look.barrier_height
+	return 0.7 if style.antigravity and not look.barrier_everywhere else look.barrier_height
 
 
 func _barrier_material(style: Style) -> ShaderMaterial:
-	if look.barrier != TrackLook.Barrier.BLOCKS and not style.antigravity:
+	if look.barrier != TrackLook.Barrier.BLOCKS and (not style.antigravity or look.barrier_everywhere):
 		return look.barrier_material()
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://tracks/barrier.gdshader")

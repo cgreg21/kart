@@ -20,10 +20,10 @@ def shaft():
     cage = join(crate((-X, 0, -Z), (X, TOP - .6, Z), ("-y", "+y")), crate((-X - .3, TOP - .6, -Z - .3), (X + .3, TOP, Z + .3)))
 
     def look(p):
-        g, t, b = courses(p[:, 0] + p[:, 2], p[:, 1], 1.05, 7.4 / 13)
+        g, t, b = courses(p[:, 0] + p[:, 2], p[:, 1], 1.45, 7.4 / 9)
         edge = np.minimum(np.abs(np.abs(p[:, 0]) - X), 9) + np.minimum(np.abs(np.abs(p[:, 2]) - Z), 9) < .66
-        row = np.floor(p[:, 1] / (7.4 / 7))
-        g2 = 1 - smoothstep(.012, .06, (.5 - np.abs(p[:, 1] / (7.4 / 7) - row - .5)) * 7.4 / 7)
+        row = np.floor(p[:, 1] / (7.4 / 5))
+        g2 = 1 - smoothstep(.012, .06, (.5 - np.abs(p[:, 1] / (7.4 / 5) - row - .5)) * 7.4 / 5)
         band = p[:, 1] > TOP - .62
         g = np.where(band, 0, np.where(edge, g2, g))
         return g, np.where(edge | band, .75 + .25 * hash2(row), t), np.where(edge | band, 1, b)

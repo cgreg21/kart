@@ -39,6 +39,8 @@ var yaw_rate: float = 0.0
 
 ## Vrai sur la grille et après la course : les commandes sont lues mais ignorées.
 var locked: bool = false
+## Vrai au bout du treuil de Pico : le kart ne conduit plus, sa place lui est donnée par carry_to().
+var carried: bool = false
 ## Accélérateur réellement demandé, même verrouillé (départ accéléré).
 var held_throttle: float = 0.0
 ## Nombre de WaterZone qui contiennent le kart.
@@ -79,6 +81,8 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if carried:
+		return
 	if command_source:
 		command_source.fill(command, delta)
 	held_throttle = command.throttle
@@ -102,11 +106,37 @@ func _physics_process(delta: float) -> void:
 
 
 func teleport(target: Transform3D) -> void:
+	carried = false
 	global_transform = target.orthonormalized()
+	_halt(target.basis.y.normalized())
+	reset_physics_interpolation()
+	teleported.emit()
+
+
+## Le kart s'en remet à Pico, là où il est.
+func carry() -> void:
+	carried = true
+	_halt(Vector3.UP)
+
+
+func carry_to(target: Transform3D) -> void:
+	global_transform = target.orthonormalized()
+
+
+## Pico lâche le kart sur la route : il repart arrêté, sans coupure à l'image.
+func release(target: Transform3D) -> void:
+	carried = false
+	global_transform = target.orthonormalized()
+	_halt(target.basis.y.normalized())
+
+
+## Arrête le kart et oublie tout ce qui était en cours.
+func _halt(normal: Vector3) -> void:
 	velocity = Vector3.ZERO
+	held_throttle = 0.0
 	draft = 0.0
 	grounded = false
-	ground_normal = target.basis.y.normalized()
+	ground_normal = normal
 	air_time = 0.0
 	forward_speed = 0.0
 	lateral_speed = 0.0
@@ -130,8 +160,6 @@ func teleport(target: Transform3D) -> void:
 	gravity.reset(ground_normal)
 	if command_source:
 		command_source.reset()
-	reset_physics_interpolation()
-	teleported.emit()
 
 
 func forward() -> Vector3:
@@ -154,7 +182,7 @@ func stall(duration: float) -> void:
 
 ## Touché par un objet de `by`. Le bouclier ou le répit qui suit un premier choc protègent.
 func take_hit(by: KartController = null) -> void:
-	if _immunity > 0.0 or items.absorb_hit():
+	if carried or _immunity > 0.0 or items.absorb_hit():
 		return
 	drift.cancel()
 	boost.reset()

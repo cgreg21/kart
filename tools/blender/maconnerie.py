@@ -12,7 +12,8 @@ from volumes import F, length, mix, noise, smoothstep, v
 
 SCALE = 20.0
 studio.FOLDER = os.path.join(studio.ROOT, "assets", "decor")
-OCHRE, CREAM, SHADOW = v(.86, .66, .42), v(.95, .84, .65), v(.42, .31, .22)
+studio.SHADOW = (.34, .46, .4)  # Ombres chaudes, jamais grises.
+OCHRE, CREAM, SHADOW = v(.9, .65, .36), v(1.0, .87, .64), v(.55, .36, .27)
 
 
 def metres(f):
@@ -40,13 +41,15 @@ def fbm(p, octaves=4):
 
 
 # --- Formes en mètres
-def block(low, high):
+def block(low, high, soft=None):
+    """Boîte aux arêtes arrondies. `soft` : rayon de l'arrondi."""
     low, high = v(*low), v(*high)
     c, h = (low + high) / 2, (high - low) / 2
+    r = min(.07 * SCALE / 20, .4 * float(np.abs(h).min())) if soft is None else soft
 
     def f(p):
-        d = np.abs(p - c) - h
-        return length(np.maximum(d, 0)) + np.minimum(d.max(-1), 0)
+        d = np.abs(p - c) - h + r
+        return length(np.maximum(d, 0)) + np.minimum(d.max(-1), 0) - r
     return f
 
 
@@ -191,40 +194,51 @@ def turned(profile, sides, cuts=(), start=False, end=False):
 
 # --- Matières. Coordonnées en mètres.
 def courses(u, h, wide=1.15, high=.56, joint=.045):
-    """Assises de pierres : (creux du joint de 0 à 1, teinte propre à chaque pierre, bombé)."""
+    """Assises de pierres aux coins ronds : (creux du joint de 0 à 1, teinte propre à chaque pierre, plus claire en haut, bombé)."""
     row = np.floor(h / high)
     lean = u / wide + .5 * np.mod(row, 2) + .22 * hash2(row, 3.1)
     col = np.floor(lean)
-    du = (.5 - np.abs(lean - col - .5)) * wide
-    dv = (.5 - np.abs(h / high - row - .5)) * high
-    d = np.minimum(du, dv)
-    return 1 - smoothstep(.012, joint, d), hash2(row, col), smoothstep(0, .16, d)
+    slack = joint * (.35 + .9 * hash2(row * 3.7, col))  # Aucune pierre n'a tout à fait la taille de sa voisine.
+    du = (.5 - np.abs(lean - col - .5)) * wide - slack
+    dv = (.5 - np.abs(h / high - row - .5)) * high - slack * .7
+    r = .32 * min(wide, high)
+    d = r - np.hypot(np.maximum(r - du, 0), np.maximum(r - dv, 0)) + np.minimum(np.maximum(np.minimum(du, dv) - r, 0), .2)
+    tone = .72 * hash2(row, col) + .28 * np.clip(h / high - row, 0, 1)
+    return 1 - smoothstep(-.012, joint * .7, d), tone.astype(F), smoothstep(-.02, min(.2, r), d)
 
 
 def stone(p, tone, groove, base=OCHRE, light=CREAM, damp=0.0):
-    """Pierre dorée patinée : teinte par pierre, joints clairs, coulures, lichen."""
-    n = fbm(p * v(.5, .5, .5))
-    fine = noise(p * 5.1)
-    c = mix(np.tile(base, (len(p), 1)), np.tile(light, (len(p), 1)), np.clip(.18 + .75 * tone * .7 + .45 * (n - .5), 0, 1))
-    c = c * (.86 + .2 * fine + .12 * (n - .5))[:, None]
-    streak = smoothstep(.56, .8, noise(p * v(1.3, .09, 1.3) + 11)) * .34
-    c = mix(c, np.tile(SHADOW, (len(p), 1)), streak)
-    moss = smoothstep(.62, .82, fbm(p * .33 + 9)) * .3
-    c = mix(c, np.tile(v(.47, .5, .27), (len(p), 1)), moss)
-    c = mix(c, np.tile(v(.36, .27, .19), (len(p), 1)), groove * .55)
+    """Pierre dorée peinte : teinte franche par pierre, joints chauds, un peu de mousse. Peu de grain : la forme se lit de loin."""
+    n = fbm(p * .5, 2)
+    c = mix(np.tile(base, (len(p), 1)), np.tile(light, (len(p), 1)), np.clip(.12 + .85 * tone + .3 * (n - .5), 0, 1))
+    c = c * (.96 + .08 * noise(p * 2.3))[:, None]
+    moss = smoothstep(.66, .74, fbm(p * .33 + 9, 2)) * .28
+    c = mix(c, np.tile(v(.55, .62, .25), (len(p), 1)), moss)
+    c = mix(c, np.tile(SHADOW, (len(p), 1)), groove * .72)
     if np.ndim(damp):
-        c = mix(c, np.tile(v(.2, .21, .14), (len(p), 1)), damp * .7)
+        c = mix(c, np.tile(v(.24, .3, .17), (len(p), 1)), damp * .7)
     return c
 
 
 def rough_stone(p, groove, bulge):
-    """Hauteur (m) : joints creux, pierres bombées, grain."""
-    return -.035 * groove + .02 * bulge + .03 * (noise(p * 2.7) - .5) + .012 * (noise(p * 9.0) - .5)
+    """Hauteur (m) : joints creux, pierres rebondies, quelques coups de ciseau."""
+    return -.04 * groove + .05 * bulge + .014 * (noise(p * 2.2) - .5)
+
+
+def vivid(c, more=1.16):
+    """Couleurs franches, sans toucher aux gris."""
+    grey = (c @ v(.3, .59, .11))[:, None]
+    return np.clip(grey + (c - grey) * more, 0, 1).astype(F)
 
 
 def piece(name, shape, cage, paint, relief, density=1.0):
     """Pièce Retopo décrite en mètres."""
-    return Retopo(name, metres(shape), small(cage), lambda p: paint(p * SCALE), lambda p: relief(p * SCALE) / SCALE, density=density)
+    def painted(p):
+        c, *rest = paint(p * SCALE)
+        return (vivid(c), *rest)
+    part = Retopo(name, metres(shape), small(cage), painted, lambda p: relief(p * SCALE) / SCALE, density=density)
+    part.edge = max(.12, SCALE * .004) / SCALE
+    return part
 
 
 def build(name, makers, size, levels=(.45, .15)):

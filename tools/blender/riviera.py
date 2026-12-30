@@ -19,21 +19,25 @@ BLOOM = (.93, .1, .46)
 # --- Végétation
 def cypres():
     return bake("cypres", [
-        lambda: limb("tronc", [([(0, -.2, 0), (.02, .8, 0), (0, 1.6, 0)], [.26, .17])], bark(), 6),
-        lambda: crown("feuillage", [((0, 3.7, 0), (1.0, 3.1, 1.0)), ((.05, 6.3, 0), (.64, 3.1, .64))], leaves((.035, .12, .06), (.16, .33, .14), .24), 110, .62, 3, .13, 3, droop=-.95)], 512)
+        lambda: limb("tronc", [([(0, -.2, 0), (.02, .8, 0), (0, 1.6, 0)], [.3, .2])], bark(), 7),
+        lambda: flame("feuillage", (0, .75, 0), 8.6, 1.25, leaves((.035, .15, .07), (.17, .42, .15), .3), sway=.45),
+    ], 512)
 
 
 def citronnier():
     lobes = [((-.1, 3.4, 0), (1.7, 1.2, 1.6)), ((1.2, 2.95, -.3), (1.1, .9, 1.1)), ((-1.2, 2.95, .4), (1.05, .85, 1.05))]
     seats = []
-    for k in range(13):
-        a, y = k * 2.4, 2.45 + (k % 5) * .4
-        reach = 1.86 - abs(y - 3.0) * .5
-        seats.append((np.cos(a) * reach, y, np.sin(a) * reach * .92))
+    blobs = V.union(*[V.ellipsoid(c, r) for c, r in lobes])
+    for k in range(9):  # Posés juste à la surface des touffes, à mi-hauteur, pour qu'on les voie de la route.
+        a, y = k * 2.4, 2.75 + (k % 3) * .42
+        out, reach = v(np.cos(a), 0, np.sin(a)), 3.2
+        for _ in range(30):
+            reach -= float(blobs((v(0, y, 0) + out * reach)[None])[0]) * .7
+        seats.append(tuple(v(0, y, 0) + out * (reach + .3)))
     return bake("citronnier", [
         lambda: limb("tronc", [([(.3, -.2, 0), (-.12, .9, .1), (.12, 1.9, 0), (0, 2.8, 0)], [.27, .2, .13]), ([(.1, 1.7, 0), (.6, 2.2, -.1), (1.0, 2.7, -.2)], [.13, .08]), ([(0, 1.6, .05), (-.6, 2.2, .2), (-1.0, 2.7, .3)], [.12, .07])], bark((.47, .37, .27)), 6),
-        lambda: crown("feuillage", lobes, leaves((.05, .16, .04), (.3, .52, .13), .3), 120, .55, 3, .14, 5),
-        lambda: fruits("citrons", seats, .17, lemon)], 512)
+        lambda: crown("feuillage", lobes, leaves((.05, .16, .04), (.3, .52, .13), .3), 60, .6, 3, .14, 5, puffs=22),
+        lambda: fruits("citrons", seats, .21, lemon)], 512)
 
 
 def pin():
@@ -45,16 +49,33 @@ def pin():
 
 
 def bougainvillier():
-    return bake("bougainvillier", [lambda: crown("fleurs", [((0, .62, 0), (1.2, .78, .9)), ((.55, .5, .15), (.75, .55, .7))], leaves((.07, .2, .05), (.3, .5, .14), .2, BLOOM, .66), 90, .36, 3, .12, 11)], 512)
+    return bake("bougainvillier", [lambda: crown("fleurs", [((0, .62, 0), (1.2, .78, .9)), ((.55, .5, .15), (.75, .55, .7))], leaves((.07, .2, .05), (.3, .5, .14), .22, BLOOM, .74), 40, .26, 3, .12, 11, puffs=14)], 512)
 
 
 def lavande():
-    """Touffes de lavande et d'herbes grises."""
-    return bake("lavande", [lambda: crown("brins", [((0, .35, 0), (1.0, .62, .8)), ((.85, .28, .2), (.6, .46, .55)), ((-.8, .3, -.1), (.62, .5, .55))], leaves((.16, .24, .14), (.5, .58, .38), .15, (.5, .34, .8), .55), 120, .42, 2, .1, 17, droop=-1.0)], 512)
+    """Coussin de lavande hérissé d'épis dodus."""
+    luck, spikes = np.random.default_rng(17), []
+    for k in range(11):
+        a, reach = k * 2.4, .16 + 1.02 * np.sqrt(k / 11)
+        x, z = np.cos(a) * reach * 1.12, np.sin(a) * reach * .8
+        foot, high = .62 - .3 * reach, .34 + .16 * luck.random()
+        r = V.rot(z=-np.degrees(np.arctan2(x * .42, 1)), x=np.degrees(np.arctan2(z * .42, 1)))
+        at = v(x, foot - .08, z)
+        shape, cage = spin([(.16, .05), (.24, .125), (.24 + high * .5, .115), (.24 + high, .035)], 5)
+        cage.points, cage.normals = cage.points @ r.T + at, cage.normals @ r.T
+        spikes.append(((lambda p, q=at, r=r, f=shape: f((p - q) @ r)), cage))
+
+    def bloom(p):
+        d, edge, tone = cells(p, .085)
+        c = mix(full((.42, .2, .8), p), full((.78, .56, 1.0), p), np.clip(tone * .7 + .5 * (1 - d) - .1, 0, 1))
+        return c * (.72 + .28 * smoothstep(0, .25, edge))[:, None], .6, 0.0, 0.0, .03 * (1 - d)
+    return bake("lavande", [
+        lambda: crown("coussin", [((.42, .28, .06), (.85, .46, .72)), ((-.48, .28, -.06), (.8, .46, .7))], leaves((.2, .34, .16), (.55, .68, .34), .2), 6, .34, 2, .1, 17, droop=-.6, puffs=8),
+        lambda: made("epis", *group(*spikes), bloom)], 512)
 
 
 def buisson():
-    return bake("buisson", [lambda: crown("feuilles", [((0, .5, 0), (1.0, .66, .85))], leaves((.07, .2, .06), (.34, .54, .2), .2, (.99, .97, .92), .22), 44, .36, 2, .12, 13)], 256)
+    return bake("buisson", [lambda: crown("feuilles", [((0, .5, 0), (1.0, .66, .85))], leaves((.07, .2, .06), (.34, .54, .2), .2, (.99, .97, .92), .22), 26, .4, 2, .12, 13, puffs=9)], 256)
 
 
 def touffe():
@@ -101,7 +122,7 @@ def cageot():
     return bake("cageot", [
         lambda: made("lattes", *boxes(slats), wood((.72, .52, .31), 0, .3)),
         lambda: made("fond", *boxes([((-.74, .05, -.53), (.74, .8, .53), ("-y",))]), wood((.4, .27, .16), 0, .3)),
-        lambda: made("citrons", *group(*[spin([(-.2, .03), (-.09, .15), (.09, .15), (.2, .03)], 7, s) for s in seats]), lemon)], 512)
+        lambda: fruits("citrons", seats, .15, lemon, 3)], 512)
 
 
 def parasol():
@@ -285,14 +306,14 @@ def promontoire():
 
     def earth(p):
         n, strata = fbm(p * .06), noise(p * v(.03, .4, .03))
-        c = mix(full((.84, .7, .52), p), full((.97, .9, .77), p), np.clip(.6 * strata + .5 * n, 0, 1))
+        c = mix(full((.92, .74, .52), p), full((1.0, .93, .77), p), np.clip(.6 * strata + .5 * n, 0, 1))
         c = mix(c, full((.75, .45, .28), p), smoothstep(.56, .8, noise(p * v(.06, .12, .06) + 40)) * .55)
         crack = smoothstep(.07, 0, np.abs(noise(p * v(.2, .04, .2) + 5) - .5))
-        c = c * (1 - .42 * crack)[:, None]
+        c = c * (1 - .16 * crack)[:, None]
         up = V.gradient(land, p, 1.5)[:, 1]
         turf = smoothstep(.45, .72, up + .4 * (n - .5)) * smoothstep(5, 11, p[:, 1])
         d, edge, tone = cells(p, 2.6)
-        scrub = mix(full((.12, .24, .08), p), full((.42, .5, .2), p), np.clip(tone * .8 + .3 * (n - .5), 0, 1)) * (.5 + .5 * smoothstep(0, .3, edge))[:, None]
+        scrub = mix(full((.17, .4, .12), p), full((.5, .72, .24), p), np.clip(tone * .8 + .3 * (n - .5), 0, 1)) * (.72 + .28 * smoothstep(0, .3, edge))[:, None]
         c = mix(c, scrub, turf)
         return c, .93, 0.0, 0.0, (.5 * noise(p * v(.3, 1.6, .3)) - .5 * crack) * (1 - turf) + 1.1 * (1 - d) * turf
     spots = [(np.cos(k * 2.4) * (7 + k * 1.75), np.sin(k * 2.4) * (4.5 + k * 1.4)) for k in range(14)]
@@ -355,12 +376,18 @@ MODELS = {f.__name__: f for f in (cypres, citronnier, pin, bougainvillier, lavan
 import riviera_halle
 import riviera_port
 import riviera_vie
+import riviera_ville
+import riviera_fond
 import fonds_marins
+import oasis
 
 MODELS.update(riviera_port.MODELS)
 MODELS.update(riviera_halle.MODELS)
 MODELS.update(riviera_vie.MODELS)
+MODELS.update(riviera_ville.MODELS)
+MODELS.update(riviera_fond.MODELS)
 MODELS.update(fonds_marins.MODELS)
+MODELS.update(oasis.MODELS)
 
 if __name__ == "__main__":
     studio.run(MODELS[sys.argv[-1]]())

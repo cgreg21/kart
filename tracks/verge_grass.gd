@@ -66,11 +66,14 @@ func _plant_path(blades: PackedFloat32Array, path: RibbonBuilder, index: int) ->
 
 
 func _plant(blades: PackedFloat32Array, blooms: PackedFloat32Array, style: RibbonBuilder.Style, index: int) -> void:
-	var half := style.width / 2.0
-	var edge := half + style.shoulder
+	var span := _builder.span_at(index, style)
+	var half := span.x
+	var edge := span.y
+	if edge - half < 1.4: # Bas-côté qui s'efface à l'approche d'une section plus étroite.
+		return
 	for side: float in [-1.0, 1.0]:
 		var sample := _builder.samples[index]
-		_near_shortcut = [half, half + style.shoulder / 2.0, edge].any(func(x: float) -> bool: return _builder.on_shortcut(sample * Vector3(side * x, 0, 0)))
+		_near_shortcut = [half, (half + edge) / 2.0, edge].any(func(x: float) -> bool: return _builder.on_shortcut(sample * Vector3(side * x, 0, 0)))
 		for i: int in EDGE:
 			_tuft_at(blades, index, side * (half + 0.08 + 0.45 * _random.randf() * _random.randf()), _random.randf_range(0.15, 0.3))
 		for i: int in MIDDLE:

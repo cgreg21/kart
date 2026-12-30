@@ -66,59 +66,90 @@ def tribune():
 
 
 def rangee():
-    """Cinq spectateurs côte à côte, un tous les mètres et demi. Origine sur le gradin."""
-    shirts = [(.88, .2, .16), (.13, .45, .72), (.98, .77, .14), (.95, .93, .87), (.12, .55, .42)]
-    hats = [(.96, .88, .66), (.95, .93, .87), (.2, .3, .55), (.85, .2, .16), (.96, .85, .6)]
-    skins = [(.93, .7, .54), (.62, .42, .3), (.9, .65, .48), (.78, .55, .4), (.95, .75, .6)]
-    legs = [(.2, .26, .42), (.8, .72, .56), (.25, .25, .3), (.36, .5, .62), (.72, .6, .45)]
+    """Cinq supporters côte à côte, un tous les mètres et demi : ours, lapin, renard, cochon et panda. Origine sur le gradin.
+    Le jeu agite ce qui dépasse 0,25 m de l'axe au-dessus de 0,85 m : les bras seulement."""
+    from riviera_vie import _eyes, blob
+    shirts = [(.95, .2, .18), (.12, .5, .9), (.12, .66, .5), (1.0, .8, .14), (.98, .42, .16)]
+    furs = [(.7, .45, .27), (.93, .9, .87), (1.0, .55, .2), (1.0, .7, .7), (.98, .97, .94)]
+    dark = [(.95, .78, .58), (1.0, .72, .75), (1.0, .95, .88), (.98, .55, .58), (.15, .14, .17)]  # Museau, creux de l'oreille ou taches.
+    legs = [(.2, .32, .6), (.98, .86, .62), (.3, .3, .4), (.3, .56, .75), (.75, .3, .3)]
     X = [(i - 2) * 1.5 + .12 * np.sin(i * 2.3) for i in range(5)]
 
-    def pick(p, table):
+    def pick(p, *tables):
         k = np.abs(p[:, 0][:, None] - np.array(X, F)[None]).argmin(1)
-        return np.array(table, F)[k], p[:, 0] - np.array(X, F)[k]
+        return (k, p[:, 0] - np.array(X, F)[k]) + tuple(np.array(t, F)[k] for t in tables)
 
     def dress(p):
-        c, x = pick(p, shirts)
-        low, _ = pick(p, legs)
-        stripes = np.mod(np.floor(p[:, 1] / .09), 2) * (np.abs(p[:, 0]) < .8)
-        c = c * (1 - .35 * stripes)[:, None]
-        c = np.where((p[:, 1] < .36)[:, None], low, c)
-        fold = noise(p * 7)
-        return c * (.8 + .3 * fold)[:, None], .9, 0.0, 0.0, .02 * fold
+        k, x, c, low = pick(p, shirts, legs)
+        y = p[:, 1]
+        c = np.where(((k % 2 == 1) & (np.mod(y / .17, 1) < .45))[:, None], v(1, .97, .9), c)
+        star = (np.hypot(x, y - .62) < .1) & (p[:, 2] < 0) & (k % 2 == 0)
+        c = np.where(star[:, None], v(1, .97, .9), c)
+        c = np.where((y < .34)[:, None], low, c)
+        fold = noise(p * 5)
+        return c * (.93 + .1 * fold)[:, None], .85, 0.0, 0.0, .015 * fold
 
     def face(p):
-        c, x = pick(p, skins)
-        y = p[:, 1]
-        front = p[:, 2] < -.08
-        eye = front & (np.hypot((np.abs(x) - .085) * 1.3, y - 1.2) < .036)
-        mouth = front & (np.abs(y - 1.075 - x * x * 2.2) < .022) & (np.abs(x) < .1)
-        hair = (p[:, 2] > .03 + .3 * (1.12 - y)) & (y > 1.0)
-        c = np.where(hair[:, None], v(.22, .13, .08), c)
-        c = np.where(eye[:, None], v(.06, .04, .04), c)
-        return np.where(mouth[:, None], v(.55, .14, .12), c), .6, 0.0, 0.0, .01 * noise(p * 12)
+        k, x, c, spot = pick(p, furs, dark)
+        y, q = p[:, 1], np.stack([p[:, 0] * 0, p[:, 1], p[:, 2]], -1)
+        q[:, 0] = x
+        front = p[:, 2] < -.07
+        fox = (k == 2) & (y < 1.1 + .28 * np.abs(x)) & front
+        panda = (k == 4) & front & (np.hypot((np.abs(x) - .098) / .8, y - 1.175) < .085)
+        c = np.where((fox | panda)[:, None], spot, c)
+        c = _eyes(q, c, .088, 1.18, front, (.043, .058), (.3, .2, .14))
+        snout = front & (np.hypot(x / 1.4, y - 1.065) < .068)
+        c = np.where((snout & (k != 2) & (k != 4))[:, None], spot, c)
+        nose = front & (np.hypot(x / 1.5, y - 1.105) < .023)
+        c = np.where(nose[:, None], v(.2, .12, .13), c)
+        mouth = front & (np.hypot(x / 1.35, np.maximum(y - 1.03, (1.03 - y) * .8)) < .045)  # Bouche ouverte : ils crient.
+        c = np.where(mouth[:, None], np.where((y < 1.012)[:, None], v(1.0, .5, .5), v(.45, .12, .14)), c)
+        return c, .75, 0.0, 0.0, 0 * x
 
-    def straw(p):
-        c, _ = pick(p, hats)
-        band = np.abs(p[:, 1] - 1.35) < .03
-        return np.where(band[:, None], v(.3, .16, .12), c) * (.85 + .2 * noise(p * 25))[:, None], .9, 0.0, 0.0, .006 * np.sin(p[:, 1] * 160)
+    def horn(x, tall, wide, lean, y=1.3):  # Oreille, d'un côté ou de l'autre.
+        def one(s):
+            shape, cage = spin([(-.03, wide * .8), (tall * .4, wide), (tall * .85, wide * .55), (tall, wide * .1)], 5)
+            r = V.rot(z=-s * lean)
+            at = v(x + s * .115, y, .0)
+            cage.points, cage.normals = cage.points @ r.T + at, cage.normals @ r.T
+            return (lambda p: shape((p - at) @ r)), cage
+        return [one(-1), one(1)]
+    ears = [blob((X[i] + s * .155, 1.31, .01), (.075, .075, .05)) for i in (0, 4) for s in (-1, 1)] + horn(X[1], .42, .055, 9, 1.32) + horn(X[2], .2, .085, 14, 1.27) + horn(X[3], .13, .07, 26, 1.28)
+
+    def ear(p):
+        k, x, c, spot = pick(p, furs, dark)
+        inner = (p[:, 2] < -.02) & (np.abs(np.abs(x) - .13 - .15 * np.maximum(p[:, 1] - 1.35, 0)) < .034) & (k != 4)
+        return np.where((inner | (k == 4) | ((k == 2) & (p[:, 1] > 1.42)))[:, None], np.where((k == 2)[:, None], v(.25, .14, .12), spot), c), .8, 0.0, 0.0, 0 * x
     arms = []
     for i, x in enumerate(X):
         for s in (-1, 1):
             up = (i + (s > 0)) % 3 != 0
-            arms.append([(x + s * .27, .78, 0), (x + s * .46, .92 if up else .5, -.08), (x + s * (.42 if up else .3), 1.42 if up else .42, -.12 if up else -.32)])
-    sleeve = tubes(arms, .068, 4)
+            arms.append(([(x + s * .13, .8, 0), (x + s * .25, .77, 0), (x + s * .42, .9 if up else .52, -.08), (x + s * (.44 if up else .3), 1.36 if up else .42, -.12 if up else -.32)], [.075, .075, .07, .09]))
+
+    def sleeve(p):
+        k, x, shirt, fur, spot = pick(p, shirts, furs, dark)
+        bare = (p[:, 1] > 1.08) | ((p[:, 1] < .5) & (p[:, 2] < -.14))
+        return np.where(bare[:, None], np.where((k == 4)[:, None], spot, fur), shirt), .8, 0.0, 0.0, 0 * x
+    hats = [spin([(1.33, .2), (1.36, .3), (1.385, .19), (1.49, .17), (1.52, .03)], 8, (X[0], 0, 0), start=True), spin([(1.36, .13), (1.37, .15), (1.46, .11), (1.5, .02)], 7, (X[3], 0, 0), start=True)]
+
+    def straw(p):
+        k, x, shirt = pick(p, shirts)
+        band = (p[:, 1] > 1.385) & (p[:, 1] < 1.43)
+        c = np.where((k == 0)[:, None], v(1.0, .87, .55), v(.95, .25, .2))
+        return np.where((band & (k == 0))[:, None], v(.95, .25, .2), c), .8, 0.0, 0.0, .006 * np.sin(p[:, 1] * 120)
     return bake("rangee", [
-        lambda: made("corps", *group(*[spin([(-.02, .3), (.34, .32), (.5, .27), (.8, .29), (.95, .12)], 7, (x, 0, 0)) for x in X]), dress),
-        lambda: made("bras", *sleeve, lambda p: (np.where((p[:, 1] > 1.0)[:, None] | ((p[:, 1] < .55) & (p[:, 2] < -.1))[:, None], pick(p, skins)[0], pick(p, shirts)[0]), .85, 0.0, 0.0, 0 * p[:, 0])),
-        lambda: made("tetes", *group(*[spin([(.9, .09), (.98, .17), (1.14, .235), (1.3, .2), (1.4, .06)], 8, (x, 0, 0)) for x in X]), face, density=1.6),
-        lambda: made("chapeaux", *group(*[spin([(1.3, .2 + .16 * (i % 2 == 0)), (1.325, .23 + .15 * (i % 2 == 0)), (1.345, .225), (1.47, .17), (1.5, .03)], 8, (x, 0, 0)) for i, x in enumerate(X)]), straw)], 512)
+        lambda: made("corps", *group(*[spin([(-.02, .26), (.12, .33), (.36, .315), (.68, .25), (.96, .13)], 8, (x, 0, 0)) for x in X]), dress),
+        lambda: limb("bras", arms, sleeve, 4),
+        lambda: made("tetes", *group(*[blob((x, 1.13, 0), (.24, .235, .21), 3) for x in X]), face, density=2.4),
+        lambda: made("oreilles", *group(*ears), ear),
+        lambda: made("chapeaux", *group(*hats), straw)], 1024, (.5, .2))
 
 
 # --- Signalisation
 def drapeau():
     rows = [[(.12, y - .10 * k, .04 * np.sin(k * 1.3)) if k == 0 else (.12 + k * .33, y - .07 * k, .13 * np.sin(k * 1.4 + y * .3)) for k in range(5)] for y in (6.9, 5.8, 4.7, 3.6, 2.5)]
     return bake("drapeau", [
-        lambda: made("mat", *spin([(-.3, .1), (3.0, .09), (7.1, .06), (7.16, .15), (7.34, .13), (7.42, .03)], 7), lambda p: flat(p, np.where((p[:, 1] > 7.12)[:, None], v(1, .77, .28), v(.93, .92, .88)), .4)),
+        lambda: made("mat", *spin([(-.3, .1), (3.0, .09), (7.1, .06), (7.16, .15), (7.34, .13), (7.42, .03)], 7, cuts=(1, 2)), lambda p: flat(p, np.where((p[:, 1] > 7.12)[:, None], v(1, .77, .28), v(.93, .92, .88)), .4), density=.5),
         lambda: made("voile", *skin([rows], .03), lambda p: flat(p, np.where((np.mod(np.floor((p[:, 1] + p[:, 0] * .5) / .8), 2) == 0)[:, None], v(*RED), v(*WHITE)), .9, 0.0, .02 * noise(p * 6)))], 512)
 
 
@@ -130,7 +161,7 @@ def _board(name, art, half=3.5, low=1.85, high=4.15):
         x, y = p[:, 0] / half, (p[:, 1] - (low + high) / 2) / ((high - low) / 2)
         c = art(x, y, p)
         plank = smoothstep(.05, .0, np.abs(np.mod(p[:, 1] / .29, 1) - .5) * .29 * 0 + np.minimum(np.mod(p[:, 1], .29), .29 - np.mod(p[:, 1], .29)))
-        worn = smoothstep(.6, .78, fbm(p * v(1.2, 4, 1.2) + 9))
+        worn = .5 * smoothstep(.68, .74, fbm(p * v(1.2, 4, 1.2) + 9))
         c = mix(c * (1 - .25 * plank)[:, None], full((.62, .45, .3), p), worn * .55)
         c = np.where((p[:, 2] > .02)[:, None], v(.45, .31, .2) * (.7 + .5 * noise(p * v(1, 9, 1)))[:, None], c)
         return c, .75, 0.0, 0.0, -.012 * plank - .005 * worn
@@ -335,7 +366,7 @@ def cord(colour=(.8, .66, .42)):
 def amarre():
     """Anneau de fer et rouleau de cordage contre la barrière."""
     def coil(big, y, z, tilt):
-        a = np.linspace(0, 2 * np.pi, 11)
+        a = np.linspace(0, 2 * np.pi, 9)
         return [(np.cos(t) * big + .02 * tilt, y + np.sin(t) * big, z + tilt * .05 * np.sin(t)) for t in a]
     return bake("amarre", [
         lambda: made("fer", *group(spin([(.5, .03), (.56, .12), (.68, .12), (.74, .03)], 8, (0, 0, -.05)), tubes([coil(.13, .52, -.13, 1)], .035, 5)), iron((.16, .17, .19))),
@@ -413,10 +444,12 @@ def berceau():
     def rib(half, thick):
         inn, ext = line - out * thick, line + out * thick
         cages = []
-        for z in (-1, 1):
-            cages.append(plate([[(x, y, z * half) for x, y in inn], [(x, y, z * half) for x, y in ext]], (0, 0, z)))
-        for edge, s in ((inn, -1), (ext, 1)):
-            cages.append(plate([[(x, y, -half) for x, y in edge], [(x, y, half) for x, y in edge]], np.tile(np.concatenate([out * s, 0 * out[:, :1]], -1), (2, 1))))
+        for low in range(0, len(line) - 1, 5):  # En tronçons : d'un seul tenant, la bande imposerait son échelle à toute la texture.
+            k = slice(low, min(low + 6, len(line)))
+            for z in (-1, 1):
+                cages.append(plate([[(x, y, z * half) for x, y in inn[k]], [(x, y, z * half) for x, y in ext[k]]], (0, 0, z)))
+            for edge, s in ((inn, -1), (ext, 1)):
+                cages.append(plate([[(x, y, -half) for x, y in edge[k]], [(x, y, half) for x, y in edge[k]]], np.tile(np.concatenate([out[k] * s, 0 * out[k][:, :1]], -1), (2, 1))))
         return band(half, thick), join(*cages)
 
     def voussoir(p):
@@ -429,25 +462,26 @@ def berceau():
     lobes, seats = [], []
     for i in range(13):
         t = np.pi * (i + .5) / 13
-        lobes.append(((-np.cos(t) * (H + .55), S + np.sin(t) * (R + .75), 0), (1.75, .8, 1.35)))
-    for i in range(26):
-        t = np.pi * (i + .5) / 26
+        lobes.append(((-np.cos(t) * (H + .55), S + np.sin(t) * (R + .75), 0), (1.75, .8, 1.3)))
+    for i in range(16):
+        t = np.pi * (i + .5) / 16
         seats.append((-np.cos(t) * (H + .35), S + np.sin(t) * (R + .15) - .3, (1.25 if i % 2 else -1.25) + .15 * np.sin(i * 5)))
     feet = [((s * H - 1.2, -.5, -1.3), (s * H + 1.2, 1.1, 1.3), ("-y",)) for s in (-1, 1)] + [((s * H - 1.05, 3.75, -1.12), (s * H + 1.05, 4.1, 1.12)) for s in (-1, 1)] + [((-.65, S + R - .75, -1.15), (.65, S + R + .85, 1.15))]
     return bake("berceau", [
         lambda: made("arc", *rib(.85, .62), voussoir),
         lambda: made("socles", *boxes(feet), rock(1.2, .55, .04, light=PALE)),
-        lambda: crown("feuillage", lobes, leaves(*LEAF, .3, BLOOM, .16), 170, .6, 2, .18, 47, density=.8),
+        lambda: crown("feuillage", lobes, leaves(*LEAF, .3, BLOOM, .3), 60, .45, 2, .18, 47, density=.8),
         lambda: fruits("citrons", seats, .22, lemon)], 1024)
 
 
 def parapet():
-    """Module de 5,5 m : corniche, pilette, garde-corps de fer, bougainvilliers retombants vers -Z. Origine au bord du tablier."""
-    bars = [[(-2.35, y, 0), (0, y, 0), (2.35, y, 0)] for y in (.32, 1.2)] + [[(x, .3, 0), (x, .76, 0), (x, 1.2, 0)] for x in np.linspace(-2.1, 2.1, 11)]
+    """Module de 5,5 m : corniche, pilette, balustres dodus, bougainvilliers retombants vers -Z. Origine au bord du tablier."""
+    turned_ = [(.14, .14), (.38, .2), (.76, .085), (1.0, .13)]
     return bake("parapet", [
-        lambda: made("pierre", *boxes([((-2.75, -.4, -.28), (2.75, .16, .25), ("-x", "+x"))] + [((s * 2.75 - .4, .16, -.4), (s * 2.75 + .4, 1.5, .4), ("-y", "+y")) for s in (-1,)] + [((s * 2.75 - .5, 1.5, -.5), (s * 2.75 + .5, 1.74, .5)) for s in (-1,)]), rock(1.1, .5, .035, light=PALE)),
-        lambda: made("fer", *tubes(bars, .035, 4), iron(), density=.6),
-        lambda: crown("fleurs", [((-.9, -.25, -.45), (1.5, .55, .5)), ((.9, -.6, -.42), (1.15, .8, .42)), ((1.3, -1.5, -.38), (.6, .85, .32))], leaves(*SUN, .2, BLOOM, .66), 90, .36, 2, .1, 53)], 512)
+        lambda: made("pierre", *boxes([((-2.75, -.4, -.28), (2.75, .16, .25), ("-x", "+x"))] + [((-3.15, .16, -.4), (-2.35, 1.5, .4), ("-y", "+y")), ((-3.27, 1.48, -.52), (-2.23, 1.78, .52))]), rock(1.1, .5, .035, light=PALE)),
+        lambda: made("lisse", *boxes([((-2.4, .98, -.2), (2.4, 1.24, .2), ("-x", "+x"))]), rock(1.0, 1.0, .03, light=v(1, .95, .82)), density=.8),
+        lambda: made("balustres", *group(*[spin(turned_, 6, (x, 0, 0)) for x in np.linspace(-1.85, 1.9, 5)]), rock(3, 3, .01, light=v(1, .95, .82)), density=.8),
+        lambda: crown("fleurs", [((-.9, -.25, -.45), (1.5, .55, .5)), ((.9, -.6, -.42), (1.15, .8, .42)), ((1.3, -1.5, -.38), (.6, .85, .32))], leaves(*SUN, .22, BLOOM, .7), 14, .4, 2, .1, 53, puffs=7)], 512)
 
 
 MODELS = {f.__name__: f for f in (tribune, rangee, drapeau, panneau_citron, panneau_voile, fleche_droite, fleche_gauche, detour_droite, detour_gauche, fourche_droite, fourche_gauche, pneus,

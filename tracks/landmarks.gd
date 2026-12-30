@@ -17,6 +17,7 @@ var _builder: RibbonBuilder
 var _scenery: Scenery
 ## Pierre de taille cuite (assets/decor/pierre_*) au lieu de la maçonnerie calculée.
 var carved := false
+var _bed_road: Array[Vector3] = []
 
 
 func _init(parent: Node3D, builder: RibbonBuilder, scenery: Scenery) -> void:
@@ -25,10 +26,11 @@ func _init(parent: Node3D, builder: RibbonBuilder, scenery: Scenery) -> void:
 	_scenery = scenery
 
 
-## Fond, berges et surface de tous les lacs et de toutes les tranchées du tracé. `surface` : lave, acide…
-func water(color: Color = Color(0.08, 0.5, 0.68), surface: Material = null) -> void:
-	for lake: Rect2 in _builder.lakes:
-		_lake_bed(lake)
+## Fond, berges et surface de tous les lacs et de toutes les tranchées du tracé. `surface` : lave, acide… `beds` : faux si le relief du circuit creuse déjà les lacs.
+func water(color: Color = Color(0.08, 0.5, 0.68), surface: Material = null, beds: bool = true) -> void:
+	for lake: Rect2 in _builder.lakes if beds else ([] as Array[Rect2]):
+		if lake != _builder.basin:
+			_lake_bed(lake)
 	var pieces: Array[Rect2] = []
 	for i: int in _builder.lakes.size(): # Deux lacs qui se recouvrent n'ont qu'une surface.
 		pieces.append_array(_builder.carve(_builder.lakes[i], _builder.lakes.slice(0, i)))
@@ -472,6 +474,61 @@ func _terrain(at: Vector3, outward: Vector3 = Vector3.ZERO) -> float:
 	return lerpf(GROUND, BED, smoothstep(0.0, BANK, shore))
 
 
+## Altitude du fond dans le bassin profond : pente douce depuis ses rives, bosses de sable, et raccord avec la route qui y descend.
+func basin_floor(at: Vector2) -> float:
+	const DEEP := -12.6
+	const SLOPE := 32.0
+	var hole := _builder.basin
+	var others := 0.0 # Un autre lac le borde : là, pas de rive.
+	for lake: Rect2 in _builder.lakes:
+		if lake != hole and lake.has_point(at):
+			others = maxf(others, minf(minf(at.x - lake.position.x, lake.end.x - at.x), minf(at.y - lake.position.y, lake.end.y - at.y)))
+	var shore := minf(minf(at.x - hole.position.x, hole.end.x - at.x), minf(at.y - hole.position.y, hole.end.y - at.y))
+	var height := minf(lerpf(GROUND, BED, smoothstep(0.0, BANK, others)), lerpf(GROUND, DEEP, smoothstep(0.0, SLOPE, shore)))
+	height += (0.8 * sin(at.x * 0.11 + 1.0) * cos(at.y * 0.13) + 0.35 * sin(at.x * 0.31 + at.y * 0.23)) * smoothstep(8.0, 24.0, shore)
+	if _bed_road.is_empty():
+		for sample: Transform3D in _builder.samples:
+			if hole.grow(25.0).has_point(Vector2(sample.origin.x, sample.origin.z)) and sample.origin.y < 1.0:
+				_bed_road.append(sample.origin)
+	var near := Vector3.ZERO
+	var best := INF
+	for point: Vector3 in _bed_road:
+		var gap := Vector2(point.x, point.z).distance_squared_to(at)
+		if gap < best:
+			best = gap
+			near = point
+	return lerpf(near.y - 0.4, height, smoothstep(10.5, 23.0, sqrt(best)))
+
+
+## Fond du bassin profond (RibbonBuilder.basin), avec rayons de soleil et bulles le long des sections qui y passent.
+func basin(sections: Array[String], sand: Color) -> void:
+	const MESH := 2.4
+	var hole := _builder.basin
+	var wide := ceili(hole.size.x / MESH)
+	var long := ceili(hole.size.y / MESH)
+	var step := hole.size / Vector2(wide, long)
+	var tool := _begin()
+	for j: int in long + 1:
+		for i: int in wide + 1:
+			var at := hole.position + step * Vector2(i, j)
+			tool.add_vertex(Vector3(at.x, basin_floor(at), at.y))
+	for j: int in long:
+		for i: int in wide:
+			var a := j * (wide + 1) + i
+			for index: int in [a, a + 1, a + wide + 1, a + wide + 1, a + 1, a + wide + 2]:
+				tool.add_index(index)
+	tool.generate_normals()
+	var material := _bed_material(sand)
+	_builder.blend_shore(material, GROUND - 0.25)
+	material.set_shader_parameter("wet_below", WATER)
+	_place(tool, material, false)
+	for section: String in sections:
+		var samples := _builder.buried(section)
+		var half := _builder.segment_named(section).style.width / 2.0 + RibbonBuilder.WALL_DEPTH
+		_sun_shafts(samples, half + 14.0)
+		_bubbles(samples, half, half + 9.0)
+
+
 ## Grille calée sur les bords du lac, de ses berges et des tranchées qui le traversent.
 func _lake_bed(lake: Rect2) -> void:
 	var columns := _cuts(lake.position.x, lake.end.x, 0)
@@ -480,7 +537,7 @@ func _lake_bed(lake: Rect2) -> void:
 	for i: int in columns.size() - 1:
 		for j: int in rows.size() - 1:
 			var cell := Rect2(columns[i], rows[j], columns[i + 1] - columns[i], rows[j + 1] - rows[j])
-			if _builder.trenches.any(func(hole: Rect2) -> bool: return hole.has_point(cell.get_center())):
+			if (_builder.trenches + [_builder.basin]).any(func(hole: Rect2) -> bool: return hole.has_point(cell.get_center())):
 				continue
 			var corners: Array[Vector3] = []
 			for corner: Vector2 in [cell.position, Vector2(cell.end.x, cell.position.y), Vector2(cell.position.x, cell.end.y), cell.end]:
@@ -505,7 +562,7 @@ func _cuts(from: float, to: float, axis: int) -> Array[float]:
 	for lake: Rect2 in _builder.lakes: # Berges des lacs qui se recouvrent.
 		for step: int in 4:
 			edges.append_array([lake.position[axis] + BANK * step / 3.0, lake.end[axis] - BANK * step / 3.0])
-	for hole: Rect2 in _builder.trenches:
+	for hole: Rect2 in _builder.trenches + ([_builder.basin] if _builder.basin.has_area() else []):
 		edges.append_array([hole.position[axis], hole.end[axis]])
 	for edge: float in edges:
 		if edge > from and edge < to and edge not in result:

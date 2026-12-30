@@ -32,3 +32,16 @@ func test_funnel_guides_back_to_the_road() -> void:
 	await seconds(9.0)
 	check(kart.global_position.z < -130.0, "le kart passe le rétrécissement : z %.0f" % kart.global_position.z)
 	check(absf(kart.global_position.x) < 7.5, "et reste sur la route : x %.1f" % kart.global_position.x)
+
+
+## Le relief de l'Oasis n'a pas de collision : il ne doit jamais dépasser de la chaussée.
+func test_sand_stays_under_the_road() -> void:
+	var track := Oasis.lay_out()
+	for ribbon: RibbonBuilder in track.ribbons():
+		for segment: RibbonBuilder.Segment in ribbon.segments:
+			var edge := segment.style.width / 2.0 + segment.style.shoulder
+			for i: int in range(segment.first, segment.last + 1):
+				for side: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+					var at := ribbon.samples[i] * Vector3(side * edge, 0, 0)
+					var over := OasisRelief.height(Vector2(at.x, at.z)) - at.y
+					check(over < -0.02, "%s : sable %.2f m au-dessus de la route" % [segment.name, over])

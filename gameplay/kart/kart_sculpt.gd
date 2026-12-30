@@ -8,13 +8,27 @@ const SHADER := preload("res://gameplay/kart/kart_sculpt.gdshader")
 
 
 ## Maillage prêt à l'emploi ; avec son `skin` s'il a un squelette.
-static func instance(name: String, team: Color) -> MeshInstance3D:
+## `part` : objet voulu, si le modèle en contient plusieurs qui partagent ses textures ; par défaut, le premier.
+static func instance(name: String, team: Color, part: String = "") -> MeshInstance3D:
 	var scene := _scene(name)
-	var source := scene.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var source := scene.find_children(part if part else "*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var result := MeshInstance3D.new()
 	result.mesh = source.mesh
 	result.skin = source.skin
 	result.material_override = _material(name, team)
+	scene.free()
+	return result
+
+
+## Personnage articulé : son squelette, qui porte le maillage prêt à l'emploi.
+static func skeleton(name: String) -> Skeleton3D:
+	var scene := _scene(name)
+	var result := scene.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	result.get_parent().remove_child(result)
+	result.owner = null
+	for part: MeshInstance3D in result.find_children("*", "MeshInstance3D", true, false):
+		part.owner = null
+		part.material_override = _material(name, Color.WHITE)
 	scene.free()
 	return result
 

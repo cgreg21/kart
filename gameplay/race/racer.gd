@@ -24,6 +24,9 @@ var stuck_time: float = 0.0
 ## Meilleure progression atteinte, et temps passé sans la dépasser.
 var furthest: int = NOWHERE
 var idle_time: float = 0.0
+## Temps passé tourné à contresens, et Pico venu le signaler (null sinon).
+var wrong_way_time: float = 0.0
+var guide: Pico
 
 
 ## Après une téléportation, la progression repart du nouveau point.

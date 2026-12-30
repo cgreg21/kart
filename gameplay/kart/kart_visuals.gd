@@ -259,7 +259,7 @@ func _build() -> void:
 	_propeller = _mobile(Vector3(0, 0.52, body.stern + 0.34))
 	KartBody.build_propeller(_parts[_propeller], body_color)
 	for side: float in [-1.0, 1.0]:
-		_fins.append(_mobile(Vector3(side * 0.52, 0.44, 0.02)))
+		_fins.append(_mobile(Vector3(side * body.flank, 0.44, 0.02)))
 		KartBody.build_fin(_parts[_fins[-1]], side, body_color)
 	_contact = _contact_shadow()
 	_build_halos()

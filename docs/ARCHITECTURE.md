@@ -26,6 +26,14 @@
 - **Course** : `RaceManager` gère grille, départ, tours, classement et réapparitions ; `KartContacts` traite chocs et
   aspiration par paires, sans collision physique entre karts. `KartController.draft` (0 à 1) est la charge de l'aspiration ;
   elle se vide en 0,6 s au lieu de retomber d'un coup. `RouteTracker` donne la progression de chacun.
+- **Sauvetage** : `RaceManager.respawn()` ne téléporte plus le kart, il appelle `Pico` : prise au crochet, trajet porté, dépose au treuil,
+  2 s en tout (`TOTAL_TIME`) : prise et vol rapides, descente ralentie. Pendant ce temps `KartController.carried` est vrai : ni conduite, ni chocs, ni objets reçus ; sa place vient de `carry_to()`.
+  Un Pico par kart à secourir, réutilisé ensuite. Il vient dès que le kart tombe loin de la route sans sol dessous (`_is_lost`), s'il reste
+  coincé, ou à la demande du joueur. `RouteTracker` retient le dernier point roulé (`mark_safe`) ; `step_back` recule de 12 m, ou de 60 m avant un
+  vide pour reprendre de l'élan. Après une seconde chute au même vide, le kart est posé de l'autre côté. Dans une boucle, la verticale est celle de la route. `teleport()` reste pour la grille et les tests.
+- **Contresens** : `RaceManager._watch_heading()` compare le nez du kart d'un joueur à la route (`WRONG_WAY`). Après `WRONG_WAY_TIME`, un Pico (`racer.guide`) vient
+  avec son panneau (`Pico.warn`), vole devant le joueur sans le gêner et repart quand le cap est bon (`dismiss`). `Pico._follow` lui donne son propre élan (`FLY`, `FLY_SLACK`), `_dance` son balancement et ses bonds. Une marche arrière, nez dans le bon sens, ne compte pas ; les IA non plus.
+  Si un sauvetage commence entre-temps, c'est ce même Pico qui le fait. Le panneau est `tools/blender/pico_panneau.py`.
 - **IA** : `AIController` est une `CommandSource` comme les autres ; elle conduit avec la même physique que le joueur.
   `Difficulty` ne règle que ses décisions. Dix fois par seconde, elle choisit sa voie : éviter un piège, sinon viser une boîte.
 - **Objets** : `ItemCatalog` décrit les tirages, `ItemController` porte et utilise les objets d'un kart. Tout choc passe par
@@ -106,7 +114,10 @@
 - **Ouvrages** : le terrain est un plan percé. Un circuit déclare `dig(section)` (tranchée) et `lakes` ; `RibbonBuilder.carve()` découpe
   collisions et prairie en rectangles autour. Une tranchée doit donc suivre un axe du monde. Des lacs qui se recouvrent n'en font qu'un. `Landmarks` ajoute eau, parois, coraux, ponts
   et tunnels, sans collision ; `TrackProps.flood()` pose la zone de conduite sous-marine. Quand une route perd ses bas-côtés,
-  une barrière oblique ferme l'écart. Un pont ou une plongée est une ligne droite avec une seule bosse, positive ou négative.
+  une barrière oblique ferme l'écart. Avec `track.seamless = true` (Riviera seulement), chaussée, bas-côtés, barrières et herbe changent plutôt de largeur en
+  douceur sur 18 m (`span_at()`, `_fit()`), les autres routes quittent le tracé en s'évasant (`road.gdshader`, `flared`), un seuil marque le passage à
+  l'antigravité et `barrier_ends` donne les bouts de barrière à coiffer. `track.basin` est un lac profond où la route plonge sans tranchée :
+  `Landmarks.basin()` en dessine le fond, `basin_floor()` en rend l'altitude, pour y poser des décors. Un pont ou une plongée est une ligne droite avec une seule bosse, positive ou négative.
 - **Figures de piste** : `leap()` fait un tremplin de toute la largeur suivi d'un vide (`Style.trick` autorise la figure) ; `straight(…, roll)` fait
   parois (80°) et vrilles (360°, 110 m au moins, à une hauteur supérieure à la demi-largeur) ; `vertical_loop()` décale la sortie de `shift` mètres,
   plus que la largeur de la route. Un dévers négatif ne marche pas dans `straight` : l'angle est ramené entre 0 et 360°. Le dessous de la route
@@ -140,7 +151,7 @@ et un second CSV (`…_replay.csv`) est écrit à côté du premier, dans `user:
 
 ## Modèles sculptés (Blender)
 
-Le K-01, Niko, le K-03 Volt, Zap et leurs roues sont construits par des scripts Python lancés dans Blender 5.3, d'après les planches du projet :
+Le K-01, Niko, leurs roues et la première version du K-03 Volt et de Zap (remplacée dans le jeu, voir plus bas) sont construits par des scripts Python lancés dans Blender 5.3, d'après les planches du projet :
 
 - `tools/blender/volumes.py` décrit les formes par leur distance signée et les fond entre elles ; `studio.py` en tire un maillage allégé,
   le déplie, peint les textures (couleur, ombre/rugosité/métal, relief, lueur), pose les poids du squelette et exporte.
@@ -155,6 +166,29 @@ Le K-01, Niko, le K-03 Volt, Zap et leurs roues sont construits par des scripts 
 - Pour sculpter un autre kart : mêmes scripts, puis `sculpted_chassis`, `sculpted_wheel` et `sculpted_driver` dans `KartBody`.
   Avant vers -Z, origine au sol, os nommés comme `KartDriver.Bone`. Le gameplay n'en dépend pas.
 
+## Modèles déposés, retopologisés (Blender)
+
+Flèche (kart-fusée et lapine), Rafale (kart bleu à vagues et chat) et le K-03 Volt (kart à réacteur et robot) partent de modèles denses de 30 000 à 60 000 triangles, gardés dans `tools/blender/sources`.
+
+- `tools/blender/retopo.py` remaille chaque source en quads (moitié puis miroir, zones fines comme le visage plus serrées), sépare volant et roues,
+  déplie, puis cuit couleur, relief et matière depuis l'original. Karts d'environ 9 000 triangles, pilotes d'environ 10 000, roues de 500 à 800.
+- `tools/blender/pilotes.py` assied le pilote, pose ses mains sur la jante et l'attache aux os de `KartDriver.Bone`.
+- Reconstruire : `tools/blender/build.sh kart_fusee roue_fusee pilote_lapine`, ou `pilote_lapine_assis` pour ne refaire que la pose.
+- Dans la texture de couleur, un alpha de 0,5 marque les zones à la couleur d'équipe (`team` dans `retopo.py` : la teinte d'origine à remplacer).
+- Côté jeu, `KartBody._rocket()`, `_wave()` et `_volt()` donnent les modèles, l'emplacement des roues et des échappements. `sculpted_helm` est le volant, tenu par
+  l'os WHEEL ; `column` son axe ; `flank` l'écart des ailerons de plongée.
+- Les sources n'ont qu'une couleur : rugosité et métal sont estimés d'après elle. Les visages de la lapine et du chat sont peints, donc sans clignement ni bouche mobile.
+- K-03 Volt (`kart_eclair`, `roue_eclair`) et Zap (`pilote_robot`) sont des coques à arêtes vives, que QuadriFlow abîme : `hard=True` réduit la forme
+  en gardant ses arêtes (`reduced`, écart moyen d'environ 1 mm), regroupe les triangles en quads quand c'est possible, et déplie par coques
+  (`flatten` : pas de miettes, moins de place pour ce qui est caché, `sharp` pour une zone plus fine comme le visage). Les normales suivent les
+  grandes faces, sinon les reflets ondulent sur les panneaux plats. `seal` referme la caisse après la découpe des roues et du volant.
+- Pico (`pico`, 15 000 triangles au lieu de 60 000, textures de 2048) suit la même méthode. `hook` détache le crochet (`pico_crochet`) et supprime le câble,
+  que `gameplay/race/pico.gd` redessine à la bonne longueur ; les pales floues des rotors sont un shader. Les repères affichés (« ANCRAGE pico ») sont repris dans `pico_figure.gd`.
+- `tools/blender/pico.py` (`build.sh pico_anime`, quelques secondes) lui donne dix os (tête, bec, queue, ailerons, nacelles, pattes) et cuit `pico_paupieres`.
+  `PicoFigure` calcule ses poses à chaque image : il mouline au treuil, force et plisse les yeux en vol, cligne, puis salue d'un clin d'œil et part en pirouette. Sa taille est `Pico.SIZE`.
+- Le visage de Zap reste animé : `pilotes.py` pose sur sa visière un écran (`pilote_robot_ecran.glb`, réglage `screen`) que `KartScreen` dessine.
+- À l'écran : `tools/blender/atelier.sh kart_eclair pilote_robot`, ou `pilote_robot_assis` pour la seule pose.
+
 ## Décors sculptés (Blender)
 
 Même atelier que les karts, pour le décor des circuits (`assets/decor`). Riviera n'utilise plus que ces modèles, des collines aux cageots.
@@ -165,12 +199,18 @@ Même atelier que les karts, pour le décor des circuits (`assets/decor`). Rivie
 - Trois versions selon la distance : `<nom>.glb`, puis `<nom>_loin1.glb` et `<nom>_loin2.glb`, allégées mais dépliées comme l'original. `DecorSculpt`
   passe de l'une à l'autre (`visibility_range`) ; la dernière n'affiche que couleur et ombre. Les textures ont leurs mipmaps (`importer.py`).
 - `tools/blender/atelier.sh arche phare…` construit à l'écran, le modèle toujours entier dans le cadre ; `build.sh` fait la même chose sans fenêtre.
+  Le calcul se fait dans un second Blender, invisible (`ouvrier.py`), et la fenêtre (`live.py`) ne fait qu'afficher ses étapes : si elle calculait
+  elle-même, le bureau annoncerait « blender ne répond pas » au bout de 5 secondes.
   Les modèles dont la recette n'a pas changé sont sautés (`empreintes.json`, `--tout` pour forcer). `build.sh --essai` vérifie cages et matières en une
   seconde par modèle ; `planche.py` réunit les aperçus sur une image.
 - Compter 7 à 25 s par modèle. `rangement.py` range les morceaux dépliés, `studio.py` relève positions et normales sans Cycles et peint par petits
   paquets de points voisins. Les pièces très longues se coupent en tronçons, sinon elles gâchent la texture.
 - Construits au vingtième (`SCALE`), car les pas de l'atelier sont réglés pour un kart ; `DecorSculpt` les agrandit.
 - `matieres.py` : matières (bois, fer, toile, tuiles, enduit, feuilles) et pièces (feuillage, toile, cordage, caisse) communes à tous les décors.
+- Style : dessin animé, comme les pilotes. `made()` avive les couleurs, éclaircit les arêtes et assombrit les creux (`Part.edge`), éclaire le dessus
+  (`sun`) ; `boxes()` donne de vrais chanfreins aux grosses pièces ; `crown()` compose un feuillage en touffes rondes, `flame()` un cyprès torsadé ;
+  `leaflets()` dessine des feuilles qui se chevauchent. Passants, public et pêcheur sont des animaux habillés, grands yeux peints par `_eyes()`
+  (`riviera_vie.py`). Riviera est fait ; les autres circuits gardent leur cuisson d'avant jusqu'à leur tour.
 - Une pièce maîtresse a son fichier. Les petits modèles sont des fonctions de `riviera.py`, `riviera_port.py` et `riviera_halle.py`, construites par leur nom.
 - `DecorSculpt.model(nom, teinte, taille)` rend un maillage léger que `Scenery` accepte comme les autres (`along`, `line`, `border`, `hover`…) et remplace
   par le modèle sculpté. La teinte ne colore que les zones prévues : murs d'une maison, voile, store.
@@ -183,7 +223,28 @@ Même atelier que les karts, pour le décor des circuits (`assets/decor`). Rivie
   et salles (`Room.skin`, `carved_shell.gdshader`).
 - Une matière rend, pour N points, une couleur N x 3 et des nombres ou des listes de N : `made()` le vérifie, car un tableau N x N remplit la mémoire.
   Blender est de toute façon plafonné à 4 ou 5 Go par `build.sh` et `atelier.sh`.
-- Implantation de Riviera : `tracks/circuit_one/circuit_one.gd` et `riviera_heights.gd`.
+- Implantation de Riviera : `tracks/circuit_one/circuit_one.gd`, `riviera_heights.gd` et `riviera_depths.gd` (fond du port). Le tracé suit celui de Monaco, dans l'ordre : ligne droite du port,
+  Sainte-Fleur, montée, place du casino, Mirabelle, épingle, tunnel, chicane, virage du port, cale et esses sous l'eau, Rascasse, boucle sur viaduc, envol. Pontons, voiliers et plans d'eau (`track.lakes`)
+  ont des positions absolues : les revoir si une section change de longueur.
+- `riviera_ville.py` : casino (origine au niveau de la place, soubassement de 49 m) et immeuble de la ville haute, posé au pied de la colline et agrandi
+  pour que ses derniers étages arrivent à la hauteur de la route.
+- `riviera_fond.py` : cité engloutie (portique, temple, triton, amphores, coffre, ancre, sous-marin, méduse), yacht, glacier et borne de barrière.
+- L'envol final part de 9,4 m : le vol dure 3,6 s et se pose avant l'arrivée. À 13 m, les karts survolaient la ligne et sortaient de la route.
+
+## Oasis : un circuit d'après sa fiche
+
+Le tracé vient de la fiche AG02 (`tools/AG02_axe.json`), agrandie 1,4 fois en plan, hauteurs gardées (98 m), crêtes adoucies à 40° au plus.
+
+- `python3 tools/make_oasis.py` écrit l'axe (`oasis_axis.gd`), les hauteurs du sol, le relief et les masques (`assets/decor/oasis_*.png`) ; `--trace` : l'axe
+  et les hauteurs seulement. Profil et dévers se règlent dans ses tables `HEIGHT` et `ROLL`. Ensuite `tools/blender/build.sh oasis_relief`, puis importer.
+- `RibbonBuilder.follow(points, sections)` suit un axe donné au lieu d'enchaîner des virages ; les sections se découpent à la distance.
+- `OasisRelief` : terrain sans collision, qui doit passer sous toute la chaussée (`test_sand_stays_under_the_road`). `height(x, z)` donne l'altitude du sol.
+- `Scenery.relief` : à donner sur un circuit à relief, pour que le décor se pose sur le sol et non à hauteur constante.
+- `Scenery.casing` : épaisseur de la route en l'air, dos des parois et des plafonds compris.
+- `OasisDecor` pose le décor ; modèles dans `tools/blender/oasis.py`. Ceux dont `M.SCALE` n'est pas 20 sont aussi dans `DecorSculpt.SCALES`.
+- Une route antigravité penchée ne se teste pas avec `fits` : ses pièces proches passent en `rail`, contrôlées par `test_road_volume_is_free`.
+- `add_fork(..., part = 0)` : l'autre route s'écarte à plat avant de se dresser en paroi, sinon les karts se croisent dans la torsion.
+- Mesure du 2026-12-30, 1280×720, sans kart : 40 à 54 images/s le long du tour, contre 37 à 56 sur Riviera. 875 000 triangles de décor environ.
 
 ## Performances
 

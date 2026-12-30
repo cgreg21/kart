@@ -4,7 +4,7 @@ class_name KartCatalog
 ## interpolés). [E] La répartition des niveaux par kart est propre au projet.
 
 const NAMES: Array[String] = ["K-01 Classic", "Flèche", "K-03 Volt", "Mastoc", "Rafale", "Dune"]
-const TAGLINES: Array[String] = ["Équilibré en tout, avec Niko au volant", "Monoplace rapide, lente à relancer", "Électrique et très vif, avec Zap au volant",
+const TAGLINES: Array[String] = ["Équilibré en tout, avec Niko au volant", "Kart-fusée rapide, lent à relancer", "Électrique et très vif, avec Zap au volant",
 	"Lourd et rapide, tourne large", "Faite pour le dérapage", "Tout-terrain qui se relance bien"]
 const STATS: Array[String] = ["Vitesse", "Accélération", "Poids", "Maniabilité", "Mini-turbo"]
 const LEVELS: Array[Array] = [
@@ -17,7 +17,7 @@ const LEVELS: Array[Array] = [
 ]
 
 ## Couleur du joueur, celle de la planche ; les adversaires gardent chacun la leur.
-const LIVERIES: Dictionary[int, Color] = {2: Color(0.42, 0.21, 0.68)}
+const LIVERIES: Dictionary[int, Color] = {1: Color(0.96, 0.43, 0.34), 2: Color(0.42, 0.21, 0.68), 4: Color(0.82, 0.19, 0.12)}
 
 static var _cache: Dictionary[int, KartStats] = {}
 

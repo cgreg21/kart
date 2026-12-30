@@ -1,6 +1,7 @@
 class_name CircuitOne
-## Côte méditerranéenne : environ 2,6 km et 52 m de dénivelé. Tunnel sous une colline, pont, spirale autour du phare, route au plafond sous
-## l'aqueduc, campanile traversé sur la paroi, saut plongeant, vol plané, passage sous le lac et boucle verticale devant les tribunes.
+## Principauté de bord de mer, sur le modèle du circuit de Monaco : ligne droite le long du port, montée jusqu'à la place du casino, épingle,
+## tunnel, chicane et virage de la Rascasse. Environ 2,7 km et 50 m de dénivelé, avec ce qu'un circuit réel n'a pas : route au plafond
+## sous l'aqueduc, deux tours de phare en descendant, grand saut au-dessus de la mer, cité engloutie au fond du port, boucle verticale et envol en deltaplane.
 
 ## Voiles et canots.
 const SAILS: Array[Color] = [Color(0.86, 0.22, 0.17), Color(0.16, 0.45, 0.7), Color(1.0, 0.78, 0.2), Color(0.15, 0.55, 0.48)]
@@ -10,8 +11,8 @@ const WALLS: Array[Color] = [Color(0.98, 0.72, 0.5), Color(1.0, 0.88, 0.6), Colo
 const CLOTHES: Array[Color] = [Color(0.95, 0.35, 0.3), Color(0.3, 0.6, 0.8), Color(1.0, 0.82, 0.4), Color(0.45, 0.72, 0.5), Color(0.96, 0.62, 0.72)]
 ## Largeur de côte (m) au-delà du tracé.
 const SHORE := 26.0
-## Fond de sable (m) de chaque côté de la route sous le lac.
-const SEABED := 6.0
+## Bras du port que l'on survole en deltaplane.
+const INLET := Rect2(-62.0, 137.0, 112.0, 56.0)
 
 
 static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
@@ -20,30 +21,31 @@ static func build(parent: Node3D, with_items: bool = true) -> RibbonBuilder:
 	var props := TrackProps.new(parent, track)
 	var pad := preload("res://resources/boosts/pad.tres") as BoostSpec
 	props.add_arch(track.samples[0])
-	props.add_ground(Vector3(165, 0, -30), Vector2(790, 800), false)
-	props.add_boost_pad("Départ", 0.7, -4.0, pad)
-	props.add_boost_pad("Relance", 0.2133, 3.0, pad)
-	for trench: Rect2 in track.trenches:
-		props.flood(trench)
-	props.add_boost_pad("Sous le lac", 0.55, 4.0, pad)
-	props.add_ramp("Relance", 0.55, 0.0, 9.0, 10.0, 1.9)
-	props.add_boost_pad("Tremplin", 0.2, 0.0, pad)
-	props.add_boost_pad("Pied du phare", 0.3, 0.0, pad)
-	for along: float in [0.3, 0.72]:
-		props.add_boost_pad("Spirale du phare", along, 0.0, pad)
+	props.add_ground(Vector3(290, 0, -20), Vector2(1060, 1060), false)
+	props.add_boost_pad("Départ", 0.65, -4.0, pad)
+	props.add_boost_pad("Boulevard", 0.75, 3.0, pad)
+	props.flood(track.basin)
+	props.add_boost_pad("Cité engloutie", 0.8, 4.0, pad)
+	for along: float in [0.3, 0.62]:
+		props.add_boost_pad("Montée du casino", along, 0.0, pad)
+	props.add_boost_pad("La bosse", 0.2, 0.0, pad)
 	props.add_boost_pad("Aqueduc des citronniers", 0.35, 0.0, pad)
+	props.add_boost_pad("Épingle du phare", 0.55, 0.0, pad)
 	props.add_boost_pad("Corniche", 0.75, 0.0, pad)
-	props.add_boost_pad("Envol", 0.3, 0.0, pad)
+	props.add_boost_pad("Saut de la marina", 0.25, 0.0, pad)
+	props.add_panel("Saut de la marina", TrackProps.ORANGE)
+	props.add_panel("La bosse", TrackProps.ORANGE)
+	props.add_boost_pad("Tunnel", 0.8, -3.0, pad)
+	props.add_boost_pad("Envol", 0.2, 0.0, pad)
 	props.add_glide_gate("Envol", 0.8)
 	props.add_panel("Envol", TrackProps.BLUE)
-	props.add_panel("Tremplin", TrackProps.ORANGE)
 	props.add_antigravity_panels()
 	props.add_boost_pad("Avant la boucle", 0.4, 0.0, pad)
 	props.add_boost_pad("Toits du village", 0.4, 0.0, pad)
 	props.add_boost_pad("Toits du village", 0.65, 0.0, pad)
 	props.add_boost_pad("Toits du village", 0.85, 0.0, pad)
 	if with_items:
-		for row: Array in [["Départ", 0.45], ["Tunnel", 0.75], ["Traverse", 0.35], ["Sortie du lac", 0.63]]:
+		for row: Array in [["Départ", 0.45], ["Belvédère", 0.6], ["Tunnel", 0.35], ["Tribunes", 0.45]]:
 			props.add_item_row(row[0], row[1])
 	var scenery := Scenery.new(parent, track)
 	props.add_fork_signs(scenery, RivieraModels.pair("fourche"))
@@ -65,78 +67,99 @@ static func _add_scenery(scenery: Scenery, track: RibbonBuilder) -> void:
 	scenery.around(RivieraModels.model("montagne"), 5, 1000.0, 0.0, Vector2(1.0, 1.6))
 	scenery.around(RivieraModels.model("voilier#large", SAILS[0]), 5, 170.0, 0.0, Vector2(1.2, 1.9), -1.7)
 	scenery.around(RivieraModels.model("voilier#large", SAILS[1]), 4, 210.0, 0.0, Vector2(1.2, 1.9), -1.7)
-	scenery.landform(headland, Vector2(312, 105), 0.95, 88.0, 0.6)
-	scenery.supports(["Pont de pierre", "Pied du phare", "Belvédère", "Virage du campanile", "Parvis du campanile", "Saut de la marina", "Corniche", "Envol", "Clocher"], RivieraModels.model("pile"))
+	scenery.landform(headland, Vector2(412, -236), 1.0, 92.0, 0.6)
+	var bridges: Array[String] = ["Pont de pierre", "Montée du casino", "Clocher"]
+	scenery.supports(bridges + RivieraHeights.VIADUCTS, RivieraModels.model("pile"))
 	RivieraHeights.build(scenery, track)
 	_add_market(scenery, track)
 	scenery.reserve("Tunnel", 14.0)
 	var landmarks := Landmarks.new(scenery.parent(), track, scenery)
 	landmarks.carved = true
 	landmarks.water(Color(0.03, 0.55, 0.68))
-	landmarks.trench("Sous le lac", SEABED, RivieraModels.SANDSTONE, Color(0.86, 0.75, 0.52))
-	landmarks.reef("Sous le lac", SEABED, [SceneryModels.coral(Color(0.98, 0.42, 0.42)), SceneryModels.coral(Color(0.98, 0.72, 0.25)), SceneryModels.coral(Color(0.72, 0.4, 0.9))], 3)
-	landmarks.seabed("Sous le lac", SEABED)
-	landmarks.stone_bridge("Pont de pierre", RivieraModels.SANDSTONE)
+	landmarks.basin(["Cale du port", "Esses", "Esses, sortie", "Cité engloutie", "Remontée"], Color(0.86, 0.75, 0.52))
+	RivieraDepths.build(scenery, track, landmarks)
+	for bridge: String in ["Pont de pierre", "Montée du casino"]:
+		landmarks.stone_bridge(bridge, RivieraModels.SANDSTONE)
 	landmarks.tunnel("Tunnel", track.offroad_color, RivieraModels.SANDSTONE, [bougainvillea, cypress])
-	landmarks.quay(Rect2(13.3, -72.0, 30.0, 146.0), RivieraModels.SANDSTONE.lightened(0.1))
-	for place: Array in [["Départ", 0.6], ["Relance", 0.86], ["Sortie du lac", 0.2]]:
+	landmarks.quay(Rect2(13.3, -118.0, 30.0, 252.0), RivieraModels.SANDSTONE.lightened(0.1))
+	for place: Array in [["Départ", 0.62], ["Réception", 0.7]]:
 		_add_parapets(scenery, landmarks.aqueduct(place[0], place[1], RivieraModels.SANDSTONE))
 
-	for place: float in [0.1, 0.36, 0.62, 0.88]: # Viaduc des citronniers.
-		scenery.gate("Liaison", place, func(_half: float) -> Mesh: return RivieraModels.model("berceau"))
-	_add_broken_jetty(scenery, Interiors.upright(track.at("Tremplin", 1.0)).rotated_local(Vector3.UP, PI), scenery.span_of("Tremplin"))
-	_add_broken_jetty(scenery, Interiors.upright(track.at("Retombée", 0.0)), scenery.span_of("Retombée"))
-	for at: Vector3 in [Vector3(308, -44, 20), Vector3(319, -57, 130), Vector3(311, -72, 70), Vector3(320, -28, 200)]:
+	for place: float in [0.3, 0.45, 0.6, 0.75]: # Allée fleurie entre la Rascasse et le dernier virage.
+		scenery.gate("Tribunes", place, func(_half: float) -> Mesh: return RivieraModels.model("berceau"))
+	_add_broken_jetty(scenery, Interiors.upright(track.at("Réception", 0.0)), scenery.span_of("Réception"))
+	for at: Vector3 in [Vector3(492, -150, 20), Vector3(500, -115, 130), Vector3(488, -102, 70), Vector3(496, -178, 200)]:
 		scenery.single(RivieraModels.model("epave"), Transform3D(Basis(Vector3.UP, deg_to_rad(at.z)), Vector3(at.x, Landmarks.WATER, at.y)))
 
-	_add_stands(scenery, "Départ", -19.0, [0.12, 0.26, 0.4])
+	_add_stands(scenery, "Départ", -19.0, [0.12, 0.4])
+	_add_stands(scenery, "Ligne d'arrivée", -19.0, [0.62])
 	scenery.line(RivieraModels.model("drapeau"), "Départ", 15.0, 18.0, 0.0, 0.5)
 	scenery.along(RivieraModels.model("panneau_citron"), "Départ", -17.0, [0.76])
 	scenery.along(RivieraModels.model("panneau_voile"), "Réception", 17.0, [0.3, 0.75])
 
 	# Village : quais du port, entrée du pont et arrivée. Aucune maison n'a la taille ni la couleur de sa voisine.
 	var turn := 0
-	for street: Array in [["Ligne d'arrivée", 25.0, [0.13, 0.37, 0.62, 0.86]], ["Départ", 26.0, [0.07, 0.185, 0.3]], ["Entrée du pont", 26.0, [0.2]], ["Traverse", 25.0, [0.33, 0.63, 0.95]],
-			["Traverse", -25.0, [0.5, 0.85]], ["Retombée", -26.0, [0.3]], ["Sortie du lac", 27.0, [0.2]], ["Sortie du lac", -26.0, [0.55, 0.7, 0.85]], ["Liaison", 26.0, [0.3]]]:
+	for street: Array in [["Ligne d'arrivée", 26.0, [0.47, 0.58, 0.7, 0.82, 0.93]], ["Départ", 26.0, [0.09, 0.23, 0.36]], ["Boulevard", 26.0, [0.6]], ["Montée du casino", -30.0, [0.06, 0.16, 0.26]],
+			["Montée du casino", 30.0, [0.1, 0.2]], ["Traverse", 25.0, [0.4, 0.8]], ["Traverse", -25.0, [0.5]], ["Virage du port", 28.0, [0.35, 0.7]], ["Tribunes", -26.0, [0.2, 0.42]],
+			["Tribunes", 26.0, [0.75]], ["Sortie du port", -25.0, [0.3]], ["Virage de la Rascasse", -26.0, [0.26, 0.4, 0.76]], ["Dernier virage", -25.0, [0.46, 0.56, 0.88]], ["Virage de la Rascasse", 26.0, [0.5]]]:
 		for place: float in street[2]:
 			var house := RivieraModels.model("maison" if turn % 5 in [1, 3] else "villa", WALLS[turn * 3 % WALLS.size()])
 			scenery.along(house, street[0], street[1], [place], 0.0, false, Variety.house())
 			turn += 1
+	# Ville haute : immeubles posés au pied de la colline, leurs derniers étages au niveau de la route. Bas du côté du port, pour garder la vue.
+	for street: Array in [["Montée du casino", -22.0, [0.34, 0.43, 0.52, 0.61, 0.7, 0.79, 0.88, 0.97], 0.75, 1.55], ["Montée du casino", 22.0, [0.38, 0.5, 0.74], 0.55, 0.95],
+			["Virage de l'opéra", 24.0, [0.3, 0.75], 1.3, 1.4],
+			["Virage de l'opéra", -24.0, [0.45], 1.5, 1.5], ["Place du casino", -24.0, [0.1, 0.32, 0.54, 0.76], 1.5, 1.45], ["Descente des jardins", -23.0, [0.4], 1.4, 1.4],
+			["Ligne d'arrivée", -27.0, [0.08, 0.24, 0.42], 0.55, 0.7], ["Virage de la Rascasse", -36.0, [0.12, 0.5, 0.6, 0.92], 0.42, 0.9], ["Dernier virage", -31.0, [0.2, 0.3, 0.7], 0.85, 0.5],
+			["Sortie du port", -34.0, [0.8], 0.5, 0.5]]:
+		for i: int in street[2].size():
+			turn += 1
+			var height := lerpf(street[3], street[4], float(i) / maxi(street[2].size() - 1, 1))
+			var block := RivieraModels.model("immeuble", WALLS[turn * 3 % WALLS.size()], height * (0.95 + 0.1 * fposmod(turn * 0.618, 1.0)))
+			scenery.along(block, street[0], street[1] * (1.0 + 0.12 * (height - 0.8)), [street[2][i]] as Array[float])
+	for at: Vector3 in [Vector3(127, -48, 0.6), Vector3(150, -64, 0.72), Vector3(176, -68, 0.56), Vector3(200, -72, 0.66), # Quai du port, puis pied de la colline.
+			Vector3(302, -112, 0.6), Vector3(326, -126, 0.75), Vector3(352, -140, 0.62), Vector3(312, -146, 0.85), Vector3(340, -168, 0.95), Vector3(306, -182, 0.8)]:
+		turn += 1
+		var home := RivieraModels.model("immeuble", WALLS[turn * 3 % WALLS.size()], at.z)
+		scenery.landform(home, Vector2(at.x, at.y), 1.0, 8.0, 0.25 * sin(turn * 2.0) + (0.0 if at.x < 250.0 else PI + 0.6))
 	var belfry := RivieraModels.model("campanile", Color.WHITE, 0.27) # Celui du virage, en petit.
-	scenery.along(belfry, "Ligne d'arrivée", 32.0, [0.99])
+	scenery.along(belfry, "Ligne d'arrivée", 33.0, [0.995])
 	scenery.along(belfry, "Traverse", -38.0, [0.3])
 	var table := Variety.of(PI, Vector2(0.88, 1.15), Vector2(0.06, 0.04), Vector2(1.5, 0.4))
-	for place: Array in [["Ligne d'arrivée", [0.25, 0.32, 0.5, 0.74]], ["Traverse", [0.2, 0.48, 0.78]]]:
+	for place: Array in [["Ligne d'arrivée", [0.42, 0.52, 0.64, 0.76, 0.88]], ["Sortie du port", [0.3, 0.8]]]:
 		scenery.along(RivieraModels.model("parasol"), place[0], 19.6, Array(place[1], TYPE_FLOAT, "", null), 0.0, false, table)
 	_add_harbour(scenery)
+	_add_seafront(scenery, track)
 
 	var tree := Variety.tree()
 	var forked := RivieraModels.model("cypres_fourchu")
 	var olive := RivieraModels.model("olivier")
 	var low_wall := RivieraModels.model("muret_bas")
-	for row: Array in [["Relance", -16.0, 0.3, 0.8], ["Traverse", -16.0, 0.0, 1.0], ["Réception", 16.0, 0.05, 0.95], ["Liaison", -16.0, 0.0, 1.0], ["Sortie du lac", -16.0, 0.35, 1.0]]:
+	for row: Array in [["Boulevard", 16.0, 0.4, 1.0], ["Réception", 16.0, 0.05, 0.95], ["Tribunes", 16.0, 0.5, 1.0], ["Tribunes", -16.0, 0.0, 1.0], ["Sortie du port", 16.0, 0.0, 1.0]]:
 		scenery.mixed([wall, low_wall, wall, low_wall, null], row[0], row[1], 6.6, row[2], row[3], Variety.wall())
 	scenery.mixed([cypress, cypress, forked], "Réception", -20.0, 7.0, 0.0, 1.0, tree)
-	scenery.mixed([cypress, forked, null, cypress], "Départ", -30.0, 5.5, 0.68, 1.0, tree)
-	scenery.mixed([cypress, forked, olive, cypress], "Tribunes", -19.0, 7.0, 0.0, 1.0, tree)
-	scenery.mixed([lemon_tree, lemon_tree, olive], "Tribunes", 18.5, 8.0, 0.0, 0.45, tree)
-	scenery.mixed([lemon_tree, olive, lemon_tree], "Relance", 18.5, 9.0, 0.35, 0.75, tree)
-	for section: String in ["Départ", "Liaison", "Traverse", "Réception", "Ligne d'arrivée"]:
+	scenery.mixed([cypress, forked, null, cypress], "Départ", -30.0, 5.5, 0.55, 1.0, tree)
+	scenery.mixed([cypress, forked, olive, cypress], "Tribunes", -19.0, 7.0, 0.55, 1.0, tree)
+	scenery.mixed([lemon_tree, lemon_tree, olive], "Tribunes", 18.5, 8.0, 0.3, 0.7, tree)
+	scenery.mixed([lemon_tree, olive, lemon_tree], "Montée du casino", 24.0, 9.0, 0.3, 0.75, tree)
+	scenery.mixed([lemon_tree, cypress, olive], "Montée du casino", -26.0, 9.0, 0.34, 0.95, tree)
+	for section: String in ["Départ", "Réception", "Tribunes", "Sortie du port", "Ligne d'arrivée"]:
 		for side: float in [-1.0, 1.0]:
-			scenery.line(RivieraModels.model("amarre"), section, side * 12.95, 12.0, 0.04, 0.66, true)
+			scenery.line(RivieraModels.model("amarre"), section, side * 12.95, 18.0, 0.04, 0.66, true)
 	var thing := Variety.thing()
 	var crate := RivieraModels.model("cageot")
-	scenery.along(crate, "Ligne d'arrivée", 15.6, [0.2, 0.225, 0.55, 0.8], 0.0, false, thing)
-	scenery.along(crate, "Traverse", 15.6, [0.3, 0.7], 0.0, false, thing)
+	scenery.along(crate, "Ligne d'arrivée", 15.6, [0.44, 0.455, 0.61, 0.8], 0.0, false, thing)
+	scenery.along(crate, "Sortie du port", 15.6, [0.5], 0.0, false, thing)
 	var pots := RivieraModels.model("pots")
-	scenery.along(pots, "Ligne d'arrivée", 15.4, [0.1, 0.42, 0.45, 0.66, 0.92], 0.0, false, thing)
-	scenery.along(pots, "Traverse", 15.4, [0.1, 0.55, 0.9], 0.0, false, thing)
-	scenery.along(RivieraModels.model("agave"), "Liaison", 16.5, [0.1, 0.4, 0.8], 0.0, false, thing)
-	scenery.along(RivieraModels.model("agave"), "Relance", -17.0, [0.1, 0.2, 0.86, 0.93], 0.0, false, thing)
-	scenery.along(RivieraModels.model("pneus"), "Épingle relevée", -14.5, [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], 2.0)
-	scenery.turn_signs("Premier virage", 1.0)
-	scenery.turn_signs("Esse gauche", -1.0)
-	scenery.turn_signs("Virage du campanile", 1.0)
+	scenery.along(pots, "Ligne d'arrivée", 15.4, [0.41, 0.5, 0.55, 0.73, 0.9], 0.0, false, thing)
+	scenery.along(pots, "Sortie du port", 15.4, [0.1, 0.9], 0.0, false, thing)
+	scenery.along(RivieraModels.model("agave"), "Chicane", -16.5, [0.1, 0.4, 0.8], 0.0, false, thing)
+	scenery.along(RivieraModels.model("agave"), "Chicane, sortie", 17.0, [0.1, 0.3, 0.6, 0.9], 0.0, false, thing)
+	scenery.along(RivieraModels.model("pneus"), "Virage de la Rascasse", -14.5, [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8], 2.0)
+	scenery.turn_signs("Sainte-Fleur", 1.0)
+	scenery.turn_signs("Chicane", -1.0)
+	scenery.turn_signs("Virage du port", -1.0)
+	scenery.turn_signs("Virage de la Rascasse", 1.0)
 	scenery.turn_signs("Dernier virage", 1.0)
 	scenery.shortcut_signs()
 	_add_people(scenery)
@@ -144,17 +167,17 @@ static func _add_scenery(scenery: Scenery, track: RibbonBuilder) -> void:
 
 	scenery.groves(cypress, 16, 6, 20.0)
 	scenery.groves(forked, 10, 5, 18.0)
-	scenery.groves(lemon_tree, 11, 6, 16.0)
+	scenery.groves(lemon_tree, 6, 5, 16.0)
 	scenery.groves(olive, 9, 5, 18.0)
 	scenery.groves(RivieraModels.model("pin"), 16, 5, 18.0)
-	scenery.border(lemon_tree, 44.0, 18.0, 28.0)
+	scenery.border(lemon_tree, 56.0, 18.0, 28.0)
 	scenery.border(olive, 60.0, 18.5, 30.0)
 	scenery.border(cypress, 36.0, 18.0, 34.0)
 	scenery.border(forked, 70.0, 18.0, 32.0)
 	scenery.border(RivieraModels.model("agave"), 34.0, 15.6, 21.0, 190.0)
 	scenery.border(bougainvillea, 14.0, 15.5, 21.0, 220.0)
 	scenery.border(RivieraModels.model("buisson"), 19.0, 15.5, 22.0, 200.0)
-	scenery.border(RivieraModels.model("lavande"), 24.0, 14.9, 20.0, 150.0)
+	scenery.border(RivieraModels.model("lavande"), 36.0, 14.9, 20.0, 150.0)
 	scenery.border(RivieraModels.model("touffe"), 6.0, 14.4, 20.0, 110.0)
 	scenery.border(RivieraModels.model("rocher", Color.WHITE, 0.1), 42.0, 16.5, 26.0, 260.0)
 
@@ -267,7 +290,7 @@ static func _add_harbour(scenery: Scenery) -> void:
 	const PIECE := 12.0
 	var piers: Array[Transform3D] = []
 	var fishers: Array[Transform3D] = []
-	for berth: Vector3 in [Vector3(42, 60, -90), Vector3(42, 110, -90), Vector3(110, 2, 180), Vector3(-38, -60, 90), Vector3(-38, 20, 90)]:
+	for berth: Vector3 in [Vector3(42, 60, -90), Vector3(42, 5, -90), Vector3(42, -70, -90), Vector3(42, 125, -90), Vector3(-38, -60, 90), Vector3(-38, 20, 90)]:
 		var foot := Transform3D(Basis(Vector3.UP, deg_to_rad(berth.z)), Vector3(berth.x, -0.75, berth.y))
 		for i: int in 4:
 			piers.append(foot * Transform3D(Basis.IDENTITY, Vector3(0, 0, -i * PIECE)))
@@ -283,10 +306,38 @@ static func _add_harbour(scenery: Scenery) -> void:
 	scenery.plant(RivieraModels.model("ponton"), piers)
 	scenery.plant(RivieraModels.model("pecheur"), fishers, true, 170.0)
 	var index := 0
-	for mooring: Vector3 in [Vector3(66, 72, 80), Vector3(72, 98, 100), Vector3(96, 26, 10), Vector3(124, 30, -10), Vector3(140, 120, 40), Vector3(100, 150, 160), Vector3(185, 30, 5),
-			Vector3(185, 150, 20), Vector3(-62, -44, 95), Vector3(-70, 2, 80), Vector3(-84, -120, 20), Vector3(-90, 40, 140)]:
+	for mooring: Vector3 in [Vector3(84, 24, 80), Vector3(82, 82, 100), Vector3(92, -30, 10), Vector3(94, 58, -10), Vector3(90, -110, 40), Vector3(90, 150, 160), Vector3(165, -130, 5),
+			Vector3(250, -150, 20), Vector3(250, 10, 95), Vector3(-70, 2, 80), Vector3(-84, -120, 20), Vector3(240, 95, 140), Vector3(420, 0, 60), Vector3(200, -165, 120)]:
 		scenery.single(RivieraModels.model("voilier", SAILS[index % SAILS.size()]), Transform3D(Basis(Vector3.UP, deg_to_rad(mooring.z)) * Basis.from_scale(Vector3.ONE * (1.0 + 0.2 * sin(index * 2.6))), Vector3(mooring.x, -1.7, mooring.y)))
 		index += 1
+
+
+## Bord de l'eau : yachts à quai et au mouillage, feux de la cale, bornes au bout des barrières, glaciers, palmiers et montgolfières de l'envol.
+static func _add_seafront(scenery: Scenery, track: RibbonBuilder) -> void:
+	var index := 0
+	for berth: Vector3 in [Vector3(58, 94, -90), Vector3(58, 32, -90), Vector3(59, -40, -90), Vector3(60, -104, -90), Vector3(32, 165, 0), Vector3(-36, 164, 180), Vector3(212, 128, 25), Vector3(252, -62, 165), Vector3(330, 40, 70)]:
+		var size := 0.95 + 0.12 * sin(index * 2.3)
+		var yacht := RivieraModels.model("yacht", [Color(0.98, 0.97, 0.94), Color(0.12, 0.25, 0.42), Color(0.98, 0.97, 0.94), Color(0.75, 0.16, 0.14), Color(0.2, 0.55, 0.55)][index % 5], size)
+		var place := Transform3D(Basis(Vector3.UP, deg_to_rad(berth.z)), Vector3(berth.x, Landmarks.WATER - 1.5 * size, berth.y))
+		if scenery.fits(yacht, place):
+			scenery.single(yacht, place)
+		index += 1
+	for side: float in [-1.0, 1.0]: # Feux de la cale : la route passe entre les deux.
+		var light := scenery.beside("Cale du port", side * 15.0, 0.02)
+		scenery.landform(RivieraModels.model("phare", Color.WHITE, 0.17), Vector2(light.origin.x, light.origin.z), 1.0, 3.0)
+	var ends: Array[Transform3D] = []
+	for end: Transform3D in track.barrier_ends:
+		if end.basis.y.y > 0.9 and not track.ribbons().any(func(ribbon: RibbonBuilder) -> bool: return ribbon.covers(end.origin, 0.8)) and not ends.any(func(other: Transform3D) -> bool: return other.origin.distance_to(end.origin) < 1.5):
+			ends.append(end)
+	scenery.plant(RivieraModels.model("musoir"), ends, true, 0.0, true)
+	for stand: Array in [["Départ", 18.6, 0.31], ["Ligne d'arrivée", 18.6, 0.34], ["Tribunes", 18.6, 0.12], ["Virage du port", 19.0, 0.55], ["Réception", 18.6, 0.85]]:
+		scenery.along(RivieraModels.model("glacier"), stand[0], stand[1], [stand[2]] as Array[float])
+	var palms: Array[Mesh] = [RivieraModels.model("palmier"), RivieraModels.model("palmier_courbe"), RivieraModels.model("palmier_nain"), RivieraModels.model("palmier")]
+	for row: Array in [["Ligne d'arrivée", 19.5, 0.06, 0.5, 11.0], ["Ligne d'arrivée", -19.5, 0.1, 0.95, 12.0], ["Sortie du port", 19.5, 0.1, 1.0, 11.0], ["Sortie du port", -19.5, 0.1, 1.0, 10.0], ["Virage de la Rascasse", -20.0, 0.0, 1.0, 10.0],
+			["Virage du port", 20.0, 0.0, 0.85, 11.0], ["Dernier virage", -19.0, 0.1, 0.9, 12.0], ["Dernier virage", 19.0, 0.2, 0.8, 11.0]]:
+		scenery.mixed(palms, row[0], row[1], row[4], row[2], row[3], Variety.of(PI, Vector2(0.6, 0.85), Vector2(0.06, 0.06), Vector2(2.0, 0.6)))
+	for sky: Array in [[Vector3(46, 30, 128), 1.7], [Vector3(-52, 38, 92), 2.2], [Vector3(74, 48, 226), 2.6], [Vector3(-70, 26, 205), 1.6], [Vector3(205, 52, 60), 2.8], [Vector3(330, 78, -210), 2.2]]:
+		scenery.hover(RivieraModels.model("ballon"), Transform3D(Basis(Vector3.UP, (sky[0] as Vector3).x).scaled(Vector3.ONE * (sky[1] as float)), sky[0]), 4.0, 13.0 + 5.0 * (sky[1] as float))
 
 
 ## Passant ou passante, de la garde-robe du circuit. `walking` : va et vient le long de -Z.
@@ -297,16 +348,16 @@ static func _person(index: int, walking: bool) -> Mesh:
 ## Promeneurs des quais, groupes qui bavardent, spectateurs à la barrière, linge entre les maisons.
 static func _add_people(scenery: Scenery) -> void:
 	var index := 0
-	for walk: Array in [["Ligne d'arrivée", 17.3, [0.13, 0.4, 0.62, 0.86]], ["Départ", 17.6, [0.06, 0.13, 0.22, 0.3]], ["Entrée du pont", 17.5, [0.4]], ["Traverse", 17.4, [0.25, 0.75]],
-			["Traverse", -18.5, [0.4, 0.8]], ["Retombée", -18.0, [0.25, 0.45]], ["Sortie du lac", -18.6, [0.55, 0.75, 0.9]], ["Sortie du lac", 18.0, [0.2]], ["Liaison", 18.8, [0.3]]]:
+	for walk: Array in [["Ligne d'arrivée", 17.3, [0.45, 0.58, 0.7, 0.86]], ["Départ", 17.6, [0.07, 0.16, 0.27, 0.37]], ["Boulevard", 17.5, [0.7]], ["Sortie du port", 17.4, [0.5]],
+			["Tribunes", -18.0, [0.2, 0.4]], ["Virage du port", 18.6, [0.3, 0.7]], ["Tribunes", 18.0, [0.8]], ["Réception", 18.8, [0.4]], ["Montée du casino", 18.0, [0.05]], ["Ligne d'arrivée", -17.6, [0.5, 0.75]]]:
 		for place: float in walk[2]:
 			index += 1
 			var at := scenery.beside(walk[0], walk[1], place) * Transform3D(Basis(Vector3.UP, PI / 2.0 if index % 2 else -PI / 2.0), Vector3.ZERO)
 			var person := _person(index, true)
 			if [-9.0, 0.0, 9.0].all(func(ahead: float) -> bool: return scenery.fits(person, at.translated_local(Vector3(0, 0, ahead)))): # Libre d'un bout à l'autre.
 				scenery.plant(person, [at.scaled_local(Vector3.ONE * (1.02 + 0.1 * sin(index * 3.0)))] as Array[Transform3D], true, 190.0)
-	for group: Array in [["Départ", 15.6, 0.45, 3], ["Départ", 15.6, 0.52, 2], ["Départ", -15.6, 0.62, 3], ["Ligne d'arrivée", 15.9, 0.35, 2], ["Ligne d'arrivée", -15.8, 0.5, 4], ["Ligne d'arrivée", -15.8, 0.72, 3],
-			["Relance", 15.7, 0.12, 3], ["Tribunes", 15.6, 0.7, 3], ["Réception", -15.7, 0.3, 3], ["Réception", 18.6, 0.6, 2], ["Sortie du lac", 15.7, 0.5, 3], ["Entrée du pont", -15.7, 0.5, 2]]:
+	for group: Array in [["Départ", 15.6, 0.5, 3], ["Départ", 15.6, 0.57, 2], ["Départ", -15.6, 0.5, 3], ["Ligne d'arrivée", 15.9, 0.6, 2], ["Ligne d'arrivée", -15.8, 0.5, 4], ["Ligne d'arrivée", -15.8, 0.72, 3],
+			["Boulevard", 15.7, 0.6, 3], ["Tribunes", 15.6, 0.8, 3], ["Réception", -15.7, 0.5, 3], ["Réception", 18.6, 0.6, 2], ["Sortie du port", 15.7, 0.7, 3], ["Chicane, sortie", -15.7, 0.5, 2]]:
 		var spot := scenery.beside(group[0], group[1], group[2])
 		for i: int in group[3]:
 			index += 1
@@ -314,24 +365,24 @@ static func _add_people(scenery: Scenery) -> void:
 			var person := _person(index, false)
 			if scenery.fits(person, stand, 0.2):
 				scenery.plant(person, [stand.scaled_local(Vector3.ONE * (1.02 + 0.13 * sin(index * 5.0)))] as Array[Transform3D], true, 170.0)
-	for line: Array in [["Ligne d'arrivée", 22.5, [0.25, 0.74]], ["Départ", 23.5, [0.125, 0.245]], ["Traverse", 23.0, [0.48]], ["Sortie du lac", -23.0, [0.625, 0.775]], ["Retombée", -24.0, [0.45]]]:
+	for line: Array in [["Ligne d'arrivée", 23.5, [0.525, 0.64, 0.76, 0.875]], ["Départ", 23.5, [0.16, 0.295]], ["Tribunes", -23.0, [0.31]], ["Montée du casino", -27.0, [0.11, 0.21]]]:
 		scenery.along(RivieraModels.model("linge"), line[0], line[1], Array(line[2], TYPE_FLOAT, "", null), 0.0, false, Variety.of(0.25, Vector2(0.85, 1.1), Vector2(0.05, 0.1), Vector2(0.4, 1.0), 0.0, true))
 
 
 ## Mouettes sur le port et les baies, pigeons des places, dauphins et chats.
 static func _add_animals(scenery: Scenery) -> void:
 	var gulls: Array[Transform3D] = []
-	for sky: Array in [[Vector3(95, 15, 60), 7], [Vector3(75, 11, 120), 5], [Vector3(-75, 13, -70), 6], [Vector3(185, 16, 60), 5], [Vector3(420, 20, 80), 6], [Vector3(330, 14, 10), 4], [Vector3(185, 13, 210), 4]]:
+	for sky: Array in [[Vector3(95, 15, 60), 7], [Vector3(85, 11, -60), 5], [Vector3(-75, 13, -70), 6], [Vector3(272, 16, -10), 5], [Vector3(545, 28, -80), 6], [Vector3(505, 24, -190), 4], [Vector3(250, 13, 170), 4]]:
 		for i: int in sky[1]:
 			var off := Vector3(sin(i * 2.4) * 9.0, i * 1.7, cos(i * 2.4) * 9.0)
 			gulls.append(Transform3D(Basis.from_scale(Vector3.ONE * (1.3 + 0.35 * sin(i * 3.0))), sky[0] + off))
 	scenery.plant(RivieraModels.model("mouette"), gulls, false, 320.0)
 	var pods: Array[Transform3D] = []
-	for sea: Vector3 in [Vector3(-101, 0, -24), Vector3(-98, 0, -28), Vector3(-85, 0, -172), Vector3(120, 0, 88), Vector3(123, 0, 84), Vector3(430, 0, 60), Vector3(433, 0, 63)]:
+	for sea: Vector3 in [Vector3(-101, 0, -24), Vector3(-98, 0, -28), Vector3(84, 0, -45), Vector3(200, 0, 60), Vector3(204, 0, 56), Vector3(520, 0, -96), Vector3(524, 0, -92)]:
 		pods.append(Transform3D(Basis.from_scale(Vector3.ONE * (1.25 + 0.15 * sin(sea.x))), Vector3(sea.x, Landmarks.WATER, sea.z)))
 	scenery.plant(RivieraModels.model("dauphin"), pods, false, 260.0)
 	var flock := 0
-	for square: Array in [["Départ", 16.4, 0.36], ["Départ", -16.4, 0.68], ["Relance", -16.2, 0.5], ["Entrée du pont", -17.5, 0.8], ["Réception", -16.4, 0.7], ["Sortie du lac", 16.6, 0.72], ["Ligne d'arrivée", -16.6, 0.3], ["Ligne d'arrivée", 16.5, 0.74]]:
+	for square: Array in [["Départ", 16.4, 0.42], ["Départ", -16.4, 0.4], ["Boulevard", 16.2, 0.5], ["Chicane", -17.5, 0.8], ["Réception", -16.4, 0.7], ["Sortie du port", 16.6, 0.3], ["Ligne d'arrivée", -16.6, 0.6], ["Ligne d'arrivée", 16.5, 0.67]]:
 		flock += 1
 		var birds: Array[Transform3D] = []
 		var middle := scenery.beside(square[0], square[1], square[2])
@@ -341,9 +392,9 @@ static func _add_animals(scenery: Scenery) -> void:
 			if scenery.fits(RivieraModels.model("pigeon"), bird, 0.3):
 				birds.append(bird.scaled_local(Vector3.ONE * (1.25 + 0.2 * sin(i * 7.0))))
 		Flock.settle(scenery, birds)
-	scenery.along(RivieraModels.model("chat"), "Ligne d'arrivée", 14.9, [0.28, 0.69], 0.0, false, Variety.of(0.9, Vector2(1.2, 1.5)))
-	scenery.along(RivieraModels.model("chat"), "Traverse", 14.9, [0.6], 0.0, false, Variety.of(0.9, Vector2(1.2, 1.5)))
-	scenery.along(RivieraModels.model("chat"), "Sortie du lac", -14.9, [0.62], 0.0, false, Variety.of(0.9, Vector2(1.2, 1.5)))
+	scenery.along(RivieraModels.model("chat"), "Ligne d'arrivée", 14.9, [0.46, 0.78], 0.0, false, Variety.of(0.9, Vector2(1.2, 1.5)))
+	scenery.along(RivieraModels.model("chat"), "Virage du port", 15.2, [0.5], 0.0, false, Variety.of(0.9, Vector2(1.2, 1.5)))
+	scenery.along(RivieraModels.model("chat"), "Tribunes", -14.9, [0.35], 0.0, false, Variety.of(0.9, Vector2(1.2, 1.5)))
 
 
 static func lay_out() -> RibbonBuilder:
@@ -368,61 +419,75 @@ static func lay_out() -> RibbonBuilder:
 	ramp.shoulder = 0.0
 	ramp.trick = true
 
+	var ancient := elevated.duplicate_style() # Voie antique, au fond du port.
+	ancient.color = Color(0.5, 0.45, 0.36)
+
 	var track := RibbonBuilder.new(Vector3.ZERO)
+	track.seamless = true
 	track.stone_walls = true
 	track.offroad_color = Color(0.38, 0.52, 0.17)
 	track.patch_color = Color(0.66, 0.64, 0.3)
-	track.straight("Départ", road, 200.0)
-	track.turn("Premier virage", road, 90.0, 50.0)
-	track.straight("Relance", road, 150.0)
-	track.turn("Épingle relevée", road, 180.0, 35.0, 14.0)
-	track.straight("Descente courte", road, 15.0)
-	track.straight("Tunnel", elevated, 75.0)
-	track.straight("Sortie du tunnel", road, 10.0)
-	track.turn("Esse gauche", road, -90.0, 35.0)
-	track.straight("Liaison", road, 50.0)
-	track.turn("Esse gauche 2", road, -90.0, 45.0)
-	track.straight("Entrée du pont", road, 30.0)
-	track.straight("Pont de pierre", elevated, 90.0, 0.0, 0.0, 5.0, 1)
-	track.straight("Traverse", elevated, 55.0) # Halle du marché : sol dallé jusqu'à la barrière.
-	track.leap("Tremplin", ramp, 30.0, 4.0, 14.0)
-	track.straight("Retombée", road, 68.0)
-	# Côte est, tout en hauteur : deux tours autour du phare, l'aqueduc par-dessous, le campanile, puis la descente vers la marina.
+	# Du départ à la place du casino : virage serré au pied de la colline, puis la montée.
 	var spiral := antigrav.duplicate_style()
 	spiral.width = 14.0
-	track.straight("Pied du phare", spiral, 66.0, 8.0, 45.0)
-	track.helix("Spirale du phare", spiral, 810.0, 26.0, 42.0, 60.0)
+	track.straight("Départ", road, 170.0)
+	track.turn("Sainte-Fleur", road, 90.0, 45.0)
+	track.straight("Boulevard", road, 60.0)
+	track.turn("Montée du casino", elevated, -25.0, 550.0, 0.0, 46.0)
+	track.turn("Virage de l'opéra", elevated, -75.0, 45.0, 12.0)
+	track.turn("Place du casino", elevated, 110.0, 42.0, 10.0)
+	track.straight("Descente des jardins", elevated, 30.0)
+	track.leap("La bosse", ramp, 24.0, 2.4, 14.0, 1.0)
+	track.straight("Belvédère", elevated, 52.0)
+	track.turn("Mirabelle", elevated, 80.0, 42.0, 14.0)
+	track.straight("Parvis du campanile", elevated, 40.0)
+	# Au plafond sous l'aqueduc, puis l'épingle : près de deux tours autour du phare, en descendant.
 	track.straight("Vers l'aqueduc", spiral, 45.0, 2.0, 180.0)
-	track.straight("Aqueduc des citronniers", spiral, 60.0, 0.0, 180.0)
+	track.straight("Aqueduc des citronniers", spiral, 44.0, 0.0, 180.0)
 	track.straight("Sortie de l'aqueduc", spiral, 50.0, 0.0, 360.0)
-	track.straight("Belvédère", elevated, 65.0)
-	track.turn("Virage du campanile", elevated, 90.0, 45.0, 16.0, -14.0)
-	track.straight("Parvis du campanile", elevated, 16.0)
-	track.leap("Saut de la marina", ramp, 30.0, 3.0, 34.0, 21.0)
-	track.straight("Corniche", elevated, 45.0, -14.0)
-	track.straight("Envol", ramp, 20.0, 1.0)
-	track.gap(9.0, 4.0)
-	track.straight("Réception", road, 50.0)
-	track.straight("Sous le lac", elevated, 110.0, 0.0, 0.0, -7.0, 1)
-	track.straight("Sortie du lac", road, 88.0)
-	track.turn("Dernier virage", road, 90.0, 60.0)
-	track.straight("Tribunes", road, 55.0)
+	track.helix("Épingle du phare", spiral, -645.0, 26.0, -28.0, -60.0)
+	track.straight("Corniche", spiral, 40.0, 0.0, 360.0)
+	track.leap("Saut de la marina", ramp, 30.0, 3.0, 34.0, 19.0)
+	track.straight("Réception", road, 60.0)
+	track.straight("Tunnel", elevated, 75.0)
+	track.straight("Sortie du tunnel", road, 10.0)
+	# Le port : chicane, pont, halle du marché, Tabac, plongée par la cale à bateaux jusqu'à la cité engloutie, Rascasse.
+	track.turn("Chicane", road, -40.0, 40.0)
+	track.turn("Chicane, sortie", road, 40.0, 40.0)
+	track.straight("Pont de pierre", elevated, 90.0, 0.0, 0.0, 5.0, 1)
+	track.straight("Traverse", elevated, 55.0) # Halle du marché : sol dallé jusqu'à la barrière.
+	track.turn("Virage du port", road, -75.0, 45.0)
+	track.straight("Cale du port", elevated, 46.0, -9.0)
+	track.turn("Esses", ancient, -35.0, 40.0, 0.0, -2.0)
+	track.turn("Esses, sortie", ancient, 35.0, 40.0)
+	track.straight("Cité engloutie", ancient, 44.0)
+	track.straight("Remontée", ancient, 60.0, 11.0)
+	track.straight("Sortie du port", road, 46.0)
+	track.turn("Virage de la Rascasse", road, 90.0, 50.0)
+	track.straight("Tribunes", road, 62.4)
+	# Final en l'air : la route monte, passe la boucle sur son viaduc et s'élance en deltaplane au-dessus du bras du port.
+	track.turn("Dernier virage", elevated, 90.0, 45.0, 8.0, 7.0)
 	track.straight("Avant la boucle", antigrav, 25.0)
 	track.vertical_loop("Boucle", antigrav, 15.0, 18.0)
-	track.straight("Après la boucle", antigrav, 30.0)
+	track.straight("Après la boucle", antigrav, 28.0)
+	track.leap("Envol", ramp, 26.0, 2.4, 60.0, 7.0)
 	track.close_to_start("Ligne d'arrivée", road, 45.0)
-	track.add_shortcut("Départ", 0.72, "Relance", 0.24, 1.0, 25.0, 0.76)
-	track.add_shortcut("Sortie du lac", 0.415, "Tribunes", 0.86, 1.0, 25.0, 0.74)
-	track.dig("Sous le lac", SEABED)
-	# Bras de mer, port entre la ligne droite et le pont, baie à gauche du départ.
+	track.add_shortcut("Départ", 0.68, "Boulevard", 0.6, 1.0, 25.0, 0.68)
+	track.add_shortcut("Sortie du port", 0.04, "Tribunes", 0.7, 1.0, 25.0, 0.76)
+	var dive := track.at("Cité engloutie", 0.0).origin
+	track.basin = Rect2(dive.x - 47.0, 31.0, 96.0, track.at("Sortie du port", 0.0).origin.z - 33.0)
 	var bay := RivieraHeights.beacon(track)
-	track.lakes = [Rect2(bay.x - 44.0, bay.z - 46.0, 92.0, 200.0), # Baie du phare et de l'aqueduc.
-			Rect2(167.0, -112.0, 36.0, 432.0), Rect2(42.0, 0.0, 145.0, 198.0), Rect2(-122.0, -210.0, 84.0, 280.0),
-			Rect2(302.0, -190.0, 25.0, 205.0)] # Chenal du port, sous le tremplin.
+	track.lakes = [Rect2(42.0, -150.0, 60.0, 350.0), Rect2(90.0, -190.0, 110.0, 110.0), Rect2(185.0, -205.0, 96.0, 106.0), # Le port,
+			Rect2(222.0, -115.0, 58.0, 150.0), # sa passe, sous le pont,
+			Rect2(168.0, 20.0, 522.0, 90.0), Rect2(168.0, 98.0, 482.0, 100.0), Rect2(168.0, 186.0, 402.0, 74.0), # le large, en gradins pour rester en deçà de la plage,
+			Rect2(270.0, -25.0, 430.0, 60.0), Rect2(358.0, -65.0, 342.0, 60.0), Rect2(448.0, -95.0, 252.0, 50.0),
+			Rect2(483.0, -260.0, 45.0, 220.0), Rect2(514.0, bay.z - 150.0, 136.0, 130.0), Rect2(514.0, bay.z - 32.0, 176.0, 172.0), # sous le grand saut et autour du phare.
+			Rect2(-122.0, -210.0, 84.0, 280.0), # Baie à gauche du départ,
+			INLET, track.basin] # bras du port sous l'envol, bassin de la cité engloutie.
 	var side := elevated.duplicate_style() # Autre route, sur pilotis, par l'étage du palais. Au-dehors du virage : le raccourci coupe par l'intérieur.
 	side.width = 10.0
-	track.add_fork("Toits du village", ["Sortie du lac", 0.12, -1.0], ["Tribunes", 0.97, -1.0], [["Dernier virage", 0.1, -24.0, 7.0], ["Dernier virage", 0.75, -24.0, 8.0]], side)
+	track.add_fork("Toits du village", ["Départ", 0.5, -1.0], ["Boulevard", 0.72, -1.0], [["Sainte-Fleur", 0.1, -24.0, 6.6], ["Sainte-Fleur", 0.68, -24.0, 5.6]], side)
 	var belfry := spiral.duplicate_style() # À travers le campanile, sur la paroi.
 	belfry.width = 9.0
-	track.add_fork("Clocher", ["Belvédère", 0.08, 1.0], ["Saut de la marina", 0.1, 1.0], [["Virage du campanile", 0.0, 17.0, -3.0, 60.0]], belfry)
+	track.add_fork("Clocher", ["Belvédère", 0.08, 1.0], ["Parvis du campanile", 0.57, 1.0], [["Mirabelle", 0.38, 18.0, -3.0, 60.0]], belfry, [], 20)
 	return track

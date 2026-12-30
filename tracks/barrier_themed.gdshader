@@ -144,6 +144,21 @@ void fragment() {
 		color = mix(base_color, light_color, mark);
 		color = mix(color, accent_color, step(top * 0.92, y));
 		rough = 0.45;
+	} else if (kind == 9) { // Moucharabieh lumineux entre deux lisses d'or.
+		float band_ = smoothstep(top * 0.24, top * 0.24 + soft, y) * (1.0 - smoothstep(top * 0.8 - soft, top * 0.8, y));
+		vec2 at = vec2(x, y - top * 0.52) / 0.62;
+		vec2 slant = vec2(at.x + at.y, at.x - at.y);
+		vec2 cell = abs(fract(slant) - 0.5);
+		float lace = smoothstep(0.38, 0.44, max(cell.x, cell.y));
+		lace = max(lace, 1.0 - smoothstep(0.03, 0.08, abs(length(fract(slant) - 0.5) - 0.2)));
+		lace = mix(lace, 0.45, far);
+		float flow = 0.8 + 0.2 * sin(x * 0.5 - TIME * 2.4);
+		float inside = band_ * step(face, 0.5);
+		color = mix(base_color * (0.85 + 0.25 * texture(noise, vec2(x, y) / 2.0).r), mix(light_color * 0.55, accent_color, lace), inside);
+		glow = light_color * inside * mix(1.0, 0.3, lace) * flow * 1.15;
+		if (face > 1.5) glow = light_color * band_ * mix(1.0, 0.3, lace) * 0.8;
+		metal = 0.5 * (1.0 - inside);
+		rough = mix(0.38, 0.3, inside);
 	}
 	color *= mix(0.55, 1.0, smoothstep(-0.2, 0.3, y)); // Ombre de contact au pied.
 	ALBEDO = color;

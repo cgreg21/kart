@@ -10,8 +10,8 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, quatorze circuits décorés aux ambiances distinctes, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix en quatre coupes, six karts. Karts aux carrosseries galbées, pilotes animés, premier kart, pilote au visage animé et roues sculptés dans Blender d'après planches (K-01 et Niko), premier circuit refait (côte méditerranéenne), herbe en relief, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
-| 10 | Assets définitifs | Commencé : K-01 et Niko, K-03 Volt et Zap (modèles allégés). Reste : retopologie du K-01 et de Niko, les quatre autres karts et leurs pilotes |
+| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, quatorze circuits décorés aux ambiances distinctes, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix en quatre coupes, six karts. Karts aux carrosseries galbées, pilotes animés, premier kart, pilote au visage animé et roues sculptés dans Blender d'après planches (K-01 et Niko), premier circuit refait (côte méditerranéenne), Oasis refaite d'après sa fiche (AG02), herbe en relief, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
+| 10 | Assets définitifs | Commencé : K-01 et Niko ; Flèche, K-03 Volt et Rafale avec leurs pilotes, Pico le secouriste et son treuil (modèles déposés, retopologisés). Reste : retopologie du K-01 et de Niko, Mastoc et Dune et leurs pilotes |
 | 11 | Menus et interface | HUD de course, menu principal, choix du kart, de la difficulté, du circuit et de la coupe, options, graphismes avancés, pause. Reste : touches configurables |
 | 12 | Multijoueur et optimisation | Multijoueur local de 2 à 4 joueurs et première passe d'optimisation faits. Reste : essai avec plusieurs vraies manettes ; pas de jeu en ligne |
 
@@ -106,11 +106,12 @@ Mesures de `tests/test_shortcuts.gd`, pilotage automatique, même tronçon par l
 
 | Raccourci | Route | Chemin | Route + Turbine | Chemin + Turbine |
 |---|---|---|---|---|
-| Riviera, premier virage | 10,51 s | 10,62 s | 9,93 s | 9,65 s |
-| Riviera, dernier virage | 10,88 s | 11,23 s | 10,31 s | 9,99 s |
+| Riviera, Sainte-Fleur | 10,07 s | 10,18 s | 9,49 s | 8,95 s |
+| Riviera, virage de la Rascasse | 10,29 s | 10,36 s | 9,69 s | 9,40 s |
 | Lagune, grande courbe | 10,10 s | 10,19 s | 9,52 s | 8,74 s |
 | Lagune, dernier virage | 9,43 s | 9,45 s | 8,85 s | 8,57 s |
-| Oasis du soleil, virage du fort | 11,15 s | 11,16 s | 10,57 s | 10,36 s |
+
+Autre route de l'Oasis du soleil, « Mirage des palmes » (`tests/test_forks.gd`) : 8,52 s par la paroi contre 8,81 s par la route.
 
 ## Limites connues
 

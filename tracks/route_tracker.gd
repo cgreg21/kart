@@ -12,6 +12,9 @@ const LOST := 9.0
 ## Élan (échantillons) nécessaire avant un vide, et recul derrière son autre bord.
 const RUN_UP := 24
 const LANDING := 3
+## Recul après une chute, et piste d'élan laissée avant un vide (échantillons).
+const STEP_BACK := 8
+const RUNWAY := 40
 
 var builder: RibbonBuilder
 var index: int = 0
@@ -25,6 +28,11 @@ var route: RibbonBuilder.Cut
 var route_index: int = 0
 
 var _furthest: int = 0
+## Dernier point roulé sur la route, et vide d'où l'on vient de tomber.
+var _safe_route: RibbonBuilder.Cut
+var _safe_index: int = 0
+var _failed_route: RibbonBuilder.Cut
+var _failed_gap: int = -1
 var _detours: Array[RibbonBuilder.Cut] = []
 ## Pas restants avant la prochaine recherche large.
 var _until_wide: int = 0
@@ -105,21 +113,71 @@ func step(delta: float, position: Vector3) -> void:
 		_furthest = maxi(_furthest, best_index)
 
 
-## Point de la route, principale ou non, où remettre le kart.
-## Juste avant un vide, on repart de l'autre côté : l'élan manquerait et l'on y retomberait sans fin.
-func place() -> Transform3D:
-	var on_route := route != null and route.paved
-	var samples := route.path.samples if on_route else builder.samples
-	var here := route_index if on_route else index
-	for i: int in range(here, mini(here + RUN_UP, samples.size() - 1)):
-		if samples[i].origin.distance_to(samples[i + 1].origin) > RibbonBuilder.STEP * 2.0:
-			return samples[mini(i + 1 + LANDING, samples.size() - 1)]
+## Le kart roule sur la route : c'est d'ici, un peu en arrière, qu'il repartira s'il en tombe.
+func mark_safe() -> void:
+	_safe_route = route if route and route.paved else null
+	_safe_index = route_index if _safe_route else index
+	if _failed_gap >= 0 and (_safe_route != _failed_route or _safe_index > _failed_gap + LANDING + 1):
+		_failed_gap = -1 # Vide franchi.
+
+
+## Recule jusqu'au point où remettre le kart, un peu avant l'endroit où il a quitté la route, et rend ce point.
+## Avant un vide, il garde de quoi reprendre son élan ; s'il est déjà retombé au même vide, il repart de l'autre côté.
+func step_back() -> Transform3D:
+	var samples := _safe_route.path.samples if _safe_route else builder.samples
+	var here := maxi(_safe_index - STEP_BACK, 0)
+	var gap := _gap_after(samples, here)
+	if gap >= 0:
+		if _safe_index > gap or _failed_gap == gap and _failed_route == _safe_route: # Déjà passé, ou deuxième échec.
+			here = mini(gap + 1 + LANDING, samples.size() - 1)
+		else:
+			here = maxi(gap - RUNWAY, 0)
+			for i: int in range(gap - 1, here, -1): # Pas avant le vide précédent.
+				if _is_gap(samples, i):
+					here = mini(i + 1 + LANDING, gap)
+					break
+			_failed_gap = gap
+			_failed_route = _safe_route
+	route = _safe_route
+	route_index = here if route else 0
+	index = route.main_index(here) % builder.samples.size() if route else here
+	_until_wide = 0
 	return samples[here]
+
+
+## Dernier échantillon avant un vide trop proche de `from` pour prendre de l'élan ; -1 sans vide.
+func _gap_after(samples: Array[Transform3D], from: int) -> int:
+	for i: int in range(from, mini(from + RUN_UP, samples.size() - 1)):
+		if _is_gap(samples, i):
+			return i
+	return -1
+
+
+func _is_gap(samples: Array[Transform3D], at: int) -> bool:
+	return samples[at].origin.distance_to(samples[at + 1].origin) > RibbonBuilder.STEP * 2.0
+
+
+## Point le plus proche du chemin suivi, principal ou non.
+func nearest() -> Transform3D:
+	return route.path.samples[route_index] if route else builder.samples[index]
+
+
+## Hauteur la plus basse de la route, ici et juste après : au-dessus d'un vide, compte aussi l'autre bord.
+func lowest_near() -> float:
+	var samples := route.path.samples if route else builder.samples
+	var here := route_index if route else index
+	var lowest := samples[here].origin.y
+	for i: int in range(here + 1, here + 1 + LANDING):
+		lowest = minf(lowest, samples[mini(i, samples.size() - 1) if route else i % samples.size()].origin.y)
+	return lowest
 
 
 func jump_to(sample_index: int) -> void:
 	route = null
 	index = sample_index
+	_safe_route = null
+	_safe_index = sample_index
+	_failed_gap = -1
 	_until_wide = 0
 	_furthest = sample_index
 	lap_time = 0.0

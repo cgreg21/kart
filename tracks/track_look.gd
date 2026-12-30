@@ -4,9 +4,9 @@ extends RefCounted
 ## d'origine (daylight.tscn) ; un circuit à thème met `themed` à vrai et ne change que ce qui le distingue.
 
 ## Même ordre que `kind` dans road.gdshader.
-enum Road { ASPHALT, STONES, PLANKS, PLATES, ICE }
+enum Road { ASPHALT, STONES, PLANKS, PLATES, ICE, LAPIS }
 ## Même ordre que `kind` dans barrier_themed.gdshader ; BLOCKS garde barrier.gdshader.
-enum Barrier { BLOCKS, LIGHT_PANELS, LOGS, BALUSTRADE, MESH, CHEVRONS, ROPE, WINGS, WAVES }
+enum Barrier { BLOCKS, LIGHT_PANELS, LOGS, BALUSTRADE, MESH, CHEVRONS, ROPE, WINGS, WAVES, LATTICE }
 enum Weather { NONE, SNOW, PETALS, EMBERS, BUBBLES, SPORES, FIREFLIES }
 
 ## Écart entre deux poteaux (m), commun aux barrières et à Scenery.posts().
@@ -36,6 +36,8 @@ var barrier_accent := Color(0.88, 0.16, 0.14)
 var barrier_light := Color(1.0, 0.65, 0.1)
 ## Au-delà de 1, la variante la plus éclairée de la barrière.
 var barrier_glow: float = 1.0
+## La même barrière sur les parties antigravité, au lieu des blocs bleus.
+var barrier_everywhere: bool = false
 
 ## Dalles jointes au lieu d'un sol nu (hors herbe).
 var paved_ground: bool = false

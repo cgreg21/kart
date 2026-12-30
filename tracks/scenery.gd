@@ -24,6 +24,8 @@ var _rooms: Array[RoomSpace] = []
 ## Flèches propres au circuit : [virage à gauche, à droite] et [raccourci à gauche, à droite] ; vides, celles de SceneryModels.
 var turn_arrows: Array[Mesh] = []
 var shortcut_arrows: Array[Mesh] = []
+## Altitude du sol en un point (x, z), sur un circuit qui a du relief ; vide : sol plat à GROUND.
+var relief: Callable
 ## Pose des modèles construits dans Blender, partagée par tout le circuit.
 var _sculpt: DecorSculpt
 
@@ -59,6 +61,11 @@ func _init(parent: Node3D, builder: RibbonBuilder) -> void:
 		_bounds = _bounds.expand(point)
 	for shortcut: RibbonBuilder.Cut in builder.detours():
 		_occupy(shortcut.path.samples)
+
+
+## Altitude du sol à l'aplomb d'un point.
+func ground(at: Vector2) -> float:
+	return relief.call(at) if relief.is_valid() else GROUND
 
 
 func parent() -> Node3D:
@@ -146,7 +153,7 @@ func heart(section: String) -> Vector3:
 	var a := points[1] - points[0]
 	var b := points[2] - points[0]
 	var center := points[0] + Vector2(b.y * a.length_squared() - a.y * b.length_squared(), a.x * b.length_squared() - b.x * a.length_squared()) / (2.0 * a.cross(b))
-	return Vector3(center.x, GROUND, center.y)
+	return Vector3(center.x, ground(center), center.y)
 
 
 ## Grande pièce qui fait l'identité d'une portion, posée exactement là, même sous ou autour de la route. Les tests vérifient
@@ -514,6 +521,46 @@ func fascia(color: Color, depth: float, finish: PartMesh.Finish = PartMesh.Finis
 	_add_flat(tool.commit(), _material, Vector3.ZERO)
 
 
+## Épaisseur de la route en l'air : flancs, liseré et dessous, dos des parois et des plafonds compris. `depths` : route ordinaire, antigravité (m).
+func casing(color: Color, band: Color, depths: Vector2, finish: PartMesh.Finish = PartMesh.Finish.MATTE, band_finish: PartMesh.Finish = PartMesh.Finish.METAL) -> void:
+	for ribbon: RibbonBuilder in _builder.ribbons():
+		for segment: RibbonBuilder.Segment in ribbon.segments:
+			if segment.style.shoulder > 0.0 or segment.style.width <= 0.0 or segment.name.is_empty():
+				continue
+			var depth := depths.y if segment.style.antigravity else depths.x
+			var edge := segment.style.width / 2.0 + RibbonBuilder.WALL_DEPTH + 0.05
+			# Bandes du profil : [de, à, normale, couleur, matière], côté droit puis dessous.
+			var strips: Array[Array] = [[Vector2(edge, -0.08), Vector2(edge + 0.12, -0.2), Vector2(1, 0.3), band, band_finish], [Vector2(edge + 0.12, -0.2), Vector2(edge + 0.12, -0.55), Vector2(1, 0), band, band_finish],
+					[Vector2(edge, -0.55), Vector2(edge - 0.5, -depth), Vector2(1, -0.25), color, finish], [Vector2(edge - 0.5, -depth), Vector2(-edge + 0.5, -depth), Vector2(0, -1), color.darkened(0.12), finish]]
+			for i: int in 3:
+				strips.append([strips[i][0] * Vector2(-1, 1), strips[i][1] * Vector2(-1, 1), strips[i][2] * Vector2(-1, 1), strips[i][3], strips[i][4]])
+			var tool := SurfaceTool.new()
+			tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+			for i: int in range(segment.first, segment.last, 2):
+				var ends: Array[Transform3D] = [ribbon.samples[i], ribbon.samples[mini(i + 2, segment.last)]]
+				for strip: Array in strips:
+					var a: Vector2 = strip[0]
+					var b: Vector2 = strip[1]
+					var out: Vector2 = strip[2].normalized()
+					var corners: Array[Vector3] = [ends[0] * Vector3(a.x, a.y, 0), ends[0] * Vector3(b.x, b.y, 0), ends[1] * Vector3(b.x, b.y, 0), ends[1] * Vector3(a.x, a.y, 0)]
+					var seen := (corners[1] - corners[0]).cross(corners[2] - corners[0]).dot(ends[0].basis * Vector3(out.x, out.y, 0)) < 0.0
+					for k: int in ([0, 1, 2, 0, 2, 3] if seen else [0, 2, 1, 0, 3, 2]):
+						tool.set_color(strip[3])
+						tool.set_uv(Vector2((strip[4] + 0.5) / PartMesh.Finish.size(), 0))
+						tool.set_normal(ends[0 if k < 2 else 1].basis * Vector3(out.x, out.y, 0))
+						tool.add_vertex(corners[k])
+			for end: int in [segment.first, segment.last]: # Bouts, visibles au bord d'un saut.
+				var sample := ribbon.samples[end]
+				var out := 1.0 if end == segment.first else -1.0
+				var corners: Array[Vector3] = [sample * Vector3(-edge, -0.08, 0), sample * Vector3(edge, -0.08, 0), sample * Vector3(edge - 0.5, -depth, 0), sample * Vector3(-edge + 0.5, -depth, 0)]
+				for k: int in ([0, 1, 2, 0, 2, 3] if out > 0.0 else [0, 2, 1, 0, 3, 2]):
+					tool.set_color(color)
+					tool.set_uv(Vector2((finish + 0.5) / PartMesh.Finish.size(), 0))
+					tool.set_normal(sample.basis.z * out)
+					tool.add_vertex(corners[k])
+			_add_flat(tool.commit(), _material, Vector3.ZERO).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
 ## Paroi ou tube continu le long d'une section. `profile` : points (écart à l'axe, hauteur) ; UV : (tour, mètres).
 func sweep(section: String, profile: PackedVector2Array, material: Material, from: float = 0.0, to: float = 1.0) -> void:
 	var tool := SurfaceTool.new()
@@ -777,7 +824,9 @@ func supports(bridges: Array[String] = [], pylon: Mesh = SceneryModels.pylon()) 
 			if ribbon.segments.any(func(segment: RibbonBuilder.Segment) -> bool: return segment.first <= i and segment.last >= i and segment.name in bridges):
 				continue
 			var at := Vector2(sample.origin.x, sample.origin.z)
-			var foot := -3.5 if _builder.lakes.any(func(lake: Rect2) -> bool: return lake.has_point(at)) else GROUND
+			var foot := -3.5 if _builder.lakes.any(func(lake: Rect2) -> bool: return lake.has_point(at)) else ground(at)
+			if _under(sample, pylon) - foot < 1.5:
+				continue
 			places.append(Transform3D(Basis(Vector3.UP, sample.basis.get_euler().y) * Basis.from_scale(Vector3(1, _under(sample, pylon) - foot, 1)), Vector3(at.x, foot, at.y)))
 	if DecorSculpt.is_model(pylon): # Tronçons entiers empilés, à peine étirés.
 		var high := pylon.get_aabb().size.y
@@ -1015,7 +1064,7 @@ func shortcut_signs() -> void:
 		for i: int in range(path.size() / 4, path.size() * 2 / 3): # Là où le coin est assez large pour elle.
 			var on_road := _builder.samples[shortcut.main_index(i)] * Vector3(shortcut.side * 13.0, 0, 0)
 			var origin := path[i].origin.lerp(on_road, 0.5)
-			origin.y = GROUND
+			origin.y = ground(Vector2(origin.x, origin.z))
 			if fits(sign, Transform3D(facing, origin), 0.4):
 				plant(sign, [Transform3D(facing, origin)] as Array[Transform3D])
 				break
@@ -1025,7 +1074,7 @@ func _facing(section: String, side: float, place: float) -> Transform3D:
 	var sample := _builder.at(section, place)
 	var right := Vector3(sample.basis.x.x, 0, sample.basis.x.z).normalized()
 	var origin := sample.origin + right * side
-	origin.y = GROUND
+	origin.y = ground(Vector2(origin.x, origin.z))
 	return Transform3D(Basis.looking_at(-right * signf(side)), origin)
 
 
@@ -1048,7 +1097,7 @@ func _is_free(at: Vector2, clearance: float) -> bool:
 
 
 func _standing(at: Vector2, yaw: float, size: float) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), Vector3(at.x, GROUND, at.y))
+	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), Vector3(at.x, ground(at), at.y))
 
 
 ## Un peu plus haut ou plus trapu que son voisin.

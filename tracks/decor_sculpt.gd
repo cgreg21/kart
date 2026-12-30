@@ -7,14 +7,20 @@ const FOLDER := "res://assets/decor/"
 ## Les modèles sont construits au vingtième, sauf ceux-ci (maconnerie.SCALE).
 const SCALE := 20.0
 const SCALES: Dictionary[String, float] = {"guirlande": 4.0, "promontoire": 60.0, "montagne": 250.0, "mouette": 4.0, "pigeon": 2.0, "chat": 2.0, "dauphin": 8.0, "pecheur": 8.0,
-		"algue": 8.0, "posidonie": 4.0, "algue_rouge": 4.0, "coquillages": 4.0, "benitier": 6.0, "etoile_mer": 3.0, "crabe": 3.0, "banc": 8.0, "tortue": 6.0}
+		"algue": 8.0, "posidonie": 4.0, "algue_rouge": 4.0, "coquillages": 4.0, "benitier": 6.0, "etoile_mer": 3.0, "crabe": 3.0, "banc": 8.0, "tortue": 6.0,
+		"cadran": 60.0, "fut_cadran": 40.0, "anneau": 40.0, "balance": 40.0, "colosse": 30.0, "rempart": 40.0, "porte": 30.0, "arche_gres": 40.0, "lotus": 6.0,
+		"minaret": 30.0, "palais": 30.0, "colonne": 40.0, "colonne_brisee": 40.0, "palmier": 40.0, "palmier_courbe": 40.0, "palmier_nain": 40.0, "roseaux": 40.0,
+		"tente": 6.0, "chameau": 6.0, "ballon": 6.0,
+		"portique": 40.0, "temple": 40.0, "triton": 30.0, "amphores": 10.0, "ancre": 15.0, "coffre": 6.0, "sous_marin": 12.0, "meduse": 6.0, "yacht": 30.0,
+		"glacier": 15.0, "musoir": 6.0}
 ## Feuillages : lames visibles des deux côtés, et balancement au vent (m par unité² de hauteur).
 const LEAVES: Dictionary[String, float] = {"guirlande": 0.05, "cypres": 0.03, "citronnier": 0.05, "pin": 0.03, "bougainvillier": 0.3, "lavande": 0.6,
 		"buisson": 0.3, "touffe": 0.9, "rangee": 0.0, "drapeau": 0.0,
 		"cypres_fourchu": 0.03, "olivier": 0.05, "muret_bas": 0.0,
-		"algue": 0.0, "posidonie": 0.0, "algue_rouge": 0.0}
+		"algue": 0.0, "posidonie": 0.0, "algue_rouge": 0.0,
+		"palmier": 0.05, "palmier_courbe": 0.05, "palmier_nain": 0.2, "roseaux": 0.7}
 ## Mouvements calculés par la carte graphique (sculpt_motion.gdshaderinc).
-enum Motion {NONE, AFLOAT, SAILING, SOARING, CROWD, HANGING, FLAG, LAUNDRY, WALKING, STANDING, LEAPING, PIGEON, RESTING, SWAYING, GAPING, SCUTTLING, SHOALING, SWIMMING, SETTLED}
+enum Motion {NONE, AFLOAT, SAILING, SOARING, CROWD, HANGING, FLAG, LAUNDRY, WALKING, STANDING, LEAPING, PIGEON, RESTING, SWAYING, GAPING, SCUTTLING, SHOALING, SWIMMING, SETTLED, CARAVAN}
 ## Modèle -> [mouvement, ampleur (m, radians si pendu), vitesse, débord (m) hors de sa boîte]. « voilier#large » : le voilier, avec un autre mouvement.
 const LIFE: Dictionary[String, Array] = {"voilier": [Motion.AFLOAT, 0.0, 1.0, 1.0], "voilier#large": [Motion.SAILING, 55.0, 4.5, 60.0], "canot": [Motion.AFLOAT, 0.0, 1.0, 0.5],
 		"epave": [Motion.AFLOAT, 0.0, 1.0, 0.5], "mouette": [Motion.SOARING, 15.0, 8.0, 26.0], "rangee": [Motion.CROWD, 0.0, 1.0, 0.5], "guirlande_halle": [Motion.HANGING, 0.06, 1.3, 0.6],
@@ -22,7 +28,9 @@ const LIFE: Dictionary[String, Array] = {"voilier": [Motion.AFLOAT, 0.0, 1.0, 1.
 		"passante": [Motion.WALKING, 9.0, 1.15, 11.0], "passant#arret": [Motion.STANDING, 0.0, 1.0, 0.5], "passante#arret": [Motion.STANDING, 0.0, 1.0, 0.5],
 		"dauphin": [Motion.LEAPING, 14.0, 7.0, 24.0], "pigeon": [Motion.PIGEON, 9.0, 1.0, 18.0], "chat": [Motion.RESTING, 0.0, 1.0, 0.3],
 		"algue": [Motion.SWAYING, 1.15, 1.0, 1.6], "posidonie": [Motion.SWAYING, 0.42, 1.35, 0.7], "algue_rouge": [Motion.SWAYING, 0.3, 1.2, 0.5],
-		"coquillages": [Motion.SETTLED, 0.0, 1.0, 0.1], "etoile_mer": [Motion.SETTLED, 0.0, 1.0, 0.1], "benitier": [Motion.GAPING, 0.56, 1.0, 0.4], "crabe": [Motion.SCUTTLING, 1.6, 1.0, 1.9], "banc": [Motion.SHOALING, 4.5, 2.6, 7.0], "tortue": [Motion.SWIMMING, 7.0, 1.5, 9.0]}
+		"coquillages": [Motion.SETTLED, 0.0, 1.0, 0.1], "etoile_mer": [Motion.SETTLED, 0.0, 1.0, 0.1], "benitier": [Motion.GAPING, 0.56, 1.0, 0.4], "crabe": [Motion.SCUTTLING, 1.6, 1.0, 1.9], "banc": [Motion.SHOALING, 4.5, 2.6, 7.0], "tortue": [Motion.SWIMMING, 7.0, 1.5, 9.0],
+		"chameau": [Motion.CARAVAN, 11.0, 1.1, 14.0], "chameau#arret": [Motion.CARAVAN, 0.0, 1.0, 0.6],
+		"yacht": [Motion.AFLOAT, 0.0, 0.7, 1.0], "meduse": [Motion.AFLOAT, 0.0, 1.6, 0.6]}
 ## Changements de version, en rayons du modèle, et distance minimale (m).
 const SWITCH := Vector2(5.0, 13.0)
 const SWITCH_LEAST := Vector2(55.0, 130.0)

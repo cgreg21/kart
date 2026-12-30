@@ -1,10 +1,11 @@
 """Construction à l'écran : blender --python tools/blender/live.py
-Attend un ou plusieurs noms de modèles dans build/maillage/ordre.txt, puis montre chaque étape. La vue tourne doucement pendant la sculpture ;
+Attend un ou plusieurs noms de modèles dans build/maillage/ordre.txt, puis montre chaque étape. Le calcul se fait dans un autre Blender,
+sans fenêtre (ouvrier.py) : celui-ci ne fait qu'afficher, sinon le bureau le croit planté (« ne répond pas »). La vue tourne doucement pendant la sculpture ;
 elle s'arrête dès qu'on l'oriente soi-même. Le modèle entier reste toujours dans le cadre."""
-import importlib
 import math
 import os
-import sys
+import shutil
+import subprocess
 import time
 import traceback
 
@@ -12,11 +13,12 @@ import bpy
 from mathutils import Quaternion, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
 DESK = os.path.join(HERE, "..", "..", "build", "maillage")
 ORDER, JOURNAL = os.path.join(DESK, "ordre.txt"), os.path.join(DESK, "journal.txt")
-os.makedirs(DESK, exist_ok=True)
-state = {"seen": 0.0, "steps": None, "wait": 0, "turn": math.radians(215), "last": None, "manual": False, "text": "En attente", "queue": [], "name": "", "idle": 40, "show": 0, "all": False, "failed": []}
+STAGES = os.path.join(DESK, "etapes")
+shutil.rmtree(STAGES, ignore_errors=True)
+os.makedirs(STAGES)
+state = {"seen": 0.0, "worker": None, "number": 0, "read": 0, "wait": 0, "turn": math.radians(215), "last": None, "manual": False, "text": "En attente", "queue": [], "name": "", "idle": 40, "show": 0, "all": False, "failed": []}
 # Images de la vue tournante entre deux étapes, le temps de regarder ; la cuisson, elle, n'attend pas.
 LOOK, SHOW = {"sculpture": 6, "maillage léger": 10}, 26
 
@@ -94,21 +96,38 @@ def snapshot(name):
 
 
 def begin(name):
-    """Prépare un modèle ; rend faux s'il est déjà cuit avec la même recette."""
-    for module in ("volumes", "cages", "rangement", "studio", "maconnerie", "matieres", "riviera", "riviera_port", "riviera_halle", "riviera_vie", "fonds_marins", "empreinte", "volt", "zap", name):
-        sys.modules.pop(module, None)
-    import studio
-    own = os.path.exists(os.path.join(HERE, name + ".py"))
-    module = importlib.import_module(name if own else "riviera")
-    make = module.build if own else module.MODELS[name]
-    import empreinte
-    if not state["all"] and empreinte.fresh(name, make, studio.FOLDER):
-        note("inchangé : " + name)
-        return False
-    studio.clear()
-    state["done"] = lambda: empreinte.note(name, make)
-    state["steps"], state["begun"] = make(), time.time()
-    return True
+    """Confie le modèle à un Blender sans fenêtre."""
+    state["number"] += 1
+    state["read"], state["begun"] = 0, time.time()
+    open(told(), "w").close()
+    state["worker"] = subprocess.Popen([bpy.app.binary_path, "--background", "--factory-startup", "--python", os.path.join(HERE, "ouvrier.py"),
+                                        "--", name, str(state["number"])] + ["--tout"] * state["all"])
+
+
+def told():
+    return os.path.join(STAGES, "%d.txt" % state["number"])
+
+
+def news():
+    """Prochaine annonce de l'ouvrier : (sorte, fichier, texte), ou rien."""
+    ended = state["worker"].poll() is not None  # Avant de lire : ce qu'il a écrit en dernier est alors dans le fichier.
+    with open(told()) as source:
+        lines = source.read().split("\n")[:-1]
+    if state["read"] < len(lines):
+        state["read"] += 1
+        return lines[state["read"] - 1].split("\t")
+    return ("erreur", "", "L'ouvrier s'est arrêté sans prévenir, code %s." % state["worker"].returncode) if ended else None
+
+
+def show(path):
+    """Remplace la scène par l'étape que l'ouvrier vient de déposer."""
+    bpy.data.batch_remove([block for store in (bpy.data.objects, bpy.data.meshes, bpy.data.materials, bpy.data.images, bpy.data.armatures) for block in store])
+    path = os.path.join(STAGES, path)
+    with bpy.data.libraries.load(path) as (there, here):
+        here.objects = there.objects
+    for thing in here.objects:
+        bpy.context.scene.collection.objects.link(thing)
+    os.remove(path)
 
 
 def tick():
@@ -119,7 +138,7 @@ def tick():
             if state["show"] == 1:
                 snapshot(state["name"])
             return 0.04
-        if state["steps"] is None:
+        if state["worker"] is None:
             if os.path.exists(ORDER) and os.path.getmtime(ORDER) != state["seen"]:
                 state["seen"] = os.path.getmtime(ORDER)
                 words = open(ORDER).read().split()
@@ -129,11 +148,9 @@ def tick():
             if state["queue"]:
                 name = state["name"] = state["queue"].pop(0)
                 state["manual"], state["last"], state["idle"] = False, None, 0
-                if begin(name):
-                    note("début : " + name)
-                    note(next(state["steps"]))
-                    dress()
-                return 0.01
+                begin(name)
+                state["text"] = "calcul de " + name
+                return 0.04
             if state.pop("open", False):
                 note("FIN" + (" ; échecs : " + " ".join(state["failed"]) if state["failed"] else ""))
             if state["idle"] < 40:  # Au repos, la vue ne tourne plus : la carte graphique reste au jeu.
@@ -145,12 +162,28 @@ def tick():
         if state["wait"] > 0:
             state["wait"] -= 1
             return 0.04
-        text = next(state["steps"])
-        note(text)
-        state["wait"] = LOOK.get(text.split(" :")[0], 0)
-    except StopIteration:
-        state["steps"] = None
-        state["done"]()
+        what = news()
+        if what is None:
+            return 0.04
+        kind, path, text = what
+        if kind == "etape":
+            if state["read"] == 1:
+                note("début : " + state["name"])
+            show(path)
+            note(text)
+            if state["read"] == 1:
+                dress()
+            state["wait"] = LOOK.get(text.split(" :")[0], 0)
+            return 0.04
+        state["worker"].wait()  # Sa dernière ligne écrite, il ne lui reste qu'à se fermer.
+        state["worker"] = None
+        if kind == "saute":
+            note(text)
+            return 0.04
+        if kind == "erreur":
+            state["failed"].append(state["name"])
+            note("ERREUR " + state["name"] + "\n" + text.replace("\\n", "\n"))
+            return 0.04
         note("durée : %s %.0f s" % (state["name"], time.time() - state["begun"]))
         window, area, space = view()
         if area:
@@ -159,7 +192,10 @@ def tick():
             state["turn"] = math.radians(200)  # Aperçu toujours de trois quarts, façade visible.
         state["show"] = SHOW
     except Exception:  # Un modèle raté n'arrête pas les autres.
-        state["steps"] = None
+        if state["worker"]:
+            state["worker"].kill()
+            state["worker"].wait()
+            state["worker"] = None
         state["failed"].append(state["name"])
         note("ERREUR " + state["name"] + "\n" + traceback.format_exc())
     return 0.02

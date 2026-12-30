@@ -3,16 +3,16 @@ extends TestCase
 ## tools/test.sh lance ce fichier une fois par circuit, en parallèle (variable CIRCUIT).
 
 ## Passages tête en bas par tour : boucles et vrilles.
-const INVERSIONS: Dictionary[String, int] = {"circuit_one": 2, "circuit_two": 3, "neopolis": 1, "oasis": 0, "cathedrale": 1, "serre": 1, "fonderie": 1,
+const INVERSIONS: Dictionary[String, int] = {"circuit_one": 2, "circuit_two": 3, "neopolis": 1, "oasis": 1, "cathedrale": 1, "serre": 1, "fonderie": 1,
 	"station": 2, "pontons": 0, "mine": 0, "courrier": 1, "cerisiers": 0, "pirates": 0, "glace": 2}
 ## Sections où l'on retombe après un tremplin ou un vol plané.
-const LANDINGS: Dictionary[String, Array] = {"circuit_one": ["Retombée"], "circuit_two": ["Crête"], "neopolis": ["Réception"], "oasis": ["Retombée"], "serre": ["Retombée"],
+const LANDINGS: Dictionary[String, Array] = {"circuit_one": ["Belvédère", "Réception", "Ligne d'arrivée"], "circuit_two": ["Crête"], "neopolis": ["Réception"], "oasis": ["Réception"], "serre": ["Retombée"],
 	"fonderie": ["Retombée", "Réception"], "pontons": ["Retombée", "Ponton long", "Réception"], "mine": ["Réception"], "courrier": ["Réception", "Retombée"],
 	"cerisiers": ["Réception"], "pirates": ["Retombée", "Réception"], "glace": ["Réception"]}
 ## Sections sous l'eau.
-const DIVES: Dictionary[String, String] = {"circuit_one": "Sous le lac", "circuit_two": "Plongée", "pontons": "Vagues"}
+const DIVES: Dictionary[String, String] = {"circuit_one": "Remontée", "circuit_two": "Plongée", "pontons": "Vagues"}
 ## Circuits sans sol : sortir de la route, c'est tomber.
-const VOIDS: Array[String] = ["pontons", "courrier"]
+const VOIDS: Array[String] = ["oasis", "pontons", "courrier"]
 ## Volume à laisser libre au-dessus de la chaussée (m) et taille des cases de recherche.
 const HEADROOM := Vector2(0.35, 4.0)
 const CELL := 3.0

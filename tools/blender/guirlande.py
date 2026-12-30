@@ -35,7 +35,7 @@ def bunch():
         side = np.cross(out, v(0, 1, 0)); side /= np.linalg.norm(side)
         up = np.cross(side, out)
         rows, normals = [], []
-        for t, w in ((0, .05), (.3, .2), (.66, .19), (1, .015)):
+        for t, w in ((0, .05), (.3, .27), (.7, .24), (1, .03)):
             middle = root + out * size * t - v(0, 1, 0) * size * .34 * t * t
             lean = up * np.cos(.6 * t) + out * np.sin(.6 * t)
             rows.append([middle - side * w * size * 1.25 + lean * .05 * w, middle + side * w * size * 1.25 + lean * .05 * w])
@@ -66,12 +66,14 @@ def bunch():
         ripe = fruit(p) < .02
         wood = stem(p) < .012
         vein = np.maximum(smoothstep(.022, .008, np.abs(w)), .6 * smoothstep(.12, .04, np.abs(np.mod(t * 7 - np.abs(w) * 9, 1) - .5)))
-        leaf = mix(np.tile(v(.1, .33, .09), (len(p), 1)), np.tile(v(.36, .56, .15), (len(p), 1)), np.clip(.2 + .5 * hash2(k, 1) + .4 * noise(p * 6), 0, 1))
-        leaf = mix(leaf, np.tile(v(.6, .74, .32), (len(p), 1)), vein * .55)
-        skin = v(1.0, .8, .08) * (.88 + .16 * noise(p * 30))[:, None]
+        leaf = mix(np.tile(v(.13, .46, .12), (len(p), 1)), np.tile(v(.48, .76, .2), (len(p), 1)), np.clip(.2 + .5 * hash2(k, 1) + .4 * noise(p * 6), 0, 1))
+        leaf = mix(leaf, np.tile(v(.72, .9, .4), (len(p), 1)), vein * .55)
+        skin = v(1.0, .8, .1) * 1.06 * (.88 + .16 * noise(p * 30))[:, None]
         c = np.where(wood[:, None], v(.33, .24, .13), leaf)
         return np.where(ripe[:, None], skin, c), np.where(ripe, .38, .55).astype(F), 0.0, 0.0
-    return piece("grappe", shape, join(*cages), paint, lambda p: .006 * noise(p * 34) * (fruit(p) < .03))
+    made = piece("grappe", shape, join(*cages), paint, lambda p: .006 * noise(p * 34) * (fruit(p) < .03))
+    made.edge = 0.0  # Lames sans épaisseur : pas d'arêtes à souligner.
+    return made
 
 
 def build():

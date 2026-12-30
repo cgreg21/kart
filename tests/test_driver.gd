@@ -33,6 +33,31 @@ func test_hands_follow_the_wheel() -> void:
 			check(_hand(driver, side).distance_to(grip) < 0.03, "volant %.0f, main %d : à %.3f m de la jante" % [steer, side, _hand(driver, side).distance_to(grip)])
 
 
+## Volant modelé avec le kart : il tourne autour de sa propre colonne, sans quitter les mains.
+func test_modelled_wheels_turn_in_hands() -> void:
+	add_floor()
+	var kart := add_kart()
+	await ticks(30)
+	for model: int in [1, 4]:
+		var body := KartBody.build(model, PartMesh.new(), Color.RED, Color.BLUE)
+		var driver := KartDriver.new(kart, body, null)
+		add_child(driver)
+		var helm := driver.find_children("*", "BoneAttachment3D", true, false)[0].get_child(0) as MeshInstance3D
+		var center := body.joints[KartDriver.Bone.WHEEL]
+		check(helm.mesh.get_aabb().get_center().distance_to(center) < 0.06, "%s : volant centré sur sa colonne" % KartCatalog.NAMES[model])
+		for steer: float in [-1.0, 1.0]:
+			kart.command.steer = steer
+			driver.animate(2.0, 0.0)
+			await ticks(2)
+			var axis := driver.get_bone_global_pose(KartDriver.Bone.WHEEL).basis * body.column.normalized()
+			check(axis.is_equal_approx(body.column.normalized()), "%s : l'axe ne bouge pas" % KartCatalog.NAMES[model])
+			check((helm.global_transform * center).distance_to(driver.global_transform * center) < 0.01, "%s : le volant reste en place" % KartCatalog.NAMES[model])
+			for side: int in [-1, 1]:
+				var grip := _point(driver, KartDriver.Bone.WHEEL, center + KartDriver.GRIP * Vector3(side, 1, 1))
+				check(_hand(driver, side).distance_to(grip) < 0.03, "%s, volant %.0f, main %d : à %.3f m" % [KartCatalog.NAMES[model], steer, side, _hand(driver, side).distance_to(grip)])
+		driver.queue_free()
+
+
 func test_centrifugal_force_pushes_outwards() -> void:
 	add_floor()
 	var kart := add_kart()

@@ -41,6 +41,16 @@ extends Resource
 @export_range(-3.0, 6.0, 0.05, "suffix:m") var glide_height: float = 0.2
 @export_range(0.5, 20.0, 0.1, "suffix:/s") var glide_response: float = 3.0
 
+@export_group("Sauvetage")
+## Recul et hauteur en plus quand Pico porte le kart : on les voit tous les deux.
+@export_range(0.0, 10.0, 0.05, "suffix:m") var rescue_distance: float = 3.0
+@export_range(-3.0, 6.0, 0.05, "suffix:m") var rescue_height: float = 0.3
+## Point visé, relevé vers Pico.
+@export_range(0.0, 5.0, 0.05, "suffix:m") var rescue_look: float = 1.25
+## Recul gardé malgré les obstacles.
+@export_range(0.0, 10.0, 0.05, "suffix:m") var rescue_clearance: float = 6.0
+@export_range(0.5, 20.0, 0.1, "suffix:/s") var rescue_response: float = 9.0
+
 @export_group("Obstacles")
 @export_range(0.05, 1.0, 0.01, "suffix:m") var obstacle_margin: float = 0.3
 @export_range(0.5, 20.0, 0.1, "suffix:/s") var obstacle_release: float = 4.0

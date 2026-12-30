@@ -12,7 +12,7 @@ const LEFT_ARM := 1
 const RIGHT_ARM := 2
 ## Main au repos par rapport au centre du volant.
 const GRIP := Vector3(0.17, -0.005, 0.0)
-## Axe de la colonne de direction, vers le pilote.
+## Axe habituel de la colonne de direction, vers le pilote ; KartBody.column donne celui du kart.
 const COLUMN := Vector3(0.0, 0.42, 0.91)
 const WHEEL_TURN := deg_to_rad(55.0)
 ## Inclinaison (rad) par m/s² d'accélération latérale ou longitudinale, et butées.
@@ -28,6 +28,7 @@ const FAR := 70.0
 
 var _kart: KartController
 var _joints: PackedVector3Array
+var _column: Vector3
 var _time: float = 0.0
 var _steer: float = 0.0
 ## Inclinaison du buste : x vers l'arrière, y vers la gauche.
@@ -64,6 +65,7 @@ var _tail: Array[Vector2] = [Vector2.ZERO, Vector2.ZERO, Vector2.ZERO]
 func _init(kart: KartController, body: KartBody, material: Material) -> void:
 	_kart = kart
 	_joints = body.joints
+	_column = body.column.normalized()
 	for bone: int in Bone.size():
 		add_bone(Bone.keys()[bone])
 		if PARENTS[bone] >= 0:
@@ -82,6 +84,19 @@ func _init(kart: KartController, body: KartBody, material: Material) -> void:
 		instance.material_override = material
 	add_child(instance)
 	instance.skeleton = NodePath("..")
+	if body.sculpted_helm:
+		_attach_helm(KartSculpt.instance(body.sculpted_helm, body.team, body.sculpted_helm + "_volant"), material)
+
+
+## Volant modelé avec le kart : fixé à l'os WHEEL, il tourne avec les mains.
+func _attach_helm(helm: MeshInstance3D, material: Material) -> void:
+	if material:
+		helm.material_override = material
+	var pivot := BoneAttachment3D.new()
+	add_child(pivot)
+	pivot.bone_name = "WHEEL"
+	helm.position = -_joints[Bone.WHEEL] # Modelé à sa place dans le kart.
+	pivot.add_child(helm)
 
 
 ## Écoute le kart ; à appeler une fois celui-ci prêt.
@@ -175,7 +190,7 @@ func _pose_body(bounce: float) -> void:
 	var breath := sin(_time * 2.4)
 	var stagger := Vector2(sin(_time * 13.0), cos(_time * 13.0)) * sqrt(_dizzy)
 	var drifting := sin(_time * 1.7) * maxf(_float, _dive) # Flottement, en apesanteur ou dans l'eau.
-	var wheel := Basis(COLUMN.normalized(), -_steer * WHEEL_TURN)
+	var wheel := Basis(_column, -_steer * WHEEL_TURN)
 	set_bone_pose_rotation(Bone.WHEEL, wheel.get_rotation_quaternion())
 	# Les épaules suivent le volant ; le buste bascule vers l'extérieur.
 	var torso := Transform3D(

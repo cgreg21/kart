@@ -30,10 +30,16 @@ var sculpted_wheel: String = ""
 var sculpted_driver: String = ""
 ## Visage-écran du pilote ; vide : visage animé par ses os.
 var sculpted_screen: String = ""
+## Modèle qui contient le volant, objet à part nommé « <modèle>_volant » ; vide : le volant fait partie du pilote.
+var sculpted_helm: String = ""
+## Axe de la colonne de direction, vers le pilote.
+var column := KartDriver.COLUMN
 ## Couleur d'équipe.
 var team: Color
 ## Arrière du kart, où l'hélice de plongée se fixe.
 var stern: float = 0.0
+## Demi-largeur de la caisse, où les ailerons de plongée se fixent.
+var flank: float = 0.52
 
 var _parts: PartMesh
 var _shade: Color
@@ -46,10 +52,10 @@ static func build(model: int, parts: PartMesh, paint: Color, suit: Color) -> Kar
 	body.team = paint
 	body._shade = paint.darkened(0.35)
 	match model:
-		1: body._arrow()
+		1: body._rocket()
 		2: body._volt()
 		3: body._truck()
-		4: body._coupe()
+		4: body._wave()
 		5: body._buggy()
 		_: body._standard()
 	if body.sculpted_driver:
@@ -132,45 +138,50 @@ func _standard() -> void:
 	joints = KartSculpt.joints(sculpted_driver)
 
 
-## K-03 Volt et Zap : mêmes scripts Blender, d'après leur planche.
+## K-03 Volt : kart éclair à réacteur et Zap, robot au visage animé sur sa visière ; même méthode que Flèche.
 func _volt() -> void:
-	sculpted_chassis = "volt"
-	sculpted_wheel = "roue_volt"
-	sculpted_driver = "zap"
-	sculpted_screen = "zap_ecran"
-	front = [0.67, -0.78, 0.3, 0.28]
-	rear = [0.67, 0.74, 0.355, 0.34]
-	exhausts = [Vector3(0, 0.46, 1.04)]
-	stern = 1.0
+	sculpted_chassis = "kart_eclair"
+	sculpted_wheel = "roue_eclair"
+	sculpted_helm = "kart_eclair"
+	sculpted_driver = "pilote_robot"
+	sculpted_screen = "pilote_robot_ecran"
+	front = [0.626, -0.599, 0.277, 0.314]
+	rear = [0.616, 0.929, 0.348, 0.335]
+	column = Vector3(0, 0.701, 0.713)
+	exhausts = [Vector3(0, 0.46, 1.3)]
+	stern = 1.2
+	flank = 0.45
 	joints = KartSculpt.joints(sculpted_driver)
 
 
-func _arrow() -> void:
-	front = [0.7, -0.9, 0.26, 0.24]
-	rear = [0.7, 0.8, 0.33, 0.36]
-	driver = Vector3(0, -0.16, 0.04)
-	exhausts = [Vector3(0, 0.44, 1.2)]
-	_floor(0.5, -0.4, 1.0, 0.18)
-	_paint_on()
-	_parts.loft([[-1.56, 0.22, 0.05, 0.03], [-1.48, 0.24, 0.1, 0.06], [-1.05, 0.31, 0.14, 0.1], [-0.55, 0.4, 0.22, 0.16], [-0.2, 0.45, 0.28, 0.2], [0.2, 0.45, 0.3, 0.2], [0.6, 0.44, 0.25, 0.2], [1.0, 0.42, 0.15, 0.14], [1.14, 0.42, 0.1, 0.1]], team)
-	_parts.loft([[-1.5, 0.255, 0.03, 0.05], [-1.05, 0.325, 0.045, 0.1], [-0.55, 0.415, 0.06, 0.16], [-0.38, 0.44, 0.06, 0.18]], CREAM, Vector3.ZERO, Vector3.ZERO, 5.0)
-	_parts.loft([[0.47, 0.8, 0.13, 0.2], [0.56, 0.8, 0.13, 0.22], [0.8, 0.7, 0.09, 0.22], [1.08, 0.54, 0.03, 0.12]], team)
-	_wing(1.5, 0.3, 0.04, Vector3(0, 0.19, -1.42), CREAM, 4.0, 0.03)
-	_wing(1.4, 0.14, 0.03, Vector3(0, 0.28, -1.28), team, 14.0, 0.02)
-	_wing(1.2, 0.34, 0.05, Vector3(0, 0.98, 1.12), team, 9.0, 0.0)
-	_wing(1.2, 0.18, 0.04, Vector3(0, 1.1, 1.26), CREAM, 22.0, 0.0)
-	for side: float in [-1.0, 1.0]:
-		_parts.loft([[-1.58, 0.27, 0.02, 0.1], [-1.4, 0.29, 0.022, 0.14], [-1.2, 0.3, 0.02, 0.12]], team, Vector3(side * 0.74, 0, 0), Vector3.ZERO, 4.0)
-		_parts.loft([[0.9, 0.9, 0.022, 0.16], [1.1, 0.92, 0.025, 0.25], [1.36, 0.96, 0.022, 0.22]], CREAM, Vector3(side * 0.61, 0, 0), Vector3.ZERO, 5.0)
-		_parts.loft([[-0.3, 0.36, 0.11, 0.13], [-0.1, 0.36, 0.15, 0.16], [0.25, 0.35, 0.15, 0.14], [0.5, 0.33, 0.07, 0.09]], CREAM, Vector3(side * 0.4, 0, 0), Vector3.ZERO, 3.6)
-	_parts.finish = PartMesh.Finish.MATTE
-	_parts.loft([[0.455, 0.84, 0.09, 0.1], [0.5, 0.84, 0.09, 0.1]], DARK)
-	for side: float in [-1.0, 1.0]:
-		_parts.loft([[-0.32, 0.36, 0.08, 0.09], [-0.25, 0.36, 0.08, 0.09]], DARK, Vector3(side * 0.41, 0, 0), Vector3.ZERO, 3.6)
-		_parts.tube([Vector3(side * 0.1, 0.5, 1.0), Vector3(side * 0.12, 0.92, 1.12)] as Array[Vector3], 0.025, DARK, 6, 1)
-	_axles()
-	_cockpit(0.63, 0.14, 0.23, 0.36)
-	_stops(Vector3(0.0, 0.62, 1.12), 0.05)
+## Flèche : kart-fusée et sa pilote lapine, modèles déposés puis retopologisés (tools/blender/retopo.py et pilotes.py).
+func _rocket() -> void:
+	sculpted_chassis = "kart_fusee"
+	sculpted_wheel = "roue_fusee"
+	sculpted_helm = "kart_fusee"
+	sculpted_driver = "pilote_lapine"
+	front = [0.599, -0.686, 0.308, 0.331]
+	rear = [0.579, 0.796, 0.308, 0.349]
+	column = Vector3(0, 0.632, 0.775)
+	exhausts = [Vector3(-0.4, 0.8, 1.08), Vector3(0.4, 0.8, 1.08), Vector3(0, 0.5, 1.02)]
+	stern = 1.05
+	flank = 0.4
+	joints = KartSculpt.joints(sculpted_driver)
+
+
+## Rafale : kart à motif de vagues et son pilote chat, même méthode.
+func _wave() -> void:
+	sculpted_chassis = "kart_vague"
+	sculpted_wheel = "roue_vague"
+	sculpted_helm = "kart_vague"
+	sculpted_driver = "pilote_chat"
+	front = [0.551, -0.701, 0.277, 0.357]
+	rear = [0.571, 0.754, 0.352, 0.418]
+	column = Vector3(0, 0.605, 0.796)
+	exhausts = [Vector3(0, 0.83, 1.2), Vector3(0, 0.7, 1.2)]
+	stern = 1.1
+	flank = 0.4
+	joints = KartSculpt.joints(sculpted_driver)
 
 
 ## Mastoc : camion trapu, calandre chromée, moteur apparent, benne et cheminées.
@@ -208,42 +219,6 @@ func _truck() -> void:
 		_parts.lathe([Vector2(-0.06, 0.06), Vector2(0.02, 0.115), Vector2(0.06, 0.115), Vector2(0.06, 0.08)], METAL, Vector3(side * 0.41, 0.82, -1.13), Vector3(0, PI / 2.0, 0), 14)
 	_lamps(Vector3(0.41, 0.82, -1.15), 0.085)
 	_stops(Vector3(0.42, 0.8, 1.27), 0.06)
-
-
-## Rafale : coupé bas en coin, hanches larges, grand becquet et bandeau de feux.
-func _coupe() -> void:
-	front = [0.68, -0.74, 0.28, 0.28]
-	rear = [0.71, 0.7, 0.3, 0.34]
-	driver = Vector3(0, -0.06, 0.06)
-	exhausts = [Vector3(-0.3, 0.28, 1.14), Vector3(0.3, 0.28, 1.14)]
-	_floor(0.5, -1.1, 1.05, 0.18)
-	_paint_on()
-	_parts.loft([[-1.26, 0.27, 0.34, 0.04], [-1.2, 0.29, 0.44, 0.08], [-0.85, 0.36, 0.47, 0.14], [-0.4, 0.44, 0.46, 0.2], [0.05, 0.46, 0.45, 0.21], [0.55, 0.5, 0.48, 0.23], [0.95, 0.5, 0.48, 0.2], [1.1, 0.49, 0.42, 0.14]], team, Vector3.ZERO, Vector3.ZERO, 3.4, 18)
-	for side: float in [-1.0, 1.0]:
-		_parts.loft([[-1.21, 0.302, 0.05, 0.08], [-0.85, 0.373, 0.06, 0.14], [-0.4, 0.453, 0.07, 0.2]], CREAM, Vector3(side * 0.11, 0, 0), Vector3.ZERO, 5.0, 10)
-		_parts.arch(Vector3(side * 0.66, 0.28, -0.74), 0.35, 0.3, 0.08, 20.0, 170.0, team)
-		_parts.arch(Vector3(side * 0.69, 0.3, 0.7), 0.38, 0.36, 0.09, 10.0, 165.0, team)
-		_parts.loft([[-0.42, 0.22, 0.06, 0.05], [0.0, 0.24, 0.08, 0.07], [0.36, 0.26, 0.06, 0.06]], CREAM, Vector3(side * 0.56, 0, 0), Vector3.ZERO, 4.0)
-	_wing(1.5, 0.34, 0.05, Vector3(0, 1.05, 1.16), team, 12.0, 0.08)
-	_wing(1.3, 0.26, 0.05, Vector3(0, 0.17, -1.22), CREAM, 0.0, 0.02)
-	for side: float in [-1.0, 1.0]:
-		_parts.loft([[0.98, 1.08, 0.02, 0.09], [1.16, 1.12, 0.022, 0.13], [1.36, 1.17, 0.02, 0.11]], CREAM, Vector3(side * 0.75, 0, 0), Vector3.ZERO, 4.0)
-	_parts.finish = PartMesh.Finish.MATTE
-	for side: float in [-1.0, 1.0]:
-		_parts.tube([Vector3(side * 0.34, 0.62, 0.9), Vector3(side * 0.36, 0.85, 0.96), Vector3(side * 0.36, 1.05, 1.12)] as Array[Vector3], 0.035, DARK, 6)
-	for i: int in 3: # Persiennes du capot moteur.
-		_wing(0.5, 0.1, 0.03, Vector3(0, 0.735, 0.62 + i * 0.13), DARK, 24.0, 0.0)
-	for i: int in 5: # Diffuseur.
-		_parts.box(Vector3(0.025, 0.12, 0.26), Vector3((i - 2) * 0.1, 0.24, 1.02), DARK)
-	_parts.finish = PartMesh.Finish.LAMP
-	for side: float in [-1.0, 1.0]:
-		_wing(0.22, 0.17, 0.05, Vector3(side * 0.29, 0.385, -1.08), Color(0.6, 0.95, 1.0), -12.0, 0.0)
-	_parts.finish = PartMesh.Finish.STOP
-	_wing(0.74, 0.06, 0.06, Vector3(0, 0.55, 1.08), RED, 0.0, 0.0)
-	_axles()
-	_cockpit(0.67, 0.12, 0.29, 0.38)
-	_paint_on() # Saute-vent teinté.
-	_parts.arch(Vector3(0, 0.74, 0.12), 0.36, 0.16, 0.02, -55.0, 55.0, Color(0.12, 0.2, 0.28), Vector3(0, 0, PI / 2.0))
 
 
 ## Dune : châssis tubulaire, arceau, rampe de phares et roue de secours.
@@ -309,20 +284,12 @@ func _add_driver(model: int, suit: Color) -> void:
 	_parts.sphere(0.27, 0.53, head, helmet, 20)
 	_parts.arch(head + Vector3(0, 0.01, 0), 0.268, 0.19, 0.035, -72.0, 72.0, DARK, Vector3(0, 0, PI / 2.0), 10)
 	_parts.arch(head, 0.265, 0.05, 0.03, -40.0, 40.0, DARK.lightened(0.2), Vector3(0, 0, PI / 2.0), 6)
-	if model != 4 and model != 1:
-		_parts.arch(head, 0.262, 0.08, 0.03, 45.0, 200.0, team)
+	_parts.arch(head, 0.262, 0.08, 0.03, 45.0, 200.0, team)
 	match model: # Chaque casque a son signe distinctif.
-		1: # Dérive et queue profilée.
-			_parts.loft([[-0.12, 0.24, 0.02, 0.05], [0.1, 0.3, 0.03, 0.1], [0.36, 0.3, 0.02, 0.12]], team, head, Vector3.ZERO, 3.0)
-			_parts.loft([[0.0, 0.0, 0.25, 0.25], [0.18, 0.02, 0.21, 0.2], [0.3, 0.03, 0.15, 0.13], [0.36, 0.03, 0.08, 0.07]], helmet, head, Vector3.ZERO, 2.2)
 		3: # Cornes.
 			for side: float in [-1.0, 1.0]:
 				_parts.torus(0.075, 0.025, METAL, head + Vector3(side * 0.24, 0.12, 0), Vector3(0, 0, side * 0.44))
 				_parts.loft([[0.0, 0.0, 0.075, 0.075], [0.13, 0.02, 0.06, 0.06], [0.25, 0.09, 0.035, 0.035], [0.32, 0.17, 0.008, 0.008]], CREAM, head + Vector3(side * 0.22, 0.1, 0), Vector3(deg_to_rad(-25.0), side * PI / 2.0, 0), 2.0, 10)
-		4: # Crête.
-			for i: int in 5:
-				var angle := deg_to_rad(50.0 + i * 27.0)
-				_parts.loft([[0.0, 0.0, 0.035, 0.075], [0.1, 0.0, 0.03, 0.06], [0.2, -0.04, 0.01, 0.015]], team, head + Vector3(0, sin(angle), -cos(angle)) * 0.24, Vector3(angle + PI, 0, 0), 2.4, 8)
 		5: # Lunettes relevées et foulard.
 			_bone(KartDriver.Bone.GOGGLES)
 			_parts.arch(head + Vector3(0, 0.12, 0), 0.262, 0.1, 0.06, -45.0, 45.0, Color(0.3, 0.75, 0.95), Vector3(0, 0, PI / 2.0))
