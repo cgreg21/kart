@@ -25,8 +25,8 @@ func draw_racers(pointed: Array[Racer]) -> void:
 	for racer: Racer in order:
 		if racer not in pointed:
 			var at := _place(racer.kart.global_position)
-			disc(at, 6.0, Color(0.05, 0.07, 0.14))
-			disc(at, 4.4, racer.color)
+			dot(at, 6.4, NIGHT)
+			dot(at, 4.8, racer.color)
 	for racer: Racer in pointed:
 		_draw_arrow(racer)
 

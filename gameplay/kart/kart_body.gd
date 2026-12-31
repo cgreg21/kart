@@ -40,6 +40,8 @@ var team: Color
 var stern: float = 0.0
 ## Demi-largeur de la caisse, où les ailerons de plongée se fixent.
 var flank: float = 0.52
+## Hauteur du planeur, au-dessus de l'arceau et des oreilles.
+var mast: float = 1.75
 
 var _parts: PartMesh
 var _shade: Color
@@ -52,11 +54,22 @@ static func build(model: int, parts: PartMesh, paint: Color, suit: Color) -> Kar
 	body.team = paint
 	body._shade = paint.darkened(0.35)
 	match model:
-		1: body._rocket()
-		2: body._volt()
-		3: body._truck()
-		4: body._wave()
-		5: body._buggy()
+		0: body._sculpted("bolide", "raton", [0.595, -0.743, 0.296, 0.255], [0.596, 0.789, 0.396, 0.444], Vector3(0, 0.633, 0.774), [Vector3(-0.33, 1.0, 1.25)], 1.1, 0.38, 1.95)
+		1: body._sculpted("fusee", "lapine", [0.599, -0.686, 0.308, 0.331], [0.579, 0.796, 0.308, 0.349], Vector3(0, 0.632, 0.775),
+				[Vector3(-0.4, 0.8, 1.08), Vector3(0.4, 0.8, 1.08), Vector3(0, 0.5, 1.02)], 1.05, 0.4)
+		2: # Zap, robot au visage animé sur sa visière.
+			body._sculpted("eclair", "robot", [0.626, -0.599, 0.277, 0.314], [0.616, 0.929, 0.348, 0.335], Vector3(0, 0.701, 0.713), [Vector3(0, 0.46, 1.3)], 1.2, 0.45)
+			body.sculpted_screen = "pilote_robot_ecran"
+		3: body._sculpted("enclume", "bouc", [0.728, -0.781, 0.391, 0.375], [0.698, 0.817, 0.398, 0.436], Vector3(0, 0.621, 0.784), [Vector3(0, 1.38, 1.3)], 1.2, 0.51, 1.95)
+		4: body._sculpted("vague", "chat", [0.551, -0.701, 0.277, 0.357], [0.571, 0.754, 0.352, 0.418], Vector3(0, 0.605, 0.796), [Vector3(0, 0.83, 1.2), Vector3(0, 0.7, 1.2)], 1.1, 0.4)
+		5: body._sculpted("buggy", "fennec", [0.785, -0.735, 0.387, 0.320], [0.781, 0.931, 0.387, 0.326], Vector3(0, 0.313, 0.950), [Vector3(0.23, 0.6, 1.2)], 1.25, 0.68, 1.95)
+		6: body._sculpted("requin", "loutre", [0.592, -0.710, 0.298, 0.304], [0.584, 0.809, 0.304, 0.322], Vector3(0, 0.582, 0.813), [Vector3(0, 0.42, 1.2)], 1.2, 0.48)
+		7: body._sculpted("vipere", "vipere", [0.620, -0.603, 0.357, 0.423], [0.596, 0.863, 0.377, 0.455], Vector3(0, 0.552, 0.834), [Vector3(-0.3, 0.38, 1.3), Vector3(0.3, 0.38, 1.3)], 1.3, 0.56)
+		8: body._sculpted("depanneuse", "sanglier", [0.634, -0.649, 0.358, 0.401], [0.634, 0.533, 0.395, 0.403], Vector3(0, 0.688, 0.726), [Vector3(-0.35, 0.4, 1.0), Vector3(0.35, 0.4, 1.0)], 1.0, 0.6, 2.0)
+		9: body._sculpted("nocturne", "nocturne", [0.583, -0.726, 0.299, 0.384], [0.611, 0.696, 0.304, 0.359], Vector3(0, 0.559, 0.829), [Vector3(-0.2, 0.3, 1.15), Vector3(0.2, 0.3, 1.15)], 1.1, 0.66)
+		10: body._sculpted("crabe", "crabe", [0.753, -0.432, 0.376, 0.474], [0.749, 0.859, 0.390, 0.491], Vector3(0, 0.628, 0.778), [Vector3(0, 0.78, 1.28)], 1.25, 0.67, 2.0)
+		11: body._sculpted("locomotive", "salamandre", [0.686, -0.595, 0.417, 0.425], [0.680, 0.764, 0.433, 0.437], Vector3(0, 0.726, 0.688), [Vector3(0, 0.6, 1.2)], 1.2, 0.6, 2.0)
+		12: body._sculpted("neige", "hibou", [0.568, -0.775, 0.348, 0.328], [0.563, 0.769, 0.348, 0.345], Vector3(0, 0.551, 0.834), [Vector3(0, 0.5, 1.2)], 1.2, 0.41, 1.95)
 		_: body._standard()
 	if body.sculpted_driver:
 		return body
@@ -70,6 +83,7 @@ static func build(model: int, parts: PartMesh, paint: Color, suit: Color) -> Kar
 
 ## Roue centrée sur l'origine, axe X, identique des deux côtés. Les rayons rendent la rotation visible.
 static func build_wheel(model: int, parts: PartMesh, radius: float, width: float, paint: Color) -> void:
+	model %= 6 # Six dessins, pour les karts sans roue sculptée.
 	var h := width / 2.0
 	var rim := radius * (0.56 if model in [3, 5] else 0.64)
 	var dish: Color = [METAL, DARK, CREAM, METAL, DARK, CREAM][model]
@@ -138,49 +152,20 @@ func _standard() -> void:
 	joints = KartSculpt.joints(sculpted_driver)
 
 
-## K-03 Volt : kart éclair à réacteur et Zap, robot au visage animé sur sa visière ; même méthode que Flèche.
-func _volt() -> void:
-	sculpted_chassis = "kart_eclair"
-	sculpted_wheel = "roue_eclair"
-	sculpted_helm = "kart_eclair"
-	sculpted_driver = "pilote_robot"
-	sculpted_screen = "pilote_robot_ecran"
-	front = [0.626, -0.599, 0.277, 0.314]
-	rear = [0.616, 0.929, 0.348, 0.335]
-	column = Vector3(0, 0.701, 0.713)
-	exhausts = [Vector3(0, 0.46, 1.3)]
-	stern = 1.2
-	flank = 0.45
-	joints = KartSculpt.joints(sculpted_driver)
-
-
-## Flèche : kart-fusée et sa pilote lapine, modèles déposés puis retopologisés (tools/blender/retopo.py et pilotes.py).
-func _rocket() -> void:
-	sculpted_chassis = "kart_fusee"
-	sculpted_wheel = "roue_fusee"
-	sculpted_helm = "kart_fusee"
-	sculpted_driver = "pilote_lapine"
-	front = [0.599, -0.686, 0.308, 0.331]
-	rear = [0.579, 0.796, 0.308, 0.349]
-	column = Vector3(0, 0.632, 0.775)
-	exhausts = [Vector3(-0.4, 0.8, 1.08), Vector3(0.4, 0.8, 1.08), Vector3(0, 0.5, 1.02)]
-	stern = 1.05
-	flank = 0.4
-	joints = KartSculpt.joints(sculpted_driver)
-
-
-## Rafale : kart à motif de vagues et son pilote chat, même méthode.
-func _wave() -> void:
-	sculpted_chassis = "kart_vague"
-	sculpted_wheel = "roue_vague"
-	sculpted_helm = "kart_vague"
-	sculpted_driver = "pilote_chat"
-	front = [0.551, -0.701, 0.277, 0.357]
-	rear = [0.571, 0.754, 0.352, 0.418]
-	column = Vector3(0, 0.605, 0.796)
-	exhausts = [Vector3(0, 0.83, 1.2), Vector3(0, 0.7, 1.2)]
-	stern = 1.1
-	flank = 0.4
+## Modèles déposés puis retopologisés (tools/blender/retopo.py et pilotes.py) : kart_<kart>, roue_<kart> et pilote_<pilot>.
+## Roues avant et arrière comme `front`, puis axe du volant, échappements, `stern`, `flank` et `mast`. Cotes relevées par retopo.py (« ANCRAGE »).
+func _sculpted(kart: String, pilot: String, front_axle: Array[float], rear_axle: Array[float], axis: Vector3, pipes: Array[Vector3], back: float, side: float, height: float = 1.75) -> void:
+	sculpted_chassis = "kart_" + kart
+	sculpted_wheel = "roue_" + kart
+	sculpted_helm = sculpted_chassis
+	sculpted_driver = "pilote_" + pilot
+	front = front_axle
+	rear = rear_axle
+	column = axis
+	exhausts = pipes
+	stern = back
+	flank = side
+	mast = height
 	joints = KartSculpt.joints(sculpted_driver)
 
 
@@ -309,7 +294,7 @@ func _set_joints(d: Vector3, tail: Array[Vector3], goggles: Vector3) -> void:
 	joints.append_array(tail)
 	joints.append(goggles)
 	while joints.size() < KartDriver.Bone.size(): # Pas de visage sous la visière.
-		joints.append(joints[KartDriver.Bone.HEAD])
+		joints.append(joints[KartDriver.PARENTS[joints.size()]])
 
 
 ## Volant à une branche : on le voit tourner.

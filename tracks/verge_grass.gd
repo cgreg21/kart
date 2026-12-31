@@ -22,6 +22,8 @@ const FAR_LOD := 0.04
 var planted: int = 0
 
 var _builder: RibbonBuilder
+var _grass: ShaderMaterial
+var _petals: ShaderMaterial
 var _random := RandomNumberGenerator.new()
 ## Un raccourci croise l'échantillon en cours : chaque touffe est vérifiée.
 var _near_shortcut := false
@@ -29,9 +31,10 @@ var _near_shortcut := false
 
 func _init(builder: RibbonBuilder) -> void:
 	_builder = builder
+	add_to_group("verge_grass")
 	_random.seed = 11
-	var grass := _material(0.0)
-	var petals := _material(1.0)
+	_grass = _material(0.0)
+	_petals = _material(1.0)
 	var tuft := _tuft()
 	var flower := _flower()
 	for segment: RibbonBuilder.Segment in builder.segments:
@@ -42,14 +45,27 @@ func _init(builder: RibbonBuilder) -> void:
 			var blooms: PackedFloat32Array = []
 			for i: int in range(first, mini(first + CHUNK, segment.last)):
 				_plant(blades, blooms, segment.style, i)
-			_add(tuft, blades, grass)
-			_add(flower, blooms, petals)
+			_add(tuft, blades, _grass)
+			_add(flower, blooms, _petals)
 	for shortcut: RibbonBuilder.Cut in builder.shortcuts:
 		for first: int in range(0, shortcut.path.samples.size() - 1, CHUNK):
 			var blades: PackedFloat32Array = []
 			for i: int in range(first, mini(first + CHUNK, shortcut.path.samples.size() - 1)):
 				_plant_path(blades, shortcut.path, i)
-			_add(tuft, blades, grass)
+			_add(tuft, blades, _grass)
+
+
+func _ready() -> void:
+	apply()
+
+
+## Portée de l'herbe, selon les réglages graphiques.
+func apply() -> void:
+	var reach := Graphics.LIGHT_GRASS if Graphics.is_light() else RANGE
+	for child: Node in get_children():
+		var patch := child as MultiMeshInstance3D
+		patch.visibility_range_end = reach + CHUNK * RibbonBuilder.STEP
+		(patch.material_override as ShaderMaterial).set_shader_parameter("range", reach)
 
 
 ## Bords mangés par l'herbe et brins entre les ornières d'un raccourci, sauf aux bouts, posés sur le bitume.
@@ -111,17 +127,16 @@ func _add(mesh: Mesh, buffer: PackedFloat32Array, material: Material) -> void:
 	instance.multimesh = multimesh
 	instance.material_override = material
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	instance.visibility_range_end = RANGE + CHUNK * RibbonBuilder.STEP
 	add_child(instance)
 
 
 func _material(petals: float) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://tracks/verge_grass.gdshader")
+	material.render_priority = -10 # Avant le sol qu'elle cache, voir KartSculpt.DRAW_ORDER.
 	material.set_shader_parameter("noise", preload("res://tracks/noise.tres"))
 	material.set_shader_parameter("base_color", _builder.offroad_color.lightened(0.04))
 	material.set_shader_parameter("patch_color", _builder.patch_color)
-	material.set_shader_parameter("range", RANGE)
 	material.set_shader_parameter("petals", petals)
 	return material
 

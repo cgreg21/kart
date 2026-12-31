@@ -48,19 +48,19 @@ func _draw_track() -> void:
 	_fit()
 	for shortcut: RibbonBuilder.Cut in builder().shortcuts:
 		var path := _line(shortcut.path.samples)
-		_track.draw_polyline(path, Color(0.05, 0.07, 0.14, 0.7), 5.5, true)
+		_track.draw_polyline(path, Color(NIGHT, 0.7), 5.5, true)
 		_track.draw_polyline(path, Color(0.86, 0.6, 0.32), 2.6, true)
 	for fork: RibbonBuilder.Cut in builder().forks:
 		var path := _line(fork.path.samples)
-		_track.draw_polyline(path, Color(0.05, 0.07, 0.14, 0.85), 8.0, true)
-		_track.draw_polyline(path, Color(1.0, 0.82, 0.2), 4.0, true)
+		_track.draw_polyline(path, Color(NIGHT, 0.85), 8.0, true)
+		_track.draw_polyline(path, GOLD, 4.0, true)
 	var road := _line(builder().samples)
 	road.append(road[0])
-	_track.draw_polyline(road, Color(0.05, 0.07, 0.14, 0.85), 11.0, true)
-	_track.draw_polyline(road, Color(0.96, 0.96, 0.98, 0.95), 5.5, true)
+	_track.draw_polyline(road, Color(NIGHT, 0.85), 11.0, true)
+	_track.draw_polyline(road, RIM, 5.5, true)
 	var start := builder().samples[0]
 	var across := _flat(start.basis.x).normalized() * 9.0
-	_track.draw_line(road[0] - across, road[0] + across, ACCENT, 4.0, true)
+	_track.draw_line(road[0] - across, road[0] + across, RED, 4.0, true)
 
 
 func _line(samples: Array[Transform3D]) -> PackedVector2Array:

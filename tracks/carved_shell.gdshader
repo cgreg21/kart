@@ -14,14 +14,24 @@ varying vec3 world;
 varying vec3 face;
 varying flat float kind;
 
+#ifdef SUN_MAP
+#include "res://tracks/sun_shade.gdshaderinc"
+#endif
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SUN_MAP
+	sun_lamp = lamps_at(world, normalize(MODEL_NORMAL_MATRIX * NORMAL));
+#endif
 	face = MODEL_NORMAL_MATRIX * NORMAL;
 	kind = floor(UV.x * FINISHES);
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 }
 
 void fragment() {
+#ifdef SUN_MAP
+	vec3 plain = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; // Avant le relief de la matière.
+#endif
 	vec3 n = normalize(face);
 	vec3 side = abs(n.y) > 0.98 ? vec3(1.0, 0.0, 0.0) : normalize(cross(vec3(0.0, 1.0, 0.0), n));
 	vec3 rise = cross(n, side);
@@ -53,4 +63,11 @@ void fragment() {
 	vec3 u = (VIEW_MATRIX * vec4(side, 0.0)).xyz;
 	vec3 v = (VIEW_MATRIX * vec4(rise, 0.0)).xyz;
 	NORMAL = normalize(NORMAL * max(tilt.z, 0.3) + u * tilt.x + v * tilt.y);
+#ifdef SUN_MAP
+	float sun = sunlight(world, plain, -VERTEX.z);
+	EMISSION += ALBEDO * lamplight(sun);
+	vec2 shade = sun_shaded(vec2(1.0, 0.0), sun);
+	AO = shade.x;
+	AO_LIGHT_AFFECT = shade.y;
+#endif
 }

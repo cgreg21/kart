@@ -12,12 +12,21 @@ uniform vec3 stone_color : source_color = vec3(0.86, 0.73, 0.54);
 varying vec3 world;
 
 #include "res://tracks/caustics.gdshaderinc"
+#ifdef SUN_MAP
+#include "res://tracks/sun_shade.gdshaderinc"
+#endif
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SUN_MAP
+	sun_lamp = lamps_at(world, normalize(MODEL_NORMAL_MATRIX * NORMAL));
+#endif
 }
 
 void fragment() {
+#ifdef SUN_MAP
+	vec3 plain = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; // Avant le relief de la matière.
+#endif
 	float panel = fract(UV.y / 6.0);
 	vec3 color = base_color;
 	float soft = fwidth(UV.x) + 0.0001;
@@ -40,4 +49,11 @@ void fragment() {
 	}
 	ROUGHNESS = 0.24;
 	SPECULAR = 0.65;
+#ifdef SUN_MAP
+	float sun = sunlight(world, plain, -VERTEX.z);
+	EMISSION += ALBEDO * lamplight(sun);
+	vec2 shade = sun_shaded(vec2(1.0, 0.0), sun);
+	AO = shade.x;
+	AO_LIGHT_AFFECT = shade.y;
+#endif
 }

@@ -1,12 +1,23 @@
 class_name ItemModels
-## Modèles procéduraux des objets en piste. Avant vers -Z ; meshes et matière partagés par tous les exemplaires.
+## Modèles des objets en piste, sculptés (assets/karts/objet_*) ou procéduraux. Avant vers -Z ; meshes et matières partagés par tous les exemplaires.
+
+## Modèles sculptés : nom, et pose du modèle, haut de 1 m et posé au sol.
+const SCULPTED: Dictionary[StringName, String] = {&"box": "objet_caisse", &"hornet": "objet_frelon", &"turbine": "objet_fusee",
+	&"bomb": "objet_petard", &"magnet": "objet_aimant", &"cloud": "objet_nuage", &"ghost": "objet_revenant",
+	&"boomerang": "objet_boomerang", &"spring": "objet_ressort", &"squid": "objet_poulpe", &"mimic_jaw": "objet_piege_bas", &"mimic_lid": "objet_piege_haut",
+	&"potion": "objet_potion", &"tornado": "objet_tornade_corps", &"swap": "objet_echange",
+	&"shark": "objet_requin", &"shark_jaw": "objet_requin_machoire", &"anvil": "objet_enclume", &"chicks": "objet_poussins",
+	&"chili": "objet_piment", &"snowball": "objet_boule_neige", &"hourglass": "objet_sablier"}
 
 static var _material: StandardMaterial3D
 static var _meshes: Dictionary[StringName, Mesh] = {}
+static var _skins: Dictionary[StringName, ShaderMaterial] = {}
 
 
-## `model` : &"box", &"puck", &"hornet" ou &"jelly".
-static func instance(model: StringName) -> MeshInstance3D:
+## `model` : clé de SCULPTED, &"puck" ou &"jelly".
+static func instance(model: StringName) -> Node3D:
+	if model in SCULPTED:
+		return _sculpted(model)
 	if _material == null:
 		_material = PartMesh.material(true)
 		_material.emission_texture = null # Légère lueur : lisibles même dans l'ombre ou sous l'eau.
@@ -19,39 +30,36 @@ static func instance(model: StringName) -> MeshInstance3D:
 	return result
 
 
+static func _sculpted(model: StringName) -> Node3D:
+	if model not in _meshes:
+		var source := KartSculpt.instance(SCULPTED[model], Color.WHITE)
+		_meshes[model] = source.mesh
+		_skins[model] = source.material_override
+		_skins[model].set_shader_parameter("glow", 0.0 if model == &"snowball" else 0.14) # Lisibles même dans l'ombre ou sous l'eau.
+		source.free()
+	var part := MeshInstance3D.new()
+	part.mesh = _meshes[model]
+	part.material_override = _skins[model]
+	match model:
+		&"box": part.transform = Transform3D(Basis.from_scale(Vector3.ONE * 1.25), Vector3(0, -0.625, 0))
+		&"hornet": part.position.y = -0.38
+		&"bomb": part.position.y = -ItemBomb.RADIUS
+		&"snowball": part.position.y = -0.5 # Elle tourne sur son centre.
+		&"boomerang": part.transform = Transform3D(Basis.from_scale(Vector3(1, 0.7, 1)), Vector3(0, -0.09, 0.0)) # Aplati ; il tourne autour de son coude.
+		&"magnet": part.transform = Transform3D(Basis.IDENTITY, Vector3(0, -0.3, 0))
+		&"turbine": part.transform = Transform3D(Basis(Vector3.RIGHT, -PI / 2.0) * 0.8, Vector3(0, 0, 0.4)) # Couchée, le nez vers l'avant.
+	var result := Node3D.new()
+	result.add_child(part)
+	return result
+
+
 static func _build(model: StringName) -> Mesh:
 	var parts := PartMesh.new()
 	parts.finish = PartMesh.Finish.PAINT
 	match model:
-		&"box": _box(parts)
 		&"puck": _puck(parts)
-		&"hornet": _hornet(parts)
 		_: _jelly(parts)
 	return PartMesh.with_lods(parts.commit())
-
-
-## Cage arrondie bicolore autour d'une étoile, posée sur un coin.
-static func _box(parts: PartMesh) -> void:
-	var h := 0.58
-	var tones: Array[Color] = [Color(0.1, 0.75, 0.95), Color(1.0, 0.45, 0.2), Color(0.65, 0.35, 0.95)]
-	for axis: int in 3:
-		for u: float in [-h, h]:
-			for v: float in [-h, h]:
-				var from := Vector3.ZERO
-				from[axis] = -h
-				from[(axis + 1) % 3] = u
-				from[(axis + 2) % 3] = v
-				var to := from
-				to[axis] = h
-				parts.tube([from, to] as Array[Vector3], 0.085, tones[axis], 6, 1)
-	for x: float in [-h, h]:
-		for y: float in [-h, h]:
-			for z: float in [-h, h]:
-				parts.sphere(0.15, 0.3, Vector3(x, y, z), Color(1.0, 0.97, 0.9), 8)
-	for i: int in 5: # Étoile à cinq branches, en relief des deux côtés.
-		var angle := TAU * i / 5.0
-		parts.cylinder(0.17, 0.0, 0.34, Vector3(sin(angle) * 0.3, cos(angle) * 0.3, 0), Color(1.0, 0.84, 0.2), Vector3(0, 0, -angle), 5)
-	parts.sphere(0.24, 0.36, Vector3.ZERO, Color(1.0, 0.84, 0.2), 10)
 
 
 static func _puck(parts: PartMesh) -> void:
@@ -61,21 +69,6 @@ static func _puck(parts: PartMesh) -> void:
 	for i: int in 3: # Ailettes : la rotation se voit.
 		var angle := TAU * i / 3.0
 		parts.box(Vector3(0.1, 0.1, 0.3), Vector3(cos(angle), 0, -sin(angle)) * 0.17 + Vector3.UP * 0.09, Color(0.97, 1.0, 0.95), Vector3(0, angle + PI / 2.0, 0))
-
-
-static func _hornet(parts: PartMesh) -> void:
-	var gold := ItemCatalog.COLORS[ItemCatalog.Kind.HORNET]
-	var dark := Color(0.12, 0.09, 0.08)
-	parts.loft([[-0.12, 0.0, 0.18, 0.18], [0.05, 0.0, 0.29, 0.28], [0.3, 0.0, 0.27, 0.26], [0.55, -0.03, 0.12, 0.12]], gold, Vector3.ZERO, Vector3.ZERO, 2.2, 12)
-	for z: float in [0.1, 0.32]:
-		parts.torus(0.27 if z < 0.2 else 0.245, 0.045, dark, Vector3(0, 0, z), Vector3(0, PI / 2.0, 0), 14)
-	parts.cylinder(0.08, 0.0, 0.3, Vector3(0, -0.04, 0.68), dark, Vector3(PI / 2.0, 0, 0), 7)
-	parts.sphere(0.24, 0.46, Vector3(0, 0.05, -0.26), gold.lightened(0.15), 12)
-	for side: float in [-1.0, 1.0]:
-		parts.sphere(0.1, 0.2, Vector3(side * 0.13, 0.13, -0.42), dark, 8)
-		parts.sphere(0.035, 0.07, Vector3(side * 0.12, 0.18, -0.505), Color.WHITE, 6)
-		parts.tube([Vector3(side * 0.06, 0.25, -0.3), Vector3(side * 0.12, 0.45, -0.4), Vector3(side * 0.2, 0.5, -0.52)] as Array[Vector3], 0.018, dark, 5, 2)
-		parts.loft([[0.0, 0.0, 0.05, 0.02], [0.3, 0.05, 0.17, 0.02], [0.62, 0.1, 0.12, 0.015], [0.72, 0.12, 0.03, 0.01]], Color(0.85, 0.95, 1.0), Vector3(side * 0.1, 0.22, 0.05), Vector3(-0.35, side * 1.15, 0), 2.0, 8)
 
 
 ## Méduse gluante : dôme brillant, yeux ronds et coulures.

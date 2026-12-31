@@ -49,6 +49,7 @@ func _adapt(delta: float) -> void:
 	if not GameSettings.values.adaptive or get_tree().paused or get_tree().get_first_node_in_group("camera_rigs") == null:
 		if not GameSettings.values.adaptive:
 			_set_scale(1.0)
+			Graphics.strained = false
 		_restart()
 		return
 	if _measured.is_empty():
@@ -64,7 +65,11 @@ func _adapt(delta: float) -> void:
 		_gpu += RenderingServer.viewport_get_measured_render_time_gpu(view.get_viewport_rid())
 	if _elapsed < WINDOW:
 		return
-	var wanted := Graphics.adapt(Graphics.adapted, _elapsed * 1000.0 / _frames, _gpu / _frames, 1000.0 / _target())
+	var frame := _elapsed * 1000.0 / _frames
+	var budget := 1000.0 / _target()
+	var lowest := Graphics.lowest(Graphics.render_height(get_window().size))
+	var wanted := Graphics.adapt(Graphics.adapted, frame, _gpu / _frames, budget, lowest)
+	Graphics.strained = Graphics.is_strained(Graphics.adapted, frame, _gpu / _frames, budget, lowest)
 	_calm = _calm + 1 if wanted > Graphics.adapted else 0
 	if wanted < Graphics.adapted or _calm >= PATIENCE:
 		_set_scale(wanted)

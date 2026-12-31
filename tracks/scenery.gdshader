@@ -16,6 +16,11 @@ varying float leafy;
 varying flat float kind;
 varying flat float seed;
 
+#ifdef SUN_MAP
+varying vec3 world;
+#include "res://tracks/sun_shade.gdshaderinc"
+#endif
+
 void vertex() {
 	model = VERTEX;
 	shape = NORMAL;
@@ -30,6 +35,10 @@ void vertex() {
 		vec2 seat = floor(vec2(VERTEX.x / 1.5, VERTEX.z / 1.6) + 0.5);
 		VERTEX.y -= abs(sin(TIME * 5.0 + seat.x * 2.4 + seat.y * 1.7)) * UV.y;
 	}
+#ifdef SUN_MAP
+	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	sun_lamp = lamps_at(world, normalize(MODEL_NORMAL_MATRIX * NORMAL));
+#endif
 	COLOR.rgb = mix(COLOR.rgb / 12.92, pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), step(0.04045, COLOR.rgb));
 }
 
@@ -51,6 +60,9 @@ vec3 windows() {
 }
 
 void fragment() {
+#ifdef SUN_MAP
+	vec3 plain = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; // Avant le relief de la matière.
+#endif
 	// Touffes de feuilles : une seule projection oblique suffit à cette distance.
 	vec2 leaves = (texture(grain, vec2(model.x + model.z * 0.6, model.y - model.z * 0.5) / 5.5).rg * 2.0 - 1.0) * leafy;
 	ALBEDO = COLOR.rgb * (1.0 + (leaves.x + leaves.y) * 0.6);
@@ -98,4 +110,11 @@ void fragment() {
 			ALBEDO = vec3(0.1);
 		}
 	}
+#ifdef SUN_MAP
+	float sun = sunlight(world, plain, -VERTEX.z);
+	EMISSION += ALBEDO * lamplight(sun);
+	vec2 shade = sun_shaded(vec2(1.0, 0.0), sun);
+	AO = shade.x;
+	AO_LIGHT_AFFECT = shade.y;
+#endif
 }

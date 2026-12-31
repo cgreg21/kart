@@ -129,6 +129,8 @@ extends Resource
 @export_range(0.0, 5.0, 0.05, "suffix:s") var hit_immunity: float = 1.8
 ## [E] Masse relative : le plus lourd est moins repoussé.
 @export_range(0.2, 5.0, 0.05) var weight: float = 1.0
+## [E] Échelle du kart et de son pilote ; ne change que l'aspect et le contact entre karts.
+@export_range(0.7, 1.3, 0.01) var size: float = 1.0
 ## [E]
 @export_range(0.0, 1.0, 0.01) var wall_restitution: float = 0.35
 @export_range(0.0, 1.0, 0.01) var wall_speed_loss: float = 0.55

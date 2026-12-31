@@ -55,18 +55,28 @@ vec3 graded(vec3 c) {
 	return min(c, vec3(0.92)) + over / (1.0 + over * 6.0);
 }
 
+// Part visible du soleil : la même pour toute l'image, donc lue une fois par sommet et non par pixel.
+varying flat float sun_seen;
+
+void vertex() {
+	sun_seen = 0.0;
+	if (look > 0.0 && sun_force > 0.0) {
+		vec2 size = vec2(textureSize(screen, 0));
+		for (int i = 0; i < 5; i++) {
+			float a = float(i) * 1.2566;
+			vec2 at = sun_at + vec2(cos(a), sin(a) * size.x / size.y) * 0.007;
+			sun_seen += smoothstep(0.8, 0.97, dot(textureLod(screen, clamp(at, 0.001, 0.999), 0.0).rgb, EYE)) * 0.2;
+		}
+	}
+}
+
 // Voile de lumière autour du soleil, avec de larges rayons à peine visibles.
 vec3 dazzle(vec2 uv, float ratio) {
-	float seen = 0.0;
-	for (int i = 0; i < 5; i++) {
-		float a = float(i) * 1.2566;
-		vec2 at = sun_at + vec2(cos(a), sin(a) * ratio) * 0.007;
-		seen += smoothstep(0.8, 0.97, dot(textureLod(screen, clamp(at, 0.001, 0.999), 0.0).rgb, EYE)) * 0.2;
-	}
 	vec2 from = (uv - sun_at) * vec2(1.0, 1.0 / ratio);
 	float away = length(from);
-	float ray = 0.8 + 0.2 * sin(atan(from.y, from.x) * 9.0 + TIME * 0.15) * sin(atan(from.y, from.x) * 5.0 - TIME * 0.1);
-	return sun_color * (0.34 * exp(-away * 7.0) + 0.13 * exp(-away * 2.2) * ray) * seen * sun_force;
+	float angle = atan(from.y, from.x);
+	float ray = 0.8 + 0.2 * sin(angle * 9.0 + TIME * 0.15) * sin(angle * 5.0 - TIME * 0.1);
+	return sun_color * (0.34 * exp(-away * 7.0) + 0.13 * exp(-away * 2.2) * ray) * sun_seen * sun_force;
 }
 
 // Décalage de l'image vue à travers l'eau : deux houles lentes et un frisson.
@@ -114,7 +124,7 @@ void fragment() {
 	}
 	if (look > 0.0) {
 		vec3 fine = clamp(total, 0.0, 1.0);
-		if (sun_force > 0.0) {
+		if (sun_force * sun_seen > 0.0) {
 			vec3 glare = dazzle(SCREEN_UV, SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x);
 			fine = 1.0 - (1.0 - fine) * (1.0 - glare);
 		}

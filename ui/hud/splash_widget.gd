@@ -2,8 +2,7 @@ class_name SplashWidget
 extends HudWidget
 ## Annonces au centre : feux de départ, temps au tour, dernier tour.
 
-const RED := Color(1.0, 0.2, 0.16)
-const GREEN := Color(0.25, 0.95, 0.4)
+const GREEN := Color(0.5, 0.86, 0.2)
 
 var _message: String = ""
 var _color: Color = PAPER
@@ -45,7 +44,7 @@ func announce(message: String, color: Color = PAPER, duration: float = 1.5) -> v
 func countdown(number: int) -> void:
 	_number = number
 	_lights = 1.2
-	announce(str(number) if number > 0 else "PARTEZ !", PAPER if number > 0 else GREEN, 0.95)
+	announce(str(number) if number > 0 else "PARTEZ !", GOLD if number > 0 else GREEN, 0.95)
 
 
 func clear() -> void:
@@ -62,13 +61,13 @@ func _draw() -> void:
 	if _left > 0.0:
 		# Arrive un peu trop grand, se cale, puis s'efface.
 		var pop := 1.0 + 0.7 * exp(-_age * 14.0)
-		text(Vector2(center.x, center.y - 62.0), _message, int((112 if _message.length() < 3 else 68) * pop), Color(_color, clampf(_left * 5.0, 0.0, 1.0)), 0.5, 16)
+		MenuArt.title(self, Vector2(center.x, center.y - 62.0), _message, int((124 if _message.length() < 3 else 72) * pop), Color(_color, clampf(_left * 5.0, 0.0, 1.0)), _color.lerp(WINE, 0.35), 0.5)
 
 
 ## Un feu rouge de plus à chaque seconde, puis tous au vert.
 func _draw_lights(center: Vector2) -> void:
 	var lit := 3 if _number == 0 else 4 - _number
-	slab(Rect2(center - Vector2(118, 38), Vector2(236, 76)), INK, ACCENT)
+	plate(Rect2(center - Vector2(118, 40), Vector2(236, 80)))
 	for i: int in 3:
 		var at := center + Vector2((i - 1) * 66.0, 0)
 		var color := GREEN if _number == 0 else RED
@@ -77,4 +76,4 @@ func _draw_lights(center: Vector2) -> void:
 			disc(at, 25.0, color)
 			disc(at + Vector2(-8, -9), 6.0, Color(1, 1, 1, 0.55))
 		else:
-			disc(at, 25.0, Color(0.14, 0.16, 0.24))
+			disc(at, 25.0, ROAD.darkened(0.4))

@@ -30,7 +30,12 @@ func track() -> int:
 
 
 func title() -> String:
-	return "Coupe des %s" % TrackCatalog.CUP_NAMES[cup] if TrackCatalog.CUP_NAMES[cup].ends_with("s") else "Coupe de %s" % TrackCatalog.CUP_NAMES[cup]
+	return cup_title(cup)
+
+
+static func cup_title(index: int) -> String:
+	var name := TrackCatalog.CUP_NAMES[index]
+	return ("Coupe des %s" if name.ends_with("s") else "Coupe de %s") % name
 
 
 ## `order` : noms du premier au dernier.

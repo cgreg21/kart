@@ -7,6 +7,11 @@ const FOLDER := "res://assets/karts/"
 const SHADER := preload("res://gameplay/kart/kart_sculpt.gdshader")
 
 
+## Le moteur mobile dessine les objets opaques par priorité. Les karts d'abord : la route et le décor qu'ils cachent ne sont pas
+## calculés pour rien. Suivent l'herbe (VergeGrass) et, en dernier, la mer (Scenery).
+const DRAW_ORDER := -20
+
+
 ## Maillage prêt à l'emploi ; avec son `skin` s'il a un squelette.
 ## `part` : objet voulu, si le modèle en contient plusieurs qui partagent ses textures ; par défaut, le premier.
 static func instance(name: String, team: Color, part: String = "") -> MeshInstance3D:
@@ -33,13 +38,14 @@ static func skeleton(name: String) -> Skeleton3D:
 	return result
 
 
-## Position de chaque os de KartDriver.Bone dans le modèle.
+## Position de chaque os de KartDriver.Bone dans le modèle ; celle de son parent s'il n'existe pas (oreilles, pinces…).
 static func joints(name: String) -> PackedVector3Array:
 	var scene := _scene(name)
 	var skeleton := scene.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var result: PackedVector3Array = []
 	for bone: String in KartDriver.Bone:
-		result.append(skeleton.get_bone_global_rest(skeleton.find_bone(bone)).origin)
+		var found := skeleton.find_bone(bone)
+		result.append(skeleton.get_bone_global_rest(found).origin if found >= 0 else result[KartDriver.PARENTS[result.size()]])
 	scene.free()
 	return result
 
@@ -51,6 +57,7 @@ static func _scene(name: String) -> Node:
 static func _material(name: String, team: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = SHADER
+	material.render_priority = DRAW_ORDER
 	material.set_shader_parameter("team", team)
 	for map: String in ["couleur", "matiere", "relief", "lueur"]:
 		var path := FOLDER + name + "_" + map + ".png"

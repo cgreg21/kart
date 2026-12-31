@@ -80,6 +80,21 @@ func test_crossings_leave_headroom() -> void:
 							check(apart > segment.style.width / 2.0, "%s : %s passe à %.1f m de %s" % [TrackCatalog.NAMES[index], fork.path.segments[0].name, gap, segment.name])
 
 
+## Une autre route en antigravité ne l'allume pas là où elle recouvre le tracé.
+func test_joints_stay_ordinary() -> void:
+	for index: int in circuits():
+		var track := TrackCatalog.lay_out(index)
+		for fork: RibbonBuilder.Cut in track.forks:
+			var segment := fork.path.segments[0]
+			var ends: Array[int] = [fork.first, fork.last]
+			if not segment.style.antigravity or ends.any(func(i: int) -> bool: return track._segment_of(i).style.antigravity):
+				continue
+			var half := segment.style.width / 2.0
+			var laps := fork.path._laps(segment, -half, half, track)
+			check(laps.x > 0 and laps.y > 0, "%s : raccords ordinaires, %s rangées" % [segment.name, laps])
+			check(laps.x + laps.y < fork.path.samples.size() - 10, "%s : l'antigravité garde sa place" % segment.name)
+
+
 ## En course, les adversaires se partagent entre les routes.
 func test_rivals_use_both_roads() -> void:
 	for index: int in circuits():

@@ -70,6 +70,16 @@ func test_adaptive_resolution() -> void:
 	check(Graphics.adapt(Graphics.ADAPTIVE_LOWEST, 40.0, 38.0, budget) == Graphics.ADAPTIVE_LOWEST, "plancher")
 	check(Graphics.adapt(0.8, budget, 5.0, budget) > 0.8, "remonte avec de la marge")
 	check(Graphics.adapt(0.8, budget, 12.0, budget) == 0.8, "sinon ne bouge pas")
+	check(Graphics.adapt(1.0, 23.0, 13.6, budget) < 1.0, "baisse aussi quand l'affichage, non mesuré, prend le reste")
+	check(Graphics.adapt(1.0, 40.0, 30.0, budget) < Graphics.adapt(1.0, 25.0, 20.0, budget), "plus vite quand le retard est grand")
+	check(Graphics.adapt(0.65, 40.0, 38.0, budget, 0.5) < 0.65, "plus bas quand l'image est très fine")
+	Graphics.strained = false
+	check(not Graphics.is_strained(0.8, 30.0, 25.0, budget, 0.5), "de la marge : le flou reste")
+	check(Graphics.is_strained(0.5, 30.0, 25.0, budget, 0.5), "au plancher et en retard : le flou s'efface")
+	check(not Graphics.is_strained(0.5, 30.0, 6.0, budget, 0.5), "pas si c'est le processeur")
+	Graphics.strained = true
+	check(Graphics.is_strained(0.5, 15.0, 9.0, budget, 0.5), "et ne clignote pas")
+	Graphics.strained = false
 
 
 func test_idle_hud_is_not_redrawn() -> void:

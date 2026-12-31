@@ -10,6 +10,11 @@ uniform float range = 62.0;
 uniform float petals = 0.0;
 varying vec3 tint;
 
+#ifdef SUN_MAP
+varying flat float sunny; // Une seule lecture par touffe.
+#include "res://tracks/sun_shade.gdshaderinc"
+#endif
+
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
 	vec3 up = normalize(MODEL_MATRIX[1].xyz);
@@ -30,6 +35,9 @@ void vertex() {
 		tint = UV.x > 0.75 ? vec3(0.95, 0.5, 0.03) : bloom;
 	}
 	NORMAL = up;
+#ifdef SUN_MAP
+	sunny = sunlight_point(root + up * 0.15, SUN_BIAS);
+#endif
 }
 
 void fragment() {
@@ -37,5 +45,10 @@ void fragment() {
 	ROUGHNESS = 0.9;
 	SPECULAR = 0.15;
 	BACKLIGHT = tint * vec3(0.5, 0.48, 0.2); // Le soleil traverse les brins.
+#ifdef SUN_MAP
+	vec2 shade = sun_shaded(vec2(1.0, 0.0), sunny);
+	AO = shade.x;
+	AO_LIGHT_AFFECT = shade.y;
+#endif
 	NORMAL = FRONT_FACING ? NORMAL : -NORMAL; // Éclairé comme le sol, des deux côtés.
 }

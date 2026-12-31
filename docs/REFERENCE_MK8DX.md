@@ -111,7 +111,7 @@ entre ces trois points et appliqués à ses propres réglages :
 | Vitesse des mini-turbos | × 1,055 | × 1,10 | × 1,15 |
 | Seuils de charge | 280, 590, 900 | 256, 542, 828 | 200, 430, 660 |
 
-La répartition des niveaux entre les six karts est propre au projet.
+La répartition des niveaux entre les treize karts est propre au projet.
 
 Grand Prix (douze participants) :
 

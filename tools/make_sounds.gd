@@ -16,6 +16,13 @@ const ENGINES: Array[Array] = [
 	[52, 110.0, 0.022, 0.35, 0.20, 0.0, 220.0],
 	[96, 330.0, 0.010, 0.15, 0.10, 1430.0, 392.0],
 	[66, 160.0, 0.016, 0.45, 0.30, 0.0, 262.0],
+	[110, 380.0, 0.008, 0.14, 0.12, 1180.0, 415.0],
+	[88, 190.0, 0.014, 0.30, 0.22, 0.0, 294.0],
+	[48, 120.0, 0.024, 0.40, 0.28, 0.0, 208.0],
+	[92, 240.0, 0.011, 0.18, 0.14, 880.0, 349.0],
+	[60, 145.0, 0.018, 0.30, 0.34, 620.0, 247.0],
+	[36, 170.0, 0.030, 0.30, 0.55, 0.0, 196.0],
+	[76, 260.0, 0.012, 0.28, 0.13, 0.0, 311.0],
 ]
 
 var _random := RandomNumberGenerator.new()
@@ -23,9 +30,16 @@ var _random := RandomNumberGenerator.new()
 
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(FOLDER)
-	for i: int in ENGINES.size():
+	var only := -1 # « -- moteurs=6 » : seulement les moteurs à partir du sixième, sans refaire les autres sons.
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("moteurs="):
+			only = int(argument.get_slice("=", 1))
+	for i: int in range(maxi(only, 0), ENGINES.size()):
 		_save("engine_%d" % i, _engine(ENGINES[i], false))
 		_save("engine_%d_high" % i, _engine(ENGINES[i], true))
+	if only >= 0:
+		quit()
+		return
 	_make_loops()
 	_make_driving()
 	_make_items()

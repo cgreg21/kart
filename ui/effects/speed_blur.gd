@@ -33,12 +33,12 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	_follow_water(delta)
-	var level: int = GameSettings.values.motion_blur
+	var level: int = 0 if Graphics.strained else GameSettings.values.motion_blur
 	var pace := absf(rig.kart.forward_speed) / rig.kart.stats.max_speed
 	var strength := STRENGTH[level] * (smoothstep(0.45, 1.1, pace) + rig.boost_amount * 0.6)
 	var turn := TURN[level] * rig.kart.yaw_rate * smoothstep(0.3, 0.8, pace)
 	var wet := _depth * (1.0 + _churn)
-	var look: int = GameSettings.values.look
+	var look: int = 0 if Graphics.is_light() else GameSettings.values.look
 	_veil.visible = look > 0 or strength > 0.004 or absf(turn) > 0.002 or wet > 0.01 or _drip > 0.01
 	if _veil.visible:
 		_material.set_shader_parameter("water", wet if wet > 0.01 else 0.0)

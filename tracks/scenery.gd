@@ -174,6 +174,7 @@ func swaying(mesh: Mesh, place: Transform3D, axis: Vector3, angle: float, second
 	var instance := _moving(mesh)
 	pivot.add_child(instance)
 	var swing := axis.normalized() * deg_to_rad(angle)
+	SunShade.moves(instance)
 	var tween := instance.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(instance, "rotation", swing, seconds / 2.0).from(-swing)
 	tween.tween_property(instance, "rotation", -swing, seconds / 2.0)
@@ -702,6 +703,7 @@ func hover(mesh: Mesh, place: Transform3D, height: float = 1.0, seconds: float =
 		return
 	var instance := single(mesh, place)
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	SunShade.moves(instance)
 	var tween := instance.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
 	tween.tween_property(instance, "position:y", place.origin.y + height, seconds / 2.0).from(place.origin.y)
 	tween.tween_property(instance, "position:y", place.origin.y, seconds / 2.0)
@@ -714,6 +716,7 @@ func spinning(mesh: Mesh, place: Transform3D, axis: Vector3, seconds: float) -> 
 	_parent.add_child(pivot)
 	var instance := _moving(mesh)
 	pivot.add_child(instance)
+	SunShade.moves(instance)
 	instance.create_tween().set_loops().tween_property(instance, "rotation", axis.normalized() * TAU, seconds).from(Vector3.ZERO)
 
 
@@ -880,6 +883,7 @@ func windmills(section: String, side: float, places: Array[float]) -> void:
 		axis.transform = _facing(section, side, places[i]).translated_local(Vector3(0, 11.4, -3.3))
 		axis.add_child(rotor)
 		_parent.add_child(axis)
+		SunShade.moves(rotor)
 		rotor.create_tween().set_loops().tween_property(rotor, "rotation:z", TAU, 11.0 + i * 2.0).from(0.0)
 
 
@@ -1021,6 +1025,7 @@ func _ring_mesh(margin: float, profile: Array[Vector2], material: Material, side
 func _sea_material(deep: Color, shallow: Color) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://tracks/sea.gdshader")
+	material.render_priority = 5 # Après la côte qui la cache, voir KartSculpt.DRAW_ORDER.
 	material.set_shader_parameter("deep_color", deep)
 	material.set_shader_parameter("shallow_color", shallow)
 	material.set_shader_parameter("ripples", preload("res://tracks/grain.tres"))

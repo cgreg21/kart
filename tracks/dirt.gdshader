@@ -14,11 +14,21 @@ varying vec3 world;
 
 #include "res://tracks/turf.gdshaderinc"
 
+#ifdef SUN_MAP
+#include "res://tracks/sun_shade.gdshaderinc"
+#endif
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SUN_MAP
+	sun_lamp = lamps_at(world, normalize(MODEL_NORMAL_MATRIX * NORMAL));
+#endif
 }
 
 void fragment() {
+#ifdef SUN_MAP
+	vec3 plain = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; // Avant le relief de la matière.
+#endif
 	vec2 at = world.xz;
 	float across = abs(UV.x);
 	float rough = ragged(noise, grain, at);
@@ -40,4 +50,11 @@ void fragment() {
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.15;
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(clods.x, 0.0, clods.y, 0.0)).xyz * 0.3);
+#ifdef SUN_MAP
+	float sun = sunlight(world, plain, -VERTEX.z);
+	EMISSION += ALBEDO * lamplight(sun);
+	vec2 shade = sun_shaded(vec2(1.0, 0.0), sun);
+	AO = shade.x;
+	AO_LIGHT_AFFECT = shade.y;
+#endif
 }

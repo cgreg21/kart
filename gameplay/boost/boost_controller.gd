@@ -31,6 +31,24 @@ func step(delta: float) -> void:
 		boost_ended.emit()
 
 
+## Interrompt un boost avant la fin de sa durée.
+func cancel(spec: BoostSpec) -> void:
+	if _remaining.erase(spec):
+		_refresh()
+		if current == null:
+			boost_ended.emit()
+
+
+## Boosts en cours et temps restants, pour les rendre après un déplacement qui les efface.
+func saved() -> Dictionary[BoostSpec, float]:
+	return _remaining.duplicate()
+
+
+func restore(remaining_times: Dictionary[BoostSpec, float]) -> void:
+	_remaining = remaining_times
+	_refresh()
+
+
 func reset() -> void:
 	var was_active := is_active()
 	_remaining.clear()

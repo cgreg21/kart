@@ -8,6 +8,14 @@ extends Node3D
 ## Environnement appliqué quand l'œil de la caméra est sous l'eau.
 @export var underwater: Environment
 
+## Part de la taille d'un gros kart rattrapée par le recul de la caméra : il reste plus imposant qu'un petit.
+const BIG_KART := 0.6
+## Recul derrière l'œil (m) à partir duquel plus rien d'un kart ne dépasse dans l'image.
+const BEHIND := 3.0
+## Distance (m) à partir de laquelle l'habillage d'un kart change une image sur deux, et rythme derrière les caméras.
+const FAR := 60.0
+const UNSEEN_RHYTHM := 4
+
 ## Nombre de joueurs qui se partagent l'écran.
 var shared: int = 1
 
@@ -47,6 +55,25 @@ static func nearest_squared(node: Node3D) -> float:
 		if camera:
 			best = camera.global_position.distance_squared_to(at)
 	return best
+
+
+## Vrai si aucune caméra de course ne peut voir `node`, un kart ou plus petit : il est derrière chacune d'elles.
+static func behind_all(node: Node3D) -> bool:
+	var at := node.global_position
+	for rig: RacingCameraRig in _active:
+		var eye := rig.camera.global_transform
+		if (at - eye.origin).dot(eye.basis.z) < BEHIND:
+			return false
+	return not _active.is_empty()
+
+
+## Images entre deux mises à jour de l'habillage d'un kart : aucune n'est sautée de près, et il en faut peu là où personne ne regarde.
+static func rhythm(node: Node3D) -> int:
+	if _active.is_empty():
+		return 1
+	if behind_all(node):
+		return UNSEEN_RHYTHM
+	return 2 if nearest_squared(node) > FAR * FAR else 1
 
 
 func _enter_tree() -> void:
@@ -111,8 +138,9 @@ func step(delta: float, target: Transform3D, look_back: bool) -> void:
 	var side := view.cross(_up).normalized()
 	var anchor := target.origin + _up * _vertical_lag
 	var pivot := anchor + _up * (settings.look_height + settings.rescue_look * _rescue)
-	var distance := settings.distance + settings.boost_distance * boost_amount + settings.glide_distance * _glide + settings.rescue_distance * _rescue
-	var height := settings.height + settings.glide_height * _glide + settings.rescue_height * _rescue
+	var room := 1.0 + maxf(kart.stats.size * kart.items.bulk() - 1.0, 0.0) * BIG_KART # Un gros kart ne doit pas cacher la route.
+	var distance := settings.distance * room + settings.boost_distance * boost_amount + settings.glide_distance * _glide + settings.rescue_distance * _rescue
+	var height := settings.height * room + settings.glide_height * _glide + settings.rescue_height * _rescue
 	var wanted := anchor - view * distance + _up * height
 	var eye := _avoid_obstacles(delta, pivot, wanted)
 	var offset := -_side_offset if look_back else _side_offset

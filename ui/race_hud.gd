@@ -41,6 +41,7 @@ func _ready() -> void:
 
 
 func _add_gauges(parent: Node, seat: int) -> void:
+	_add(parent, InkWidget.new(), Control.PRESET_FULL_RECT, Vector2.ZERO, seat) # Sous le reste : les jauges restent lisibles.
 	_add(parent, LapWidget.new(), Control.PRESET_TOP_LEFT, Vector2(420, 310), seat)
 	_add(parent, ItemWidget.new(), Control.PRESET_CENTER_TOP, Vector2(300, 140), seat)
 	_add(parent, MinimapWidget.new(), Control.PRESET_TOP_RIGHT, Vector2(230, 270), seat)

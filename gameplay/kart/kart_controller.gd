@@ -23,6 +23,11 @@ const WALL_NORMAL_LIMIT := 0.6
 const TRICK_BUFFER := 0.15
 ## Le contact avec un mur reste vrai un court instant après le rebond.
 const WALL_CONTACT_TIME := 0.25
+## Hauteur (m) où l'on cherche les bords de la route, à portée de roue, et recul au plus par pas contre l'un d'eux.
+const WHEEL_HEIGHT := 0.5
+const WALL_PUSH := 0.12
+## Où les chercher : sur les côtés, et devant en biais pour un kart qui pique du nez dans le mur.
+const WALL_WAYS: Array[Vector3] = [Vector3.LEFT, Vector3.RIGHT, Vector3(-0.7071, 0, -0.7071), Vector3(0.7071, 0, -0.7071)]
 
 @export var stats: KartStats
 @export var command_source: CommandSource
@@ -54,6 +59,13 @@ var _stall: float = 0.0
 var _immunity: float = 0.0
 var _hop_lock: float = 0.0
 var _wall_slide: float = 0.0
+## Un essieu par entrée : écart du moyeu, position en long, rayon et demi-largeur de la roue (m). Donné par KartVisuals.
+var _axles: Array[Vector4] = []
+## Portée du plus grand essieu, et requête réutilisée pour chercher les bords.
+var _axle_reach: float = 0.0
+var _feeler := PhysicsRayQueryParameters3D.new()
+## Repli des roues en antigravité, de 0 à 1 : à plat, elles débordent bien plus.
+var _spread: float = 0.0
 var _wall_contact: float = 0.0
 var _last_surface: TrackSurface = null
 var _can_trick: bool = false
@@ -73,6 +85,7 @@ var _drift_press_age: float = INF
 func _ready() -> void:
 	add_to_group("karts")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	_feeler.collision_mask = LAYER_WALLS
 	drift.stats = stats
 	glide.stats = stats
 	drift.hopped.connect(_on_hopped)
@@ -93,8 +106,13 @@ func _physics_process(delta: float) -> void:
 	var previous_speed := forward_speed
 	_wall_slide = maxf(_wall_slide - delta, 0.0)
 	_wall_contact = maxf(_wall_contact - delta, 0.0)
+	if items.dizzy > 0.0 and command_source is PlayerInput: # Pris de vertige, il confond sa gauche et sa droite.
+		command.steer = -command.steer
 	boost.step(delta)
 	items.step(delta, command)
+	if items.shark > 0.0:
+		_ride(delta)
+		return
 	_update_ground(delta)
 	_update_trick(delta)
 	glide.step(delta, grounded, not grounded and not probe.hit)
@@ -133,6 +151,10 @@ func release(target: Transform3D) -> void:
 ## Arrête le kart et oublie tout ce qui était en cours.
 func _halt(normal: Vector3) -> void:
 	velocity = Vector3.ZERO
+	items.shark = 0.0 # Déplacé, il ne suit plus la route du Requin.
+	items.guide = null
+	items.spicy = 0.0
+	items.singed = 0.0
 	held_throttle = 0.0
 	draft = 0.0
 	grounded = false
@@ -180,10 +202,10 @@ func stall(duration: float) -> void:
 	_stall = duration
 
 
-## Touché par un objet de `by`. Le bouclier ou le répit qui suit un premier choc protègent.
-func take_hit(by: KartController = null) -> void:
+## Touché par un objet de `by`. Le bouclier ou le répit qui suit un premier choc protègent ; vrai si le coup a porté.
+func take_hit(by: KartController = null) -> bool:
 	if carried or _immunity > 0.0 or items.absorb_hit():
-		return
+		return false
 	drift.cancel()
 	boost.reset()
 	draft = 0.0
@@ -193,6 +215,93 @@ func take_hit(by: KartController = null) -> void:
 	spun_out.emit()
 	if by and by != self:
 		by.item_hit.emit(self)
+	return true
+
+
+## Faux pendant le répit qui suit un choc, au bout du treuil, ou devenu Fantôme.
+func is_vulnerable() -> bool:
+	return not carried and _immunity <= 0.0 and items.ghost <= 0.0
+
+
+## Ressort : bond sur place ou en roulant, avec une figure récompensée à l'atterrissage. Plus bas en antigravité, où la route tourne, et sous l'eau, où tout flotte.
+func leap(speed: float) -> void:
+	drift.cancel()
+	if gravity.antigravity:
+		speed *= 0.6
+	if in_water():
+		speed *= sqrt(stats.water_gravity_factor)
+	velocity = velocity.slide(up()) + up() * speed
+	grounded = false
+	_hop_lock = 0.1
+	_trick_pending = true
+	trick_performed.emit()
+
+
+## Projeté en l'air par une tornade.
+func toss(speed: float) -> void:
+	velocity = velocity.slide(up()) + up() * speed * (0.6 if gravity.antigravity else 1.0)
+	grounded = false
+	_hop_lock = 0.1
+
+
+## Le Requin avale le kart : il ne conduit plus.
+func board() -> void:
+	drift.cancel()
+	boost.reset()
+	glide.reset()
+	draft = 0.0
+	_stall = 0.0
+
+
+## Porté par le Requin : la route le mène, le joueur ne fait que se décaler.
+func _ride(delta: float) -> void:
+	var guide := items.guide
+	var speed := items.shark_speed()
+	guide.advance(speed * delta)
+	var road := guide.goal
+	var shift := command.steer * 7.0 if command_source is PlayerInput else 0.0
+	items.guide_side = clampf(move_toward(items.guide_side, 0.0, 1.5 * delta) + shift * delta, -4.5, 4.5)
+	var way := road.origin - guide.center
+	var heading := Basis.looking_at(way.normalized(), road.basis.y) if way.length() > 0.5 and absf(way.normalized().dot(road.basis.y)) < 0.95 else global_basis
+	global_basis = global_basis.slerp(heading, 1.0 - exp(-10.0 * delta)).orthonormalized()
+	global_position = global_position.lerp(guide.center + road.basis.x * items.guide_side + road.basis.y * 0.1, 1.0 - exp(-25.0 * delta))
+	velocity = forward() * speed
+	forward_speed = speed
+	lateral_speed = 0.0
+	acceleration = 0.0
+	yaw_rate = 0.0
+	grounded = true
+	air_time = 0.0
+	ground_normal = up()
+	gravity.up = up()
+
+
+func leave() -> void:
+	glide.reset()
+	gravity.reset(up())
+	gravity.antigravity = up().dot(Vector3.UP) < 0.9
+	_immunity = maxf(_immunity, 0.8)
+	if command_source:
+		command_source.reset() # L'IA oublie la branche qu'elle avait choisie.
+
+
+## Échange : chacun prend la place, le cap et l'élan de l'autre. Les deux doivent être au sol.
+func trade_places(other: KartController) -> void:
+	var places: Array[Transform3D] = [other.global_transform, global_transform]
+	var speeds: Array[Vector3] = [other.velocity, velocity]
+	var floating: Array[bool] = [other.gravity.antigravity, gravity.antigravity]
+	var karts: Array[KartController] = [self, other]
+	for i: int in 2:
+		var kart := karts[i]
+		var stall_left := kart._stall
+		var immunity_left := kart._immunity
+		var boosts := kart.boost.saved()
+		kart.teleport(places[i])
+		kart.velocity = speeds[i]
+		kart.gravity.antigravity = floating[i]
+		kart._stall = stall_left
+		kart._immunity = immunity_left
+		kart.boost.restore(boosts)
 
 
 ## Choc avec un autre kart : change la vitesse et relâche brièvement l'adhérence.
@@ -298,7 +407,9 @@ func _update_velocity(delta: float) -> void:
 	lateral_speed = velocity.dot(side)
 
 	var surface_factor := _last_surface.speed_factor if _last_surface else 1.0
-	var grip := drift.grip() * (_last_surface.grip_factor if _last_surface else 1.0)
+	if _last_surface == null or not _last_surface.trick_ramp: # Foudre et aimant lâchent le kart sur une rampe : ralenti, il manquerait le saut.
+		surface_factor *= items.pace()
+	var grip := drift.grip() * items.grip() * (_last_surface.grip_factor if _last_surface else 1.0)
 	var response_delta := delta
 	var fall_acceleration := stats.gravity
 	if in_water():
@@ -353,6 +464,55 @@ func _move(delta: float) -> void:
 			_hit_wall(normal, delta)
 		elif not grounded and velocity.dot(normal) < 0.0:
 			velocity = velocity.slide(normal)
+	_keep_wheels_inside(delta)
+
+
+## Encombrement des roues, à l'échelle du kart. Sans lui, seul le corps, bien plus étroit, s'arrête aux murs.
+func set_axles(axles: Array[Vector4]) -> void:
+	_axles = axles
+	_axle_reach = 0.0
+	for axle: Vector4 in _axles:
+		_axle_reach = maxf(_axle_reach, axle.x + absf(axle.y) + axle.z)
+
+
+## Garde les roues du bon côté des bords, selon leur taille, leur repli et l'angle de glisse.
+func _keep_wheels_inside(delta: float) -> void:
+	_spread = KartMath.damp(_spread, 1.0 if gravity.antigravity else 0.0, 9.0, delta)
+	if _axles.is_empty():
+		return
+	var bulk := items.bulk()
+	var reach := _axle_reach * bulk
+	var frame := global_basis
+	var chassis := frame * Basis(Vector3.UP, -drift.slip_angle)
+	var from := global_position + frame.y * WHEEL_HEIGHT
+	var space := get_world_3d().direct_space_state
+	for way: Vector3 in WALL_WAYS:
+		var aim := frame * way
+		_feeler.from = from
+		_feeler.to = from + aim * reach
+		var hit := space.intersect_ray(_feeler)
+		if hit.is_empty() or absf((hit.normal as Vector3).dot(frame.y)) >= WALL_NORMAL_LIMIT:
+			continue
+		var normal := (hit.normal as Vector3).slide(frame.y).normalized()
+		if normal.dot(aim) > 0.0:
+			normal = -normal
+		var depth := _wheel_reach(chassis, normal) * bulk - (from - (hit.position as Vector3)).dot(normal)
+		if depth > 0.0:
+			move_and_collide(normal * minf(depth, WALL_PUSH))
+			_hit_wall(normal, delta)
+			frame = global_basis # Le choc a déplacé et tourné le kart.
+			from = global_position + frame.y * WHEEL_HEIGHT
+
+
+## Distance du centre du kart au point d'une roue le plus proche du mur.
+func _wheel_reach(chassis: Basis, normal: Vector3) -> float:
+	var across := chassis.x.dot(normal)
+	var along := chassis.z.dot(normal)
+	var result := 0.0
+	for axle: Vector4 in _axles:
+		var upright := axle.w * absf(across) + axle.z * absf(along)
+		result = maxf(result, axle.x * absf(across) - axle.y * along + lerpf(upright, axle.z, _spread))
+	return result
 
 
 func _hit_wall(normal: Vector3, delta: float) -> void:
@@ -361,6 +521,7 @@ func _hit_wall(normal: Vector3, delta: float) -> void:
 	if impact <= 0.0:
 		return
 	_wall_contact = WALL_CONTACT_TIME
+	drift.clear_charge() # Un dérapage qui touche le bord repart de zéro.
 	var frontal := impact / maxf(velocity.length(), 0.01)
 	velocity += normal * impact
 	if impact > 2.0 and _wall_slide <= 0.0:

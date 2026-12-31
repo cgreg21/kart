@@ -30,6 +30,8 @@ const IDLE_TIME := 6.0
 ## Contresens : cosinus entre le nez du kart et la route au-dessous duquel il compte, au-dessus duquel il cesse, et patience de Pico (s).
 const WRONG_WAY := Vector2(-0.4, 0.1)
 const WRONG_WAY_TIME := 1.0
+## Score de classement d'un arrivé, dont on retire son temps : au-dessus de toute progression en course.
+const FINISHED := 1e9
 
 var builder: RibbonBuilder
 var racers: Array[Racer] = []
@@ -37,6 +39,8 @@ var racers: Array[Racer] = []
 var humans: Array[Racer] = []
 var laps: int = 3
 var skill := Difficulty.level(Difficulty.Level.NORMAL)
+## Temps en l'air au-delà duquel un kart est perdu ; plus long aux petites cylindrées, où les sauts durent plus.
+var air_limit: float = MAX_AIR_TIME
 var state: State = State.WAITING
 var time: float = 0.0
 var contacts := KartContacts.new()
@@ -44,6 +48,8 @@ var contacts := KartContacts.new()
 ## Secouristes déjà venus, réutilisés ; un par kart à secourir au même moment.
 var _picos: Array[Pico] = []
 var _countdown: float = 0.0
+## Participants du premier au dernier.
+var _order: Array[Racer] = []
 var _random := RandomNumberGenerator.new()
 
 
@@ -57,6 +63,7 @@ func _ready() -> void:
 func prepare(race_racers: Array[Racer], random_seed: int = 1) -> void:
 	_random.seed = random_seed
 	racers = race_racers
+	_order = racers.duplicate()
 	humans.assign(racers.filter(func(racer: Racer) -> bool: return racer.is_player))
 	humans.sort_custom(func(a: Racer, b: Racer) -> bool: return a.seat < b.seat)
 	contacts.karts.clear()
@@ -156,7 +163,7 @@ func _step_racer(racer: Racer, delta: float) -> void:
 		racer.furthest = racer.progress()
 		racer.idle_time = 0.0
 	var stranded := kart.global_position.y < FALL_LIMIT \
-			or (kart.air_time > MAX_AIR_TIME and not kart.glide.active) \
+			or (kart.air_time > air_limit and not kart.glide.active) \
 			or racer.stuck_time > STUCK_TIME \
 			or racer.tracker.offset > OFF_TRACK \
 			or _is_lost(racer) \
@@ -211,6 +218,7 @@ func _free_pico() -> Pico:
 	var pico := Pico.new()
 	_picos.append(pico)
 	add_child(pico)
+	SunShade.dress_late(pico)
 	return pico
 
 
@@ -228,6 +236,7 @@ func _pace(racer: Racer) -> float:
 
 func _finish(racer: Racer) -> void:
 	racer.finish_time = time
+	racer.kart.items.retired = true
 	racer_finished.emit(racer)
 	if racer.is_player:
 		# L'IA prend le relais pour le tour d'honneur.
@@ -237,16 +246,22 @@ func _finish(racer: Racer) -> void:
 
 
 func _update_ranks() -> void:
-	var order := racers.duplicate()
-	order.sort_custom(func(a: Racer, b: Racer) -> bool:
-		if a.has_finished() or b.has_finished():
-			return a.has_finished() and (not b.has_finished() or a.finish_time < b.finish_time)
-		return a.progress() > b.progress())
-	for i: int in order.size():
-		var racer := order[i] as Racer
+	# D'un pas à l'autre, presque rien ne change : chacun ne remonte que devant ceux qu'il vient de dépasser.
+	var scores: PackedFloat64Array = []
+	for i: int in _order.size():
+		var racer := _order[i]
+		var score := FINISHED - racer.finish_time if racer.has_finished() else float(racer.progress())
+		var place := i
+		while place > 0 and scores[place - 1] < score:
+			_order[place] = _order[place - 1]
+			place -= 1
+		_order[place] = racer
+		scores.insert(place, score)
+	for i: int in _order.size():
+		var racer := _order[i]
 		racer.rank = i + 1
-		racer.kart.items.standing = float(i) / maxi(order.size() - 1, 1)
-		racer.kart.items.target_ahead = (order[i - 1] as Racer).kart if i > 0 else null
+		racer.kart.items.standing = float(i) / maxi(_order.size() - 1, 1)
+		racer.kart.items.target_ahead = _order[i - 1].kart if i > 0 else null
 
 
 ## Deux files en quinconce derrière la ligne, le long de la route même si elle arrive en courbe.

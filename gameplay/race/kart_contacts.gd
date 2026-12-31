@@ -3,7 +3,7 @@ extends Node
 ## Chocs et aspiration entre karts, traités par paires. Le corps physique d'un kart ignore les
 ## autres karts : le choc reste ainsi arcade, sans blocage ni montée d'un kart sur l'autre.
 
-## Encombrement d'une paire de karts, en largeur et en longueur (m).
+## Encombrement d'une paire de karts de taille normale, en largeur et en longueur (m).
 const CONTACT_WIDTH := 1.35
 const CONTACT_LENGTH := 2.2
 const CONTACT_HEIGHT := 1.4
@@ -36,14 +36,22 @@ func _physics_process(delta: float) -> void:
 		if _cooldowns[key] <= 0.0:
 			_cooldowns.erase(key)
 	var drafting: Dictionary[KartController, bool] = {}
+	var positions: PackedVector3Array = [] # Lues une fois : 66 paires, presque toutes trop éloignées.
+	for kart: KartController in karts:
+		positions.append(kart.global_position)
+	var reach := DRAFT_RANGE.y * DRAFT_RANGE.y
 	for i: int in karts.size():
 		for j: int in range(i + 1, karts.size()):
+			var offset := positions[j] - positions[i]
+			if offset.length_squared() > reach:
+				continue
 			var a := karts[i]
 			var b := karts[j]
-			var offset := b.global_position - a.global_position
-			if a.carried or b.carried or offset.length_squared() > DRAFT_RANGE.y * DRAFT_RANGE.y:
+			if a.carried or b.carried or a.items.ghost > 0.0 or b.items.ghost > 0.0 or a.items.shark > 0.0 or b.items.shark > 0.0: # On traverse un Fantôme ; un Requin renverse.
 				continue
 			_collide(a, b, offset, i * 64 + j)
+			positions[i] = a.global_position # Le choc a pu les écarter.
+			positions[j] = b.global_position
 			if _is_behind(a, offset):
 				drafting[a] = true
 			elif _is_behind(b, -offset):
@@ -53,6 +61,9 @@ func _physics_process(delta: float) -> void:
 
 
 func _collide(a: KartController, b: KartController, offset: Vector3, key: int) -> void:
+	var size := (a.stats.size * a.items.bulk() + b.stats.size * b.items.bulk()) / 2.0
+	if offset.length_squared() > CONTACT_LENGTH * CONTACT_LENGTH * size * size + CONTACT_HEIGHT * CONTACT_HEIGHT:
+		return # Trop loin, dans tous les sens.
 	var up := a.up()
 	if absf(offset.dot(up)) > CONTACT_HEIGHT:
 		return
@@ -60,12 +71,12 @@ func _collide(a: KartController, b: KartController, offset: Vector3, key: int) -
 	var along := flat.dot(a.forward())
 	var side := flat - a.forward() * along
 	# Distance dans une ellipse plus longue que large : 1 = contact.
-	var reach := Vector2(along / CONTACT_LENGTH, side.length() / CONTACT_WIDTH).length()
+	var reach := Vector2(along / CONTACT_LENGTH, side.length() / CONTACT_WIDTH).length() / size
 	if reach >= 1.0:
 		return
 	var normal := flat.normalized() if flat.length() > 0.05 else a.global_basis.x
 	var share := b.stats.weight / (a.stats.weight + b.stats.weight)
-	var overlap := minf((1.0 - reach) * CONTACT_WIDTH, 0.12) # Séparation progressive.
+	var overlap := minf((1.0 - reach) * CONTACT_WIDTH * size, 0.12) # Séparation progressive.
 	a.move_and_collide(-normal * overlap * share)
 	b.move_and_collide(normal * overlap * (1.0 - share))
 	if key in _cooldowns:

@@ -19,8 +19,13 @@ import studio
 # source : fin du nom de fichier. turn : degrés pour mettre l'avant vers +Y. size : (axe, mètres).
 # finer : zones à resserrer (x, y, z, rayon, gain), en mètres ; x > 0, l'autre côté suit.
 # hard : carrosserie anguleuse, réduite en gardant ses arêtes plutôt que refaite par QuadriFlow. sharp : zone de texture plus fine (x, y, z, rayon, gain).
+# shell : couleurs de la caisse là où elle touche les roues, pour ne pas partir avec elles. face : (z, rayon) de zones du visage à resserrer ; les mains suivent.
+# grab : portée de la découpe des roues, en rayons ; plus large pour des pneus à crampons ou ovales.
+# islands : la jante est posée dans le pneu sans y être soudée.
+# hub : part du rayon où tout appartient à la roue, quelle que soit sa couleur.
+# spokes : jante ajourée ; part des angles laissée derrière le profil, pour qu'il suive les rayons et non le vide.
 # hook : (y, z haut, z bas) du câble de treuil, en mètres ; ce qui pend dessous devient un objet à part et le câble disparaît, le jeu le redessine.
-# wheels : (y, z, rayon, flanc intérieur) et helm : (y, z, axe y, axe z) du volant, dans les unités de la source, avant vers +Y.
+# wheels : (y, z, rayon, flanc intérieur) et helm : (y, z, axe y, axe z[, rayon]) du volant, dans les unités de la source, avant vers +Y.
 MODELS = {
     "kart_fusee": dict(source="d52c14bd3fe6", turn=-90, size=(1, 2.7), quads=4200, wheels=[(.483, -.277, .2165, .305), (-.560, -.275, .2165, .285)],
                        helm=(.093, .12, -.794, .61), look="kart", team=(.96, .43, .34), finer=[(0, -.50, 1.0, .22, 1.5), (.45, .69, .62, .16, 1.4), (0, 1.25, .26, .24, 1.4)]),
@@ -32,10 +37,44 @@ MODELS = {
                         helm=(.136, .109, -.768, .643), look="kart", team=(.42, .21, .68), hard=True),
     "pico": dict(source="622c80338234", turn=180, size=(2, 2.7), quads=7500, hook=(.578, .86, .59), look="tissu", hard=True, sharp=(0, .35, 2.0, .42, 1.5), mirrored=False, texture=2048),
     "pilote_robot": dict(source="9f6aafec1cb8", turn=180, size=(2, 1.75), quads=5500, look="robot", team=(.42, .21, .68), hard=True, sharp=(0, .26, 1.22, .32, 1.6), mirrored=False),
+    "kart_buggy": dict(source="965560dafa5b", turn=-90, size=(1, 2.7), quads=7000, wheels=[(0.517, -0.33, 0.272, 0.44), (-0.655, -0.33, 0.272, 0.435)],
+                 helm=(0.207, 0.14, -0.9, 0.43, 0.1), look="kart", grab=1.1, islands=True, hard=True, mirrored=False, shell=[(0.78, 0.52, 0.16)]),
+    "kart_requin": dict(source="479af98c47cf", turn=-90, size=(1, 2.7), quads=6000, wheels=[(0.5, -0.29, 0.21, 0.31), (-0.57, -0.29, 0.214, 0.303)],
+                 helm=(0.197, 0.145, -0.833, 0.553, 0.115), look="kart", grab=1.1, islands=True, hub=.75, hard=True, shell=[(0.05, 0.6, 0.5), (0.9, 0.83, 0.68)]),
+    "kart_bolide": dict(source="4e72869bd7f8", turn=-90, size=(1, 2.7), quads=6000, wheels=[(0.523, -0.239, 0.208, 0.329), (-0.555, -0.172, 0.279, 0.283)],
+                 helm=(0.15, 0.167, -0.78, 0.625, 0.12), look="kart", grab=1.1, islands=True, hard=True, mirrored=False),
+    "kart_enclume": dict(source="132e860840f6", turn=-90, size=(1, 2.7), quads=6000, wheels=[(0.55, -0.253, 0.275, 0.401), (-0.575, -0.252, 0.28, 0.338)],
+                 helm=(0.187, 0.212, -0.79, 0.614, 0.135), look="kart", grab=1.1, islands=True, hard=True),
+    "kart_vipere": dict(source="07f1e9b7ed9a", turn=-90, size=(1, 2.7), quads=6000, wheels=[(0.424, -0.2, 0.251, 0.307), (-0.607, -0.188, 0.265, 0.283)],
+                 helm=(-0.195, 0.195, -0.837, 0.547, 0.12), look="kart", spokes=.85, grab=1.1, islands=True, hub=.75, hard=True, shell=[(0.04, 0.25, 0.15), (0.55, 0.75, 0.1)]),
+    "kart_depanneuse": dict(source="dc5ffd8e82a5", turn=-90, size=(1, 2.7), quads=7000, wheels=[(0.457, -0.4, 0.252, 0.309), (-0.375, -0.371, 0.278, 0.301)],
+                 helm=(0.202, 0.187, -0.72, 0.694, 0.125), look="kart", grab=1.1, islands=True, hub=.75, hard=True, shell=[(0.9, 0.82, 0.65)]),
+    "kart_nocturne": dict(source="38008be9d84a", turn=-90, size=(1, 2.7), quads=6000, wheels=[(0.508, -0.187, 0.209, 0.291), (-0.487, -0.185, 0.213, 0.303)],
+                 helm=(0.012, 0.167, -0.829, 0.559, 0.113), look="kart", grab=1.1, islands=True, hard=True, shell=[(0.2, 0.15, 0.3)]),
+    "kart_crabe": dict(source="fd8ea2f196d4", turn=-90, size=(1, 2.6), quads=7000, wheels=[(0.316, -0.405, 0.275, 0.377), (-0.628, -0.392, 0.285, 0.373)],
+                 helm=(0.231, 0.118, -0.775, 0.632, 0.13), look="kart", grab=1.1, islands=True, hub=.75, hard=True, shell=[(0.75, 0.12, 0.06)]),
+    "kart_locomotive": dict(source="583b32740552", turn=-90, size=(1, 2.6), quads=7000, wheels=[(0.435, -0.378, 0.305, 0.363), (-0.558, -0.365, 0.316, 0.356)],
+                 helm=(-0.136, 0.314, -0.756, 0.655, 0.142), look="kart", grab=1.1, islands=True, hard=True),
+    "kart_neige": dict(source="d4839815b142", turn=-90, size=(1, 2.7), quads=6000, wheels=[(0.545, -0.347, 0.245, 0.291), (-0.541, -0.35, 0.245, 0.29)],
+                 helm=(0.02, 0.08, -0.82, 0.573, 0.13), look="kart", grab=1.1, islands=True, hard=True, shell=[(0.75, 0.66, 0.58)]),
+    "pilote_fennec": dict(source="c8c9921cb30b", turn=180, size=(2, 1.75), quads=6000, face=[(1.21, 0.3)], look="tissu", hard=True, mirrored=False),
+    "pilote_loutre": dict(source="62111e1d142e", turn=180, size=(2, 1.75), quads=6000, face=[(1.48, 0.28)], look="tissu", mirrored=False),
+    "pilote_raton": dict(source="85bb9c94f679", turn=180, size=(2, 1.75), quads=6000, face=[(1.32, 0.3)], look="tissu", mirrored=False),
+    "pilote_bouc": dict(source="b732-887796bdc13d", turn=180, size=(2, 1.75), quads=6000, face=[(1.43, 0.28)], look="tissu", hard=True, mirrored=False),
+    "pilote_vipere": dict(source="4315ae6d9af7", turn=180, size=(2, 1.75), quads=6000, face=[(1.37, 0.26)], look="tissu", hard=True, mirrored=False),
+    "pilote_sanglier": dict(source="8eb3e50976d1", turn=180, size=(2, 1.75), quads=6000, face=[(1.27, 0.26)], look="tissu", mirrored=False),
+    "pilote_nocturne": dict(source="78a1b5933cdf", turn=180, size=(2, 1.75), quads=6000, face=[(1.14, 0.28)], look="tissu", hard=True, mirrored=False),
+    "pilote_crabe": dict(source="2fef7b1d337a", turn=180, size=(2, 1.75), quads=6000, face=[(1.63, 0.22), (1.33, 0.25)], look="tissu", hard=True, mirrored=False),
+    "pilote_salamandre": dict(source="2d8b7af5ab78", turn=180, size=(2, 1.75), quads=6000, face=[(1.49, 0.26)], look="tissu", mirrored=False),
+    "pilote_hibou": dict(source="a702c47c5f22", turn=180, size=(2, 1.75), quads=6000, face=[(1.45, 0.28)], look="tissu", hard=True, mirrored=False),
+    "objet_caisse": dict(source="cc0aa1c9a4cb", turn=180, size=(2, 1.0), quads=2500, look="kart", hard=True, mirrored=False),
+    "objet_fusee": dict(source="046c11a751f1", turn=180, size=(2, 1.0), quads=2000, look="kart", hard=True, mirrored=False),
+    "objet_frelon": dict(source="7e069bdc7125", turn=180, size=(2, 1.0), quads=2500, look="kart", hard=True, mirrored=False),
 }
 
 # Pilotes à qui pilotes.py donne une pose de conduite ; les autres sortent debout.
-SEATED = ("pilote_lapine", "pilote_chat", "pilote_robot")
+SEATED = ("pilote_lapine", "pilote_chat", "pilote_robot", "pilote_fennec", "pilote_loutre", "pilote_raton", "pilote_bouc", "pilote_vipere", "pilote_sanglier",
+          "pilote_nocturne", "pilote_crabe", "pilote_salamandre", "pilote_hibou")
 
 
 def array(mesh, what="vertices", field="co", wide=3):
@@ -60,8 +99,14 @@ def violet(colour):
     return ramp(.1, .2, (np.minimum(colour[..., 0], colour[..., 2]) - colour[..., 1]) / top) * ramp(.1, .2, top)
 
 
-def mark_body(high):
-    """Marque les faces violettes, donc de carrosserie : une aile qui touche la roue ne part pas avec elle."""
+def near(colour, paints):
+    """Part, de 0 à 1, de la teinte d'une des peintures, claire ou à l'ombre."""
+    top = np.maximum(colour.max(-1), .02)
+    return np.max([(1 - ramp(.2, .35, np.abs(colour / top[..., None] - np.array(p) / max(p)).max(-1))) * ramp(.3, .45, top / max(p)) for p in paints], axis=0)
+
+
+def mark_body(high, paints=None):
+    """Marque les faces violettes ou de la teinte de `paints`, donc de carrosserie : une aile qui touche la roue ne part pas avec elle."""
     mesh = high.data
     picture = next(n for n in mesh.materials[0].node_tree.nodes if n.type == "TEX_IMAGE").image
     wide, tall = picture.size
@@ -73,7 +118,7 @@ def mark_body(high):
     uv = uv.reshape(-1, 2)
     middle = np.array([uv[list(f.loop_indices)].mean(0) for f in mesh.polygons]) % 1
     seen = pixels[(middle[:, 1] * (tall - 1)).astype(int), (middle[:, 0] * (wide - 1)).astype(int), :3]
-    mesh.attributes.new("caisse", "INT", "FACE").data.foreach_set("value", (violet(seen) > .5).astype(np.int32))
+    mesh.attributes.new("caisse", "INT", "FACE").data.foreach_set("value", ((near(seen, paints) if paints else violet(seen)) > .5).astype(np.int32))
 
 
 def load(spec):
@@ -99,7 +144,7 @@ def load(spec):
     return high, scale, middle
 
 
-def detach(high, name, centre, axis, reach, back, seed):
+def detach(high, name, centre, axis, reach, back, seed, islands=False, hub=0, slab=0):
     """Coupe `high` par le plan (centre + axis * back) près de l'axe, et rend dans un objet à part ce qui tient à `seed(points)` devant ce plan."""
     import bmesh
     centre, axis = Vector(centre), Vector(axis).normalized()
@@ -123,7 +168,16 @@ def detach(high, name, centre, axis, reach, back, seed):
     bmesh.ops.bisect_plane(bm, geom=near + list({e for f in near for e in f.edges}) + list({v for f in near for v in f.verts}),
                            plane_co=centre + axis * back, plane_no=axis, dist=1e-6)
     bm.faces.ensure_lookup_table()
-    inside = lambda f: not (body_ and f[body_]) and (lambda a, r: a > back - 1e-5 and r < reach)(*place(f.calc_center_median()))
+
+    def inside(f):
+        middle = f.calc_center_median()
+        a, r = place(middle)
+        if r >= reach or a <= back - slab or r >= hub and body_ and f[body_]:
+            return False
+        if a > back - 1e-5:
+            return True
+        out = (middle - centre - axis * a) / max(r, 1e-6)  # Derrière le plan, seulement le flanc intérieur du pneu : il regarde l'axe du kart, la caisse regarde la roue.
+        return f.normal.dot(axis) < -.35 or r > .7 * reach and f.normal.dot(out) > .35
     todo = [f for f in bm.faces if inside(f) and seed(*place(f.calc_center_median()))]
     taken = set(todo)
     while todo:
@@ -132,6 +186,23 @@ def detach(high, name, centre, axis, reach, back, seed):
                 if f not in taken and inside(f):
                     taken.add(f)
                     todo.append(f)
+    left = {f for f in bm.faces if inside(f) and f not in taken} if islands else set()
+    while left:  # Jante ou moyeu posés dans le pneu sans y être soudés : ils ne tiennent au reste que par la coupe.
+        todo = [left.pop()]
+        piece, held = set(todo), False
+        while todo:
+            for edge in todo.pop().edges:
+                for f in edge.link_faces:
+                    if f in left:
+                        left.remove(f)
+                        piece.add(f)
+                        todo.append(f)
+                    elif f not in piece and any(place(v.co)[0] > back + 1e-4 for v in edge.verts):
+                        held = True
+        if not held:
+            taken |= piece
+    if hub:  # Au coeur du pneu il n'y a que la jante, même quand elle touche l'essieu ou porte la couleur de la caisse.
+        taken |= {f for f in bm.faces if inside(f) and place(f.calc_center_median())[1] < hub}
     bm.faces.index_update()
     order = {f.index for f in taken}
     out = []
@@ -158,6 +229,33 @@ def detach(high, name, centre, axis, reach, back, seed):
         part.free()
     bm.free()
     return out[0]
+
+
+def sweep(high, wheels):
+    """Retire les éclats de pneu restés sur la caisse : morceaux isolés, petits ou sans couleur de caisse, contenus dans une roue. wheels : (centre, rayon)."""
+    import bmesh
+    bm = bmesh.new()
+    bm.from_mesh(high.data)
+    body_ = bm.faces.layers.int.get("caisse")
+    left, gone = set(bm.faces), []
+    while left:
+        todo = [left.pop()]
+        piece = set(todo)
+        while todo:
+            for edge in todo.pop().edges:
+                for f in edge.link_faces:
+                    if f in left:
+                        left.remove(f)
+                        piece.add(f)
+                        todo.append(f)
+        points = [v.co for f in piece for v in f.verts]
+        if any(all(p.x * c[0] > 0 and abs(p.x) > abs(c[0]) - .09 and math.hypot(p.y - c[1], p.z - c[2]) < far * 1.35 for p in points) for c, far in wheels) \
+                and not (body_ and any(f[body_] for f in piece) and max(max(p[k] for p in points) - min(p[k] for p in points) for k in range(3)) > .2):
+            gone += piece
+    print("%d faces d'éclats retirées" % len(gone), flush=True)
+    bmesh.ops.delete(bm, geom=gone, context="FACES")
+    bm.to_mesh(high.data)
+    bm.free()
 
 
 def seal(thing):
@@ -267,12 +365,28 @@ class Surface:
 def swell(points, zones):
     """Gonfle des boules de la forme : un remaillage régulier y laisse, une fois dégonflé, des mailles plus fines."""
     out = points.copy()
+    both = all(zone[0] >= 0 for zone in zones)  # Sinon les deux côtés sont déjà donnés.
     for x, y, z, radius, gain in zones:
-        for side in (1, -1) if x else (1,):
+        for side in (1, -1) if x and both else (1,):
             way = points - np.array([x * side, y, z], np.float32)
             far = np.linalg.norm(way, axis=1)[:, None]
             out += way / np.maximum(far, 1e-9) * np.minimum(far, radius) * (gain - 1)
     return out
+
+
+def detailed(high, faces):
+    """Zones à resserrer d'un personnage debout : `faces` (z, rayon) à l'avant de la tête, et ses deux mains, là où il est le plus large."""
+    if not faces:
+        return ()
+    p, zones = array(high.data), []
+    for z, radius in faces:
+        front = p[(np.abs(p[:, 0]) < .12) & (np.abs(p[:, 2] - z) < .1), 1].max()
+        zones.append((0, float(front) - .12, z, radius, 1.4))
+    for side in (1, -1):
+        arm = p[(p[:, 2] > .4) & (p[:, 2] < 1.15) & (p[:, 0] * side > 0)]
+        hand = arm[np.abs(arm[:, 0]) > np.abs(arm[:, 0]).max() - .12].mean(0)
+        zones.append((*map(float, hand), .12, 1.6))
+    return zones
 
 
 def edges_of(faces):
@@ -438,7 +552,9 @@ def requad(high, quads, zones=(), mirrored=True, tries=4, hard=False):
     surface.swollen = BVHTree.FromPolygons(swollen.tolist(), surface.faces.tolist())
     found = [(seed, attempt(surface, swollen, quads + 40 * seed, mirrored, seed)) for seed in range(tries)]
     found = [(seed, f) for seed, f in found if f]
-    assert found, "QuadriFlow a échoué"
+    if not found:  # Peau qu'il refuse : réduite, comme une carrosserie.
+        print("%s : QuadriFlow a échoué, forme réduite à la place" % high.name, flush=True)
+        return reduced(surface, quads, mirrored)
     print("%s : essais (arêtes fautives, écart mm) %s" % (high.name, " | ".join("%d, %.1f" % (f[2], f[3] * 1000) for _, f in found)), flush=True)
     points, faces = min((f for _, f in found), key=lambda f: f[3] * (1 + f[2] * .04))[:2]
     points, faces = mend(points, faces, mirrored)
@@ -481,7 +597,7 @@ def simplify(line, slack):
     return np.concatenate([simplify(line[:k + 1], slack)[:-1], simplify(line[k:], slack)])
 
 
-def turned(high, sides=24, slack=.022):
+def turned(high, sides=24, slack=.022, spokes=.5):
     """Roue refaite par révolution : profil relevé sur l'original, boucles là où il tourne. Axe X, rayon 1, beau côté vers +X."""
     surface = Surface(high)
     angles = np.linspace(0, 2 * np.pi, 48, endpoint=False)
@@ -491,7 +607,7 @@ def turned(high, sides=24, slack=.022):
         out = []
         for r in np.linspace(0, .9, 37):
             hits = [surface.tree.ray_cast((way * wide, r * math.cos(a), r * math.sin(a)), (-way, 0, 0))[0] for a in angles]
-            out.append((np.median([h.x for h in hits if h]), r))
+            out.append((way * np.quantile([way * h.x for h in hits if h], spokes if way > 0 else .5), r))
         return out
     left, right = face(-1), face(1)
     tread = []
@@ -679,14 +795,14 @@ def tinted(shaded, colour, team):
     return np.concatenate([np.clip(linear, 0, 1) ** (1 / 2.2), 1 - .5 * mask[:, :, None]], -1)
 
 
-def bake(name, low, high, size, look, reach, team=None):
+def bake(name, low, high, size, look, reach, team=None, deep=None):
     """Reporte l'original sur le maillage léger : couleur, relief, ombre ; puis enregistre les textures du jeu."""
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     setup = scene.render.bake
     setup.use_selected_to_active, setup.use_clear, setup.margin, setup.margin_type = True, True, 8, "EXTEND"
-    setup.cage_extrusion, setup.max_ray_distance = reach, reach * 2.5
+    setup.cage_extrusion, setup.max_ray_distance = reach, deep or reach * 2.5
     source = high.data.materials[0].node_tree
     texture = next(n for n in source.nodes if n.type == "TEX_IMAGE")
     texture.image.colorspace_settings.name = "Non-Color"  # Valeurs recopiées telles quelles.
@@ -802,36 +918,39 @@ def body(name, spec):
     """Caisse et volant, ou personnage entier."""
     size = spec.get("texture", 1024)
     high, scale, middle = load(spec)
-    if spec.get("team", (1, 1, 0))[2] > .5 and "wheels" in spec:
-        mark_body(high)
+    if "shell" in spec or spec.get("team", (1, 1, 0))[2] > .5 and "wheels" in spec:
+        mark_body(high, spec.get("shell"))
     highs, wheels = [high], []
     metres = lambda y, z: np.array([0, y * scale, (z - middle[2]) * scale], np.float32)
     for y, z, radius, inner in spec.get("wheels", ()):
         for side in (1, -1):
             c = metres(y, z)
             c[0] = side * inner * scale
-            wheel = detach(high, "roue", c, (side, 0, 0), radius * scale * 1.04, 0, lambda a, r: r > radius * scale * .93)
+            wheel = detach(high, "roue", c, (side, 0, 0), radius * scale * spec.get("grab", 1.04), 0, lambda a, r: r > radius * scale * .93, spec.get("islands", False), spec.get("hub", 0) * radius * scale, .022 * scale if spec.get("islands") else 0)
             p = array(wheel.data)
             out = np.abs(p[:, 0]).max()
-            low_x = np.abs(p[np.hypot(p[:, 1] - c[1], p[:, 2] - c[2]) > radius * scale * .9][:, 0]).min()
+            low_x = np.percentile(np.abs(p[np.hypot(p[:, 1] - c[1], p[:, 2] - c[2]) > radius * scale * .9][:, 0]), .5)
             wheels.append((wheel, c, radius * scale))
             if side > 0:  # Valeurs pour KartBody : écart à l'axe, longueur (avant vers -Z), rayon, largeur.
                 print("ANCRAGE %s : roue [%.3f, %.3f, %.3f, %.3f]" % (name, (out + low_x) / 2, -c[1], radius * scale, out - low_x), flush=True)
+    if spec.get("islands"):
+        sweep(high, [(c, far) for _, c, far in wheels])
     parts, helm = [], None
     if "helm" in spec:
-        y, z, ay, az = spec["helm"]
+        y, z, ay, az, reach = (*spec["helm"], None)[:5]
+        least, most = (reach - .03, reach + .03) if reach else (.085, .15)
         c, axis = metres(y, z), np.array([0, ay, az]) / math.hypot(ay, az)
         for _ in range(4):  # Cale centre et axe sur la jante.
             p = array(high.data) - c
             along = p @ axis
             r = np.linalg.norm(p - along[:, None] * axis, axis=1)
-            rim = p[(np.abs(along) < .05 * scale / 1.42) & (r > .085 * scale) & (r < .15 * scale) & (np.abs(p[:, 0]) < .15 * scale)]
+            rim = p[(np.abs(along) < .05 * scale / 1.42) & (r > least * scale) & (r < most * scale) & (np.abs(p[:, 0]) < max(most, .15) * scale)]
             c = c + np.array([0, *((rim.max(0) + rim.min(0)) / 2)[1:]])
             fit = np.linalg.svd(rim - rim.mean(0), full_matrices=False)[2][2]
             axis = np.array([0, fit[1], fit[2]]) * np.sign(fit[2])
             axis /= np.linalg.norm(axis)
         print("ANCRAGE %s : volant centre (0, %.3f, %.3f), axe (0, %.3f, %.3f)" % (name, c[2], -c[1], axis[2], -axis[1]), flush=True)
-        helm = detach(high, "volant", c, axis, .16 * scale, -.05 * scale, lambda a, r: r > .1 * scale and abs(a) < .02 * scale)
+        helm = detach(high, "volant", c, axis, (reach + .055 if reach else .16) * scale, -.05 * scale, lambda a, r: r > (reach * .85 if reach else .1) * scale and abs(a) < .02 * scale)
     label, apart = "_volant", 420
     if "hook" in spec:
         y, top, low_z = spec["hook"]
@@ -846,7 +965,7 @@ def body(name, spec):
         seal(helm)
     yield "pièces détachées"
     mirrored = spec.get("mirrored", True)
-    parts.append(requad(high, spec["quads"], spec.get("finer", ()), mirrored, spec.get("tries", 4), spec.get("hard", False)))
+    parts.append(requad(high, spec["quads"], spec.get("finer") or detailed(high, spec.get("face", ())), mirrored, spec.get("tries", 4), spec.get("hard", False)))
     first = len(parts[0][1])
     if helm:
         parts.append(requad(helm, apart, mirrored=False))
@@ -856,7 +975,7 @@ def body(name, spec):
     low.data.normals_split_custom_set_from_vertices(normals.tolist())
     yield "quads"
     if spec.get("hard"):
-        flatten(low, size, spec.get("sharp"))
+        flatten(low, size, spec.get("sharp") or ((*detailed(high, spec["face"])[0][:4], 1.5) if "face" in spec else None))
     else:
         unfold(low, size)
     if helm:
@@ -895,6 +1014,7 @@ def keep_only(thing, start, stop):
     bm = bmesh.new()
     bm.from_mesh(thing.data)
     bmesh.ops.delete(bm, geom=[f for f in bm.faces if not start <= f.index < stop], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")  # Points restés seuls sur l'axe.
     bm.to_mesh(thing.data)
     bm.free()
     assert len(thing.data.vertices) == len(used)
@@ -906,21 +1026,21 @@ def wheel(name, spec, size=512):
     high, scale, middle = load(spec)
     y, z, radius, inner = spec["wheels"][spec.get("wheel", 0)]
     c = Vector((inner * scale, y * scale, (z - middle[2]) * scale))
-    if spec["team"][2] > .5:
-        mark_body(high)
-    piece = detach(high, "roue", c, (1, 0, 0), radius * scale * 1.04, 0, lambda a, r: r > radius * scale * .93)
+    if "shell" in spec or spec.get("team", (1, 1, 0))[2] > .5:
+        mark_body(high, spec.get("shell"))
+    piece = detach(high, "roue", c, (1, 0, 0), radius * scale * spec.get("grab", 1.04), 0, lambda a, r: r > radius * scale * .93, spec.get("islands", False), spec.get("hub", 0) * radius * scale, .022 * scale if spec.get("islands") else 0)
     bpy.data.objects.remove(high)
     p = (array(piece.data) - np.array(c)) / (radius * scale)
     far = np.hypot(p[:, 1], p[:, 2]) > .9
-    span = p[far, 0].min(), p[:, 0].max()
+    span = np.percentile(p[far, 0], .5), p[:, 0].max()
     piece.data.transform(Matrix.Translation((-(span[0] + span[1]) / 2, 0, 0)) @ Matrix.Scale(1 / (radius * scale), 4) @ Matrix.Translation(-c))
     yield "roue détachée"
-    points, faces, normals, seams = turned(piece)
+    points, faces, normals, seams = turned(piece, spokes=spec.get("spokes", .5))
     low = new(name + "_brut", points, faces)
     low.data.normals_split_custom_set_from_vertices(normals.tolist())
     unfold(low, size, seams)
     yield "révolution"
-    yield from bake(name, low, piece, size, "roue", .09)
+    yield from bake(name, low, piece, size, "roue", .09, deep=.6 if "spokes" in spec else None)
     out = whole(name, low, None)
     kept = array(out.data)
     radius = float(np.hypot(kept[:, 1], kept[:, 2]).max())

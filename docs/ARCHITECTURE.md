@@ -17,8 +17,13 @@
   c'est ce retard qui fait glisser vers l'extérieur.
 - **La sphère de collision ne touche jamais la piste.** Elle flotte à 25 cm : les rayons gèrent le sol, la sphère les murs.
   Les jonctions de triangles ne peuvent donc pas accrocher le kart.
+- **Les roues ne traversent pas les bords.** La sphère (0,6 m) est plus étroite que le kart : roues repliées en antigravité, elles dépassaient du bord de 0,57 m en moyenne.
+  `KartController._keep_wheels_inside()` cherche les murs par quatre rayons et écarte le kart selon ses essieux (`set_axles()`, donnés par `KartVisuals`), leur repli et l'angle de glisse.
+- **Toucher un mur vide la charge du mini-turbo** (`DriftController.clear_charge()`) ; le dérapage continue si le choc est rasant (`wall_drift_cancel`). Un choc entre karts ne la touche pas.
 - **L'antigravité est une propriété de `TrackSurface`**, pas une zone `Area3D`. Sur un ruban torsadé, un volume serait
   difficile à ajuster. En l'air, la dernière verticale est conservée.
+  Une autre route en antigravité reste ordinaire là où elle recouvre le tracé (`RibbonBuilder._laps()`, corps `…_raccord`) : sinon les karts restés
+  sur le tracé s'y repliaient 0,3 à 0,45 s.
 - **Vol plané et eau** : `GlidePad` arme le planeur, `GlideController` calcule la descente ; `WaterZone` compte les volumes
   d'eau autour du kart et `KartStats` fournit les facteurs. L'aile ne s'ouvre que `OPEN_DELAY` après
   l'envol : le kart plane déjà, et la figure faite au bord est payée à l'ouverture. La caméra change d'environnement quand son œil
@@ -38,16 +43,55 @@
   `Difficulty` ne règle que ses décisions. Dix fois par seconde, elle choisit sa voie : éviter un piège, sinon viser une boîte.
 - **Objets** : `ItemCatalog` décrit les tirages, `ItemController` porte et utilise les objets d'un kart. Tout choc passe par
   `KartController.take_hit(by)`, qui tient compte de la bulle et du répit et prévient le lanceur (`item_hit`). L'IA les utilise par `KartCommand`, comme le joueur.
+  `ItemController` tient aussi les effets qui durent (`orbit`, `comet`, `ghost`, `magnet`, `cloud`, `struck`) ; `pace()` donne la part de vitesse qu'ils laissent (sans effet sur une
+  rampe de saut : foudroyés juste avant celui de la marina, 32 karts sur 72 tombaient, aucun depuis), `next()` l'objet
+  du prochain appui (les palets en orbite d'abord). `ItemAura`, enfant de `KartVisuals`, les dessine : elle surcharge la matière du kart (Comète) ou la remplace (Fantôme), et
+  prépare ces matières au chargement, sinon leur première utilisation figeait l'image jusqu'à 165 ms. `ItemBox.double` : `TrackProps.add_item_row` en place une par rangée.
+  `ItemBoomerang` garde son emplacement (`flying`) jusqu'à ce qu'il soit rattrapé ou perdu ; `throws` compte les lancers restants. `ItemMimic` est une caisse qui se réveille à
+  l'approche d'un kart. Le Ressort passe par `KartController.leap()`, qui compte comme une figure ; l'IA ne s'en sert ni en virage, ni en antigravité, ni sous l'eau, ni avant une boucle ou un vide (`_flat_ahead()`). L'encre
+  (`inked`) est dessinée sur l'écran par `InkWidget`, un par joueur, et sur le kart par `ink.gdshader` ; `take_hit()` dit si le coup a porté.
+  `RouteGuide` est un point qui file le long de la route et choisit sa branche aux fourches d'après les karts proches ; il mène `ItemTornado`, le Requin et, à contresens (`way` à -1), `ItemSnowball` ; `ItemIce` appelle `slip()`, qui réduit `grip()`.
+  `bulk()` est la taille du Géant, lue par `KartVisuals`, `KartContacts` et la caméra. L'Échange permute les karts (`KartController.trade_places()`) et leur progression
+  (`RouteTracker.trade()`, tours compris) ; `can_swap()` le refuse en vol, au bout du treuil et une fois la course finie (`retired`).
+  Avalé par le Requin (`shark`), le kart ne passe plus par sa physique : `KartController._ride()` le pose à côté du `RouteGuide`, et `leave()` le rend, seulement où la route est d'un
+  seul tenant (`is_steady()`). `SharkRide`, enfant d'`ItemAura`, fait le spectacle : il jaillit, ouvre la gueule devant une proie, la referme sur `item_hit`, saute, puis replonge. `KartVisuals` y lit `swallowed` (kart caché) et `seat()`,
+  qui pose les hanches de chaque pilote dans la bouée. Son corps ondule dans la matière des modèles sculptés, compilée avec `SWIM` : les autres modèles n'en paient pas le prix. La mâchoire est un modèle à part, dans le même repère. Tout déplacement forcé (`_halt()`) y met fin. `ItemAnvil` vise le mieux placé des autres (`leader()`), là où il sera au moment du choc. Le Vertige (`dizzy`)
+  inverse la commande d'un `PlayerInput` et fait zigzaguer l'IA.
+  `ItemFire` embrase la route tant que `spicy` dure. Feu et glace partagent `GroundTrail`, un ruban continu posé sur la route (une rangée tous les 1,1 m, coupé aux sauts), habillé par
+  `scorch.gdshader` (croûte en relief, braises au fond des fissures) ou `ice_sheet.gdshader` (fêlures en profondeur, fonte, flaque) ; flammes (`fire.gdshader`) et cristaux (`ice_crystal.gdshader`) sont chacun
+  un `MultiMesh` animé par sa matière d'après l'instant de naissance. Les contacts restent des disques le long du ruban ; une fois flammes ou glace éteintes, l'objet quitte le groupe `items` et sa trace
+  s'efface seule. `singed` fait fumer un kart brûlé, sans effet sur la conduite. Les flammes sont des volumes, un coeur dans une enveloppe
+  translucide, déformés par un bruit qui monte et plus clairs là où l'on voit plus d'épaisseur ; des plans tournés vers la caméra paraissaient plats. Un seul feu porte une lampe, le plus proche de la
+  caméra, à moins de 30 m. Trois traînées en gros plan coûtent près de 4 ms par image sur la puce Intel (1280×800). `samples()` montre ces matières au chargement (`ItemAura._warm_up`). `ItemHourglass` appelle `bog_down()`, qui réduit `pace()`. Flammes et ralenti s'arrêtent dans
+  l'élan d'un saut (`RouteTracker.nears_gap()`) : sans cette règle, le Sablier faisait tomber 8 karts sur 72 ; avec, aucun. Tout autre choc reçu à moins de 30 m d'un vide y fait souvent tomber.
+  `ItemAura` prépare la matière du dôme au chargement : sa première utilisation figeait l'image 284 ms.
+  Pour ajouter un objet : `ItemCatalog` (nom, couleur, deux poids), `ItemController._use`, `KartVisuals.KICKS`, `DriverStyle.attack`, `ItemIcons.paint`, `AIController._use_items`.
 - **Circuits et Grand Prix** : `TrackCatalog` liste les circuits et les coupes (`CUPS`) ; `GrandPrix.chosen_cup` est choisie au menu.
   `GrandPrix.current` garde points et grille quand la scène de course se recharge.
 - **Karts** : `KartCatalog` déduit un `KartStats` par kart à partir du réglage de base et de niveaux de 1 à 20 ; `KartBody`
-  dessine carrosserie, roues, planeur et pilote. L'encombrement physique est le même pour tous.
+  dessine carrosserie, roues, planeur et pilote. `KartCatalog.size()` donne l'échelle
+  du kart et de son pilote selon le poids ; `KartVisuals` la porte, donc les modèles gardent leurs cotes. La distance de contact entre karts
+  (`KartContacts`), le crochet de Pico et le recul de la caméra la suivent ; la sphère de collision avec les murs est la même pour tous, mais l'encombrement des roues s'y ajoute.
 - **Pilote animé** : `KartBody.crew` contient pilote, volant et queue dans un mesh à part ; `KartDriver`, un `Skeleton3D`, l'anime sans
   fichier d'animation. Un ressort incline le buste selon l'accélération latérale et longitudinale ; chaque bras est orienté et étiré
   de l'épaule vers la main voulue, qui suit la jante. `PartMesh.bones` donne l'os de chaque anneau, une valeur fractionnaire mélangeant
   deux os : la queue plie sans cassure. Pose figée au-delà de 70 m.
   `KartFace` anime le visage de Niko avec sept os : mâchoire, coins de la bouche, sourcils, yeux et paupières. Chaque humeur est une liste de
-  cinq valeurs ; `KartDriver._mood()` choisit laquelle. Les autres pilotes portent une visière. Toutes les amplitudes sont estimées à l'œil.
+  cinq valeurs ; `KartDriver._mood()` choisit laquelle. Niko et son K-01 d'origine (`KartBody._standard()`) ne sont plus au catalogue ; seul Zap garde un visage animé. Toutes les amplitudes sont estimées à l'œil.
+- **Caractères** : `DriverStyles` contient une classe par pilote, dérivée de `DriverStyle` : raideur du buste, respiration, oreilles, queue, puis
+  `habit` (port permanent) et les gestes `tic`, `joy`, `trick`, `sulk`, `anger`, `attack`, fonctions du temps qui remplissent une `DriverPose`. `KartDriver.play()`
+  lance un geste ; la pose affichée le rejoint en douceur (`snap`), si bien qu'un geste peut en interrompre un autre. Une main libre est placée par un
+  coude à deux segments (`_bend`) ; sur le volant, le coude garde sa pose de Blender et la main ne quitte pas la jante. Une manie attend une conduite calme.
+  Pour un nouveau pilote : une classe dans `DriverStyles`, et `mouth`, la position de sa bouche vue du cou. Coût : environ 0,08 ms par pilote et par image.
+- **Figures, attaques, culbutes** : `trick_performed` avance dans les trois `figures` du personnage ; `KartVisuals._figure_turn()` tourne le kart entier, roues
+  comprises, et finit en 0,1 s si la route arrive trop tôt. `attack` appelle un geste par objet (`_throw`, `_point`, `_toss`, `_dome`, `_slam`, `_hold_tight`), qu'un
+  personnage remplace au besoin ; `KartVisuals.KICKS` donne le contrecoup de la caisse. `_crash_turn()` fait tourner quatre culbutes.
+  Rien de cela ne touche à la conduite, au départ de l'objet ni à la durée d'un choc. L'IA ne fait pas de figure ; ses pilotes se soulèvent seulement dans les sauts.
+- **Appel d'air et Bulle** : `Slipstream` dessine l'aspiration avec un seul mesh commun ; le shader fait courir les filets, en montre plus selon `KartController.draft`
+  et fait passer l'anneau du boost. `ShieldBubble` est une sphère irisée qui suit `shield_changed` : gonflement, usure dans `WORN_TIME`, éclatement.
+  Sa lentille (`shield_lens.gdshader`) tord l'image derrière elle ; elle copie l'écran, donc 0,6 ms de GPU, seulement à moins de 20 m d'une caméra et jusqu'à
+  deux joueurs. Elle est dessinée avant les autres objets transparents, qui restent visibles par-dessus mais ne sont pas tordus. Les deux
+  sont invisibles, donc sans coût d'affichage, tant qu'ils ne servent pas.
 - **Formes et matières** : `PartMesh` assemble primitives et surfaces lisses (`loft`, `tube`, `lathe`, `arch`) en un seul mesh. La matière
   de chaque pièce (`finish` : mat, peinture, métal, phare, feu) passe par l'UV : un kart garde un seul matériau et six appels de rendu.
 - **Raccourcis** : `RibbonBuilder.add_shortcut` relie deux points du tracé et ouvre les murs. `RouteTracker` convertit la position
@@ -66,7 +110,7 @@
 - **Herbe des bas-côtés** : `VergeGrass` plante les touffes par tronçons de 24 m : frange au bord du vibreur, brins au milieu, herbe haute au
   pied des barrières, fleurs. `verge_grass.gdshader` reprend la teinte de `ground.gdshader` (à garder identiques), ajoute le vent
   et rentre chaque touffe dans le sol avant 62 m. Aucune sur le sable (`RibbonBuilder.grassy`) ni en antigravité.
-- **Objets de piste** : `ItemModels` partage un mesh par objet entre tous ses exemplaires ; `arrows.gdshader` anime plaques et tremplins.
+- **Objets de piste** : `ItemModels` partage un mesh par objet entre tous ses exemplaires. Tous sauf Palet, Gelée, feu et verglas sont sculptés (`assets/karts/objet_*`) ; Pétard, Aimant, nuage et revenant viennent de `tools/blender/objets.py`, comme Boomerang, Ressort, poulpe et Caisse piégée (mâchoire et couvercle séparés, pour l'articuler), potion, tornade, flèches d'échange, requin et sa mâchoire, enclume, poussins, piment, boule de neige et sablier ; `KartVisuals` accroche la Turbine à l'arrière tant qu'elle pousse ; `arrows.gdshader` anime plaques et tremplins.
   Les zones de contact n'ont pas changé.
 - **Sons** : `KartAudio` (nœud `Audio` de chaque kart) traduit signaux et état en sons, sans rien modifier. Le kart suivi (`close_up`) ne
   dépend pas de la distance ; les autres se taisent au-delà de 45 m et le fantôme toujours. `RaceAudio` joue le compte à rebours, les tours
@@ -78,9 +122,25 @@
   résultats. Le thème et sa couche de tête sont deux fichiers de même longueur lus par un `AudioStreamSynchronized`. Il tient aussi
   `SoundBank.tuning` : les bruitages mélodiques (`TUNED`), écrits en ré majeur, sont transposés dans la tonalité en cours (`KEYS`).
   Les morceaux des circuits à thème sont des données (`tools/songs.py`) ; `tools/make_music.py` contient les instruments et la synthèse. Bus `Music`, avec son propre filtre sous-marin.
-- **Menus** (`ui/menu`) : boutons natifs habillés par `MenuTheme`, donc clavier, manette et souris passent par le focus. `MainMenu` écrit
-  `Race.chosen_kart` et `chosen_track`, puis ouvre la scène ; `PauseMenu` sert en course et dans le Physics Lab. `GameSettings` garde les
+- **Cylindrées** : `EngineClass.tune()` déduit les réglages d'un kart de ceux du catalogue. La gravité suit le carré du rapport de vitesse et les
+  vitesses verticales le rapport lui-même : un saut garde sa longueur, donc aucun vide n'est à revoir. 150cc rend les réglages de base, et reste
+  la valeur sans menu (tests, outils). `RaceManager.air_limit` s'allonge d'autant : à 50cc, un saut normal passait pour une chute.
+  Mesuré sur Riviera seulement, 12 IA, 3 tours, une graine : 1 ou 2 reprises par Pico de 100 à 200cc ; 5 à 50cc avant cette correction, aucune ensuite autour des vides.
+- **Menus** (`ui/menu`) : `MainMenu` enchaîne les écrans (`Screen`) : épreuve, cylindrée, pilote, puis circuit ou coupe. `MenuPage` range des
+  `MenuTile` sur une page de 1280 × 720 centrée et relie leurs voisins ; `MenuPaint` et `MenuIcons` les dessinent, `MenuCard` tient le bandeau, l'aide
+  et les fiches, `MenuBackdrop` le fond. Tuiles et listes (`MenuList`, options et pause) sont des boutons natifs : clavier, manette et souris passent par le focus.
+  Portraits et photos viennent du jeu (`tools/menu_pictures.gd`, rangés dans `assets/menu`) ; `MenuArt` les garde en mémoire, car un dessin ne retient pas sa texture.
+  Le kart et le plan ne se chargent qu'après 0,12 s sur la même tuile. `MainMenu` écrit `Race.chosen_kart`, `chosen_track`, `chosen_engine` et
+  `chosen_difficulty`, puis ouvre la scène ; `PauseMenu` sert en course et dans le Physics Lab. `GameSettings` garde les
   réglages et ramène toute valeur aberrante dans ses bornes ; les tests n'y lisent jamais ceux du joueur.
+- **Style de l'interface** : les couleurs du logo sont des constantes de `HudWidget` (`NIGHT` pétrole, `RIM` et `PAPER` crème, `GOLD`, `ACCENT`, `RED`, `WINE`,
+  `TEAL`, `ROAD`), reprises par `MenuArt` ; ne pas écrire de couleur ailleurs. `MenuArt.sticker` et `HudWidget.plate` donnent le liseré crème sur cerne pétrole,
+  `MenuArt.title` les lettres ombrées, `MenuArt.headline` le premier mot en crème et la suite en or. La boucle du logo (route turquoise, tirets crème) sert au
+  compteur, aux emplacements d'objets, au podium et au fond des menus ; le damier rouge et crème, aux bandeaux. Police : Grandstander, livrée dans
+  `assets/polices` avec sa licence OFL, donc identique sur toutes les machines.
+- **Logo et icône** : `assets/menu/logo.webp` (écran titre, accueil, chargement, par `MenuArt.logo`), `assets/demarrage.png` (image de démarrage) et
+  `assets/icone.png` (fenêtre et exports). Le jeu s'appelle « Wild Rush », mais `custom_user_dir_name` garde le dossier `app_userdata/Kart` : le retirer
+  ferait perdre réglages, fantômes et résultats.
 - **Graphismes** : `Graphics` contient les choix, les préréglages et leur application immédiate. `Daylight` (soleil, ciel) et
   `RacingCameraRig` s'y abonnent par un groupe, donc un réglage changé en pause se voit tout de suite. `SpeedBlur` déduit le flou du
   déplacement de la caméra, sous le HUD, en épargnant le kart suivi. Le rendu Mobile ne sait faire ni occlusion ambiante ni reflets
@@ -89,6 +149,14 @@
   et tout est procédural. Soleil chaud contre ombres bleutées (`daylight.tscn`) ; `grain.tres`, une seule texture de relief, sert au
   bitume, à l'herbe et aux feuillages ; `road.gdshader` ajoute gomme, poussière et vibreurs bombés ; les karts ont un vernis
   (`PartMesh.VARNISH`) et une ombre de contact. Dans les reflets seulement, le ciel a un sol, sinon le dessous des karts brillerait.
+- **Ombres calculées** (Riviera seulement) : `tools/bake_shadows.sh circuit_one` photographie le circuit depuis le soleil et range la
+  profondeur dans `assets/ombres` (texels de 14 cm). Les matières la lisent par `sun_shade.gdshaderinc` ; seuls les karts, Pico et ce qui
+  bouge projettent encore une ombre en direct. Ce qui est animé doit passer par `SunShade.moves()`, ce qui arrive en course par
+  `SunShade.dress_late()`. Si le décor ne correspond plus à la texture, la course garde les ombres en direct et prévient ;
+  `test_sun_shade` le signale aussi. Les shaders sont doublés (`SUN_MAP`) pour que les autres circuits ne paient rien, et créés dans
+  l'ordre des originaux, car le moteur dessine dans cet ordre. `AO_LIGHT_AFFECT` sert à n'éteindre que le soleil ; les lampes des deux
+  salles, éteintes avec lui, sont rendues par `lamplight`. Gain visuel (ombres à toute distance, bords doux), pas de vitesse :
+  environ 1,4 ms de plus par image en plein écran, course à 12 karts.
 - **Houle et plongées** : `waves.gdshaderinc` décrit la houle une seule fois, pour la mer, les lacs (`WaterSheet`, mailles de 3 m) et les
   bateaux qui flottent dessus. Les caustiques viennent de `assets/eau/caustiques.png`, calculée par `tools/make_caustics.py`. La surface
   s'éclaircit à moins de 17 m de la caméra, sinon le kart qui plonge avant elle disparaît. Sous l'eau (`RacingCameraRig.submerged`),
@@ -105,12 +173,30 @@
   `Landmarks.WATER` ; la surface de l'eau change d'aspect vue d'en dessous. `TrackProps.add_panel()` et `add_antigravity_panels()` posent
   les panneaux de diodes (`panel.gdshader`), visuels seulement. Une route au bord lumineux (`glow`) reçoit dalles et balises au lieu du bitume.
 - **Effets** (`gameplay/effects`) : purement visuels, ils lisent le kart sans agir sur lui. `KartEffects` gère fumée, poussière, étincelles,
-  flammes et traces d'un kart ; `SkidMarks` dessine les traces de tous les karts en un appel, 3 072 tronçons recyclés, effacés en 14 s ;
-  `Explosion` est lancée par les objets et se supprime seule ; `Puffs` fournit textures et matières communes. `TrackSurface.dust` décide
+  jets d'échappement et traces d'un kart. `ExhaustJet` est un volume à deux coques par pot, teinté par le boost en cours et d'autant plus long que celui-ci est fort ou durable ; vu dans l'axe, son
+  coeur reste plein, sinon des trous sombres s'y dessinent. `DriftSparks` ne fait que lancer les étincelles : `drift_sparks.gdshader` calcule vol, rebonds et étirement depuis leur naissance, dans un `MultiMesh`
+  par kart, et `drift_glow.gdshader` pose la lueur des roues et l'anneau de chaque cran de charge. Les deux se montrent, minuscules, pendant trois images au chargement. Avec 12 karts à l'écran, ils ne coûtent pas plus que les particules rondes qu'ils remplacent ; `SkidMarks` dessine les traces de tous les karts en un appel, 3 072 tronçons recyclés, effacés en 14 s ;
+  `Explosion.burst()` est lancée par les objets et se supprime seule. Un genre par objet (`Style`), chacun avec sa recette dans `_build()`, à partir de pièces communes : nuages en volume (`billow.gdshader`),
+  débris qui rebondissent, s'étalent ou planent (`debris.gdshader`), traits (`drift_sparks.gdshader`), onde (`shock_wave.gdshader`), éclat (`flash.gdshader`), suie ou bitume fendu (`road_mark.gdshader`). Rien n'est simulé image par image :
+  les matières calculent tout d'après le temps écoulé (`ballistics.gdshaderinc`). L'onde du Pétard s'arrête à `ItemBomb.BLAST_RADIUS`, celle de l'Onde à `WAVE_RADIUS`. `shatter()` choisit le genre d'un objet détruit ; `samples()` prépare les matières au
+  chargement. Trois Pétards simultanés coûtent environ 0,5 ms par image (puce Intel, 1280×800) ; `Puffs` fournit textures et matières des particules restantes (eau, brume, braises).
+  `SwarmTrail` sème des pièces en continu, place et instant de naissance seulement : `PuffTrail` pour fumée, poussière, neige et langues de feu (`smoke.gdshader`, mêmes nuages que les explosions mais fondus sur les bords ; nets, on aurait dit des
+  cailloux), `StarTrail` pour la Comète. Les bouffées gardent 40 % de l'élan du kart, sinon la caméra les dépasse aussitôt. `SprayTrail` sème les gouttes du Requin. Le souffle du Piment et les fusées du Requin sont des `ExhaustJet` (`blow()`). `Whirlwind` est le corps de la Tornade : le modèle sculpté ne garde
+  que son visage et son ombre, le reste devient un nuage en hélice (`whirlwind.gdshader`) sous un voile ouvert devant les yeux. `Swirl` fait tourner feuilles, planches et cailloux autour d'elle, et tomber le sable sous le dôme du
+  Sablier. Ce dôme a deux couches : la paroi (`time_dome.gdshader`) et une lentille qui fait onduler l'image (`time_lens.gdshader`), montrée de l'extérieur et à moins de 38 m, car elle oblige à copier l'écran. L'encre à l'écran est fondue par
+  `ink_widget.gdshader` : `InkWidget` tire les formes au sort à chaque jet et borne chaque tache au plus juste, car tout ce qu'elle couvre est calculé : 9 ms par image sans cela, environ 3 avec (puce Intel).
+  `TrackSurface.dust` décide
   entre gomme et poussière. `KartGroundProbe.wheels` donne la surface sous
   chaque roue : seules celles qui sont dans l'herbe ou le sable en projettent. `WaterTrail` est le sillage, dessiné quand le pilote est sous
-  l'eau (`WaterZone.contains`). Halos des roues en antigravité, hélice et ailerons sont dans `KartVisuals`. L'écume est peinte sur les
+  l'eau (`WaterZone.contains`). Hélice et ailerons sont dans `KartVisuals`,
+  comme le repli des roues en antigravité (`_fold_wheels()` : un ressort par roue, l'arrière 0,09 s après l'avant), leur inclinaison en virage et le flottement du kart. `HoverField`
+  dessine sous les roues nappe, champ, rubans et onde de choc d'entrée : un mesh et une matière par kart, sans lampe ; `hover_rim.gdshader` éclaire les jantes. Le tout prend la couleur du boost.
+  Repliées, les roues descendent (`_wheel_drops`) et restent à environ 33 cm de la route (`FOLDED_GAP` + `HOVER_LIFT`) ; `_follow_road()` donne au kart affiché la pente exacte
+  de la route, que la verticale de conduite suit avec retard : sans lui, elles s'enfonçaient jusqu'à 31 cm dans les dévers.
+  L'écume est peinte sur les
   berges elles-mêmes, au niveau de l'eau (`foam()` dans `caustics.gdshaderinc`) : la calculer dans l'eau à partir de la profondeur coûtait 8 images/s. Fumée coupée au-delà de 80 m de la caméra. Toutes ces valeurs sont estimées à l'œil.
+- **Karts posés au sol** : `contact_shadow.gdshader` assombrit le pied de chaque pneu, d'après les essieux du kart, et le dessous du châssis. Là où les ombres du décor sont calculées d'avance,
+  `Daylight.tighten_shadows()` réduit le décalage de l'ombre du soleil, qui partait à plusieurs centimètres des roues ; plus bas que 1,6, un grain apparaît sur les carrosseries.
 - **Ouvrages** : le terrain est un plan percé. Un circuit déclare `dig(section)` (tranchée) et `lakes` ; `RibbonBuilder.carve()` découpe
   collisions et prairie en rectangles autour. Une tranchée doit donc suivre un axe du monde. Des lacs qui se recouvrent n'en font qu'un. `Landmarks` ajoute eau, parois, coraux, ponts
   et tunnels, sans collision ; `TrackProps.flood()` pose la zone de conduite sous-marine. Quand une route perd ses bas-côtés,
@@ -168,20 +254,25 @@ Le K-01, Niko, leurs roues et la première version du K-03 Volt et de Zap (rempl
 
 ## Modèles déposés, retopologisés (Blender)
 
-Flèche (kart-fusée et lapine), Rafale (kart bleu à vagues et chat) et le K-03 Volt (kart à réacteur et robot) partent de modèles denses de 30 000 à 60 000 triangles, gardés dans `tools/blender/sources`.
+Les treize karts du catalogue, leurs pilotes, la caisse à objet, le Frelon et la Turbine partent de modèles denses de 30 000 à 60 000 triangles, gardés dans `tools/blender/sources`.
 
 - `tools/blender/retopo.py` remaille chaque source en quads (moitié puis miroir, zones fines comme le visage plus serrées), sépare volant et roues,
   déplie, puis cuit couleur, relief et matière depuis l'original. Karts d'environ 9 000 triangles, pilotes d'environ 10 000, roues de 500 à 800.
 - `tools/blender/pilotes.py` assied le pilote, pose ses mains sur la jante et l'attache aux os de `KartDriver.Bone`.
 - Reconstruire : `tools/blender/build.sh kart_fusee roue_fusee pilote_lapine`, ou `pilote_lapine_assis` pour ne refaire que la pose.
 - Dans la texture de couleur, un alpha de 0,5 marque les zones à la couleur d'équipe (`team` dans `retopo.py` : la teinte d'origine à remplacer).
-- Côté jeu, `KartBody._rocket()`, `_wave()` et `_volt()` donnent les modèles, l'emplacement des roues et des échappements. `sculpted_helm` est le volant, tenu par
+- Côté jeu, `KartBody.build()` a une ligne par kart : noms des modèles, roues (valeurs « ANCRAGE » affichées par `retopo.py`), axe du volant, échappements. `sculpted_helm` est le volant, tenu par
   l'os WHEEL ; `column` son axe ; `flank` l'écart des ailerons de plongée.
 - Les sources n'ont qu'une couleur : rugosité et métal sont estimés d'après elle. Les visages de la lapine et du chat sont peints, donc sans clignement ni bouche mobile.
 - K-03 Volt (`kart_eclair`, `roue_eclair`) et Zap (`pilote_robot`) sont des coques à arêtes vives, que QuadriFlow abîme : `hard=True` réduit la forme
   en gardant ses arêtes (`reduced`, écart moyen d'environ 1 mm), regroupe les triangles en quads quand c'est possible, et déplie par coques
   (`flatten` : pas de miettes, moins de place pour ce qui est caché, `sharp` pour une zone plus fine comme le visage). Les normales suivent les
   grandes faces, sinon les reflets ondulent sur les panneaux plats. `seal` referme la caisse après la découpe des roues et du volant.
+- Roues posées contre la caisse : `islands` reprend jantes, moyeux et flancs intérieurs restés sur la caisse, `shell` protège les ailes d'après leur couleur, `hub` donne tout
+  le coeur du pneu à la roue, `spokes` garde les jantes ajourées ; `sweep` retire les éclats. Après un changement, regarder la caisse sans ses roues : elles se replient en antigravité.
+- Dans `pilotes.py`, `tail` fait passer une queue droite à côté du siège, `hold`, `beside` et `fingers` servent aux pinces du crabe et aux plumes du hibou.
+  `moving` décrit les parties mobiles d'un personnage (oreilles ou yeux du crabe, pinces, ailes, langue) : articulation et poids de chaque point. `smooth` adoucit une épaule qui se déchire.
+- Les textures de `assets/karts` sont compressées pour la carte graphique, avec versions réduites (réglage d'import « VRAM Compressed », mipmaps) : à garder pour les prochains modèles.
 - Pico (`pico`, 15 000 triangles au lieu de 60 000, textures de 2048) suit la même méthode. `hook` détache le crochet (`pico_crochet`) et supprime le câble,
   que `gameplay/race/pico.gd` redessine à la bonne longueur ; les pales floues des rotors sont un shader. Les repères affichés (« ANCRAGE pico ») sont repris dans `pico_figure.gd`.
 - `tools/blender/pico.py` (`build.sh pico_anime`, quelques secondes) lui donne dix os (tête, bec, queue, ailerons, nacelles, pattes) et cuit `pico_paupieres`.
@@ -248,6 +339,53 @@ Le tracé vient de la fiche AG02 (`tools/AG02_axe.json`), agrandie 1,4 fois en p
 
 ## Performances
 
+### Passe du 2026-12-30
+
+Riviera, 12 karts, GPU Intel intégré, écran 2560×1600, 3D à 900 lignes, image figée aux mêmes instants. Temps GPU, en ms :
+
+| Instant | 3 s | 9 s | 20 s | 35 s |
+|---|---|---|---|---|
+| Avant | 15,1 | 15,6 | 13,3 | 17,0 |
+| Après | 13,9 | 14,4 | 12,0 | 15,3 |
+
+- **Ordre de dessin** : le moteur mobile trie les objets opaques par `render_priority`. Karts (−20, `KartSculpt.DRAW_ORDER`), herbe (−10), le reste,
+  puis la mer (5) : ce qui est caché n'est plus calculé. Seul, 0,5 à 1,5 ms selon l'endroit. Ne pas faire passer tout le décor avant
+  la route : 1 ms de gagnée au départ, 3 ms de perdues à 20 s.
+- **`speed_blur.gdshader`** : la part visible du soleil est lue par sommet et non par pixel, 1 ms quand il est dans le champ, image identique.
+- **Niveaux de détail** : tolérance de 1,5 pixel (`Graphics.LOD`) au lieu de 1.
+- **HUD** : les points du plan partagent une image (`HudWidget.dot`) et le chrono dessine tous ses contours, puis tous ses chiffres.
+  Une centaine d'appels de rendu en moins, sans gain de temps mesurable.
+- **Scripts** : 4,4 → 4,1 ms par image. Un pilote derrière la caméra n'est plus posé ; au-delà de 30 m, une image sur deux.
+  Le classement part de l'ordre du pas précédent ; à égalité, celui qui était devant le reste.
+- **Textures de Pico** : compressées avec mipmaps, comme celles des karts.
+- `set_process(false)` dans `_init()` ne sert à rien : Godot réactive `_process` à l'entrée en scène. Le mettre dans `_ready()`.
+- Le GPU reste la limite. Coûts restants à 3 s : karts 3,1 ms, MSAA 2x 2,2, HUD et image finale 1,7, décor sculpté 1,5, ombres 1,4, herbe 1,0.
+  Par ailleurs, afficher une fenêtre vide prend déjà 3 ms sur cet écran.
+
+### Petites configurations
+
+Mesures du 2026-12-31 : Intel N150 (4 cœurs, 6 W, GPU intégré), Riviera, 12 karts, plein écran 2560×1600, sans synchro verticale. Ancienne et nouvelle
+versions jouées en alternance, avec les mêmes IA : sans cela, la course diffère et les images ne se comparent pas.
+
+| Réglages | Avant | Après |
+|---|---|---|
+| Très bas (nouveau) | | 72 à 76 images/s |
+| Bas | 55 à 58 | 67 |
+| Élevé, résolution adaptative | 46 à 49 | 53 à 55 |
+| Élevé, définition fixe | 49 | 49 |
+| Résolution « Écran », netteté « Maximale », adaptative | 30 | 42 |
+
+- **Détails allégés** (`Graphics.is_light()`) : le rendu arcade passe par `Environment` comme à quatre joueurs, au lieu d'une passe plein écran (1,8 ms) ;
+  herbe à 34 m au lieu de 62 ; `SPLIT_LOD`. À 3 pixels de tolérance, les créneaux du pont disparaissaient.
+- **Ombres basses** : là où `SunShade` est actif, le soleil ne projette plus rien en direct (0,8 ms). L'ombre de contact s'élargit alors
+  (`alone` dans `contact_shadow.gdshader`), sinon les karts semblent flotter. `Daylight.tighten_shadows()` rappelle `apply_light` : au chargement,
+  la lumière est réglée avant que le circuit ait ses ombres.
+- **Résolution adaptative** : afficher l'image prend 3 à 5 ms que la mesure du GPU ne voit pas. Elle baisse donc dès 62 % du budget, si le GPU occupe plus de
+  la moitié de l'image. Au plancher et toujours en retard (`Graphics.strained`), le flou de mouvement s'efface : à la définition de l'écran, il coûte près de 4 ms.
+- **Processeur** : l'IA décide un pas de physique sur deux ; l'habillage d'un kart suit `RacingCameraRig.rhythm()` (une image sur deux au-delà de 60 m,
+  sur quatre derrière les caméras) ; une seule requête réutilisée pour les rayons. Peu de gain ici, où le GPU limite. Huit pas de physique
+  par image au plus : sous 15 images/s, le jeu ralentit au lieu de s'enliser.
+
 ### Optimisation et écran partagé
 
 Course à 12 karts, GPU Intel intégré, fenêtre 1280×720, réglages par défaut. « Avant », en écran partagé, est sa première version.
@@ -268,7 +406,7 @@ Triangles par image, Riviera : 601 000 → 315 000 seul, 2 363 000 → 884 000 �
 - **Ombres** : aucun kart n'en projette au-delà de 32 m ; portée de 40 m en écran partagé.
 - **`RouteTracker`** cherche autour de la dernière position, et largement une fois sur huit ou au bord de cette fenêtre.
 - **Résolution adaptative** (`core/render_scale.gd`) : la 3D descend jusqu'à 65 % de sa taille quand le GPU est en retard, puis remonte.
-  L'objectif est 60 images/s, ou la fréquence de l'écran si elle est plus basse. Elle ne baisse que si le GPU remplit 80 % de l'image : avant le
+  L'objectif est 60 images/s, ou la fréquence de l'écran si elle est plus basse (seuils revus le 2026-12-31, voir « Petites configurations »). Elle ne baissait que si le GPU remplit 80 % de l'image : avant le
   2026-12-29, une image en retard suffisait, et Riviera tournait à la définition minimale avec un GPU occupé à 53 %.
 - **Charge** (Riviera, 12 karts, 4 cœurs) : scripts 2,8 ms et physique 3,4 ms par image de 16,7 ms, sur un fil. Le processeur ne limite rien ;
   un fil de rendu séparé ou une image d'avance n'apportent aucun gain mesurable.

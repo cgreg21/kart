@@ -24,13 +24,22 @@ uniform float paved = 0.0;
 varying vec3 world;
 
 #include "res://tracks/caustics.gdshaderinc"
+#ifdef SUN_MAP
+#include "res://tracks/sun_shade.gdshaderinc"
+#endif
 #include "res://tracks/turf.gdshaderinc"
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SUN_MAP
+	sun_lamp = lamps_at(world, normalize(MODEL_NORMAL_MATRIX * NORMAL));
+#endif
 }
 
 void fragment() {
+#ifdef SUN_MAP
+	vec3 plain = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; // Avant le relief de la matière.
+#endif
 	vec2 blades = texture(grain, world.xz / vec2(3.4, 4.6)).rg * 2.0 - 1.0;
 	vec3 color = turf(noise, grain, world.xz, base_color, patch_color, lawn);
 	if (paved > 0.5) {
@@ -60,4 +69,11 @@ void fragment() {
 		ALBEDO *= dimmed(world);
 	}
 	NORMAL = normalize(NORMAL + (VIEW_MATRIX * vec4(blades.x, 0.0, blades.y, 0.0)).xyz * mix(0.45, 0.2, lawn) * (1.0 - 0.7 * paved));
+#ifdef SUN_MAP
+	float sun = sunlight(world, plain, -VERTEX.z);
+	EMISSION += ALBEDO * lamplight(sun);
+	vec2 shade = sun_shaded(vec2(1.0, 0.0), sun);
+	AO = shade.x;
+	AO_LIGHT_AFFECT = shade.y;
+#endif
 }

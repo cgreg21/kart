@@ -35,6 +35,10 @@ func setup(shooter: KartController, target: KartController, tracker: RouteTracke
 	position = shooter.global_position + direction * 2.2 + _up * HOVER
 
 
+func is_hornet() -> bool:
+	return _target != null
+
+
 func _ready() -> void:
 	add_to_group("items")
 	var visual := ItemModels.instance(&"hornet" if _target else &"puck")
@@ -113,7 +117,7 @@ func _glide_on_ground(delta: float) -> void:
 func _check_hits() -> void:
 	for node: Node in get_tree().get_nodes_in_group("karts"):
 		var kart := node as KartController
-		if kart == _owner and _age < OWNER_GRACE:
+		if (kart == _owner and _age < OWNER_GRACE) or kart.items.ghost > 0.0:
 			continue
 		if kart.global_position.distance_to(global_position) < HIT_RADIUS:
 			kart.take_hit(_owner)
@@ -121,13 +125,15 @@ func _check_hits() -> void:
 			return
 	for node: Node in get_tree().get_nodes_in_group("traps"):
 		if (node as Node3D).global_position.distance_to(global_position) < HIT_RADIUS:
+			if node is ItemBomb:
+				(node as ItemBomb).explode()
 			node.queue_free()
 			_explode()
 			return
 
 
 func _explode(size: float = 1.0) -> void:
-	Explosion.blast(get_parent(), global_position, _up, size)
+	Explosion.burst(get_parent(), Explosion.Style.HORNET if is_hornet() else Explosion.Style.PUCK, global_position, _up, size)
 	queue_free()
 
 

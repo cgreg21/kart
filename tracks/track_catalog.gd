@@ -16,8 +16,9 @@ const CUP_NAMES: Array[String] = ["Vagues", "Cimes", "Braises", "Minuit"]
 const CUPS: Array[Array] = [[0, 1, 8, 11], [9, 10, 13], [3, 5, 6, 12], [2, 4, 7]]
 
 
-static func ghost_path(index: int) -> String:
-	return "user://ghosts/%s.ghost" % IDS[index]
+## Un record par circuit et par cylindrée ; celui de 150cc garde le nom d'avant les cylindrées.
+static func ghost_path(index: int, engine: EngineClass.Level = EngineClass.Level.CC150) -> String:
+	return "user://ghosts/%s%s.ghost" % [IDS[index], "" if engine == EngineClass.Level.CC150 else "_" + EngineClass.NAMES[engine]]
 
 
 ## `parent` : la course. Son nœud Daylight prend le ciel et la lumière du circuit.

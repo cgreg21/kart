@@ -2,7 +2,7 @@ class_name MenuList
 extends VBoxContainer
 ## Liste verticale de lignes : clavier, manette et souris passent tous par le focus, avec un son à chaque pas.
 
-var _sound := AudioStreamPlayer.new()
+var _sound := MenuSound.new()
 var _last: Button
 
 
@@ -24,7 +24,7 @@ func add_choice(label: String, names: PackedStringArray, value: int, changed: Ca
 	row.value = value
 	row.confirms = confirm.is_valid()
 	row.changed.connect(func(new_value: int) -> void:
-		_play(&"tick")
+		_sound.shot(&"tick")
 		changed.call(new_value))
 	_add(row, label, confirm)
 	return row
@@ -42,11 +42,11 @@ func _add(row: Button, label: String, action: Callable) -> Button:
 	row.mouse_entered.connect(row.grab_focus)
 	row.focus_entered.connect(func() -> void:
 		if _last and _last != row:
-			_play(&"tick")
+			_sound.shot(&"tick")
 		_last = row)
 	if action.is_valid():
 		row.pressed.connect(func() -> void:
-			_play(&"confirm")
+			_sound.shot(&"confirm")
 			action.call())
 	add_child(row)
 	# Le haut et le bas de la liste se rejoignent.
@@ -57,10 +57,3 @@ func _add(row: Button, label: String, action: Callable) -> Button:
 	if get_child_count() > 2:
 		(get_child(-2) as Button).focus_neighbor_bottom = NodePath()
 	return row
-
-
-func _play(title: StringName) -> void:
-	if is_inside_tree() and _sound.can_process():
-		_sound.stream = SoundBank.sound(title)
-		_sound.volume_db = SoundBank.SHOTS[title]
-		_sound.play()

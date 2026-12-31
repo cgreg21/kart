@@ -1,23 +1,41 @@
 class_name KartCatalog
-## Les six karts. Chaque statistique est un niveau de 1 à 20 ; 10 redonne les réglages de base.
+## Les treize karts. Chaque statistique est un niveau de 1 à 20 ; 10 redonne les réglages de base.
 ## [D] Les écarts relatifs entre niveaux viennent des tables de la référence (niveaux 1, 10 et 20,
 ## interpolés). [E] La répartition des niveaux par kart est propre au projet.
+## Équilibre mesuré sur Riviera : un niveau de vitesse vaut 0,3 s au tour, deux à quatre fois plus que les autres.
+## Accélération et maniabilité ne descendent pas sous 7 : en dessous, le kart est pénible à conduire.
 
-const NAMES: Array[String] = ["K-01 Classic", "Flèche", "K-03 Volt", "Mastoc", "Rafale", "Dune"]
-const TAGLINES: Array[String] = ["Équilibré en tout, avec Niko au volant", "Kart-fusée rapide, lent à relancer", "Électrique et très vif, avec Zap au volant",
-	"Lourd et rapide, tourne large", "Faite pour le dérapage", "Tout-terrain qui se relance bien"]
+const NAMES: Array[String] = ["K-01 Classic", "Flèche", "K-03 Volt", "Mastoc", "Rafale", "Dune",
+	"Squale", "Venin", "Grappin", "Nocturne", "Abysse", "Escarbille", "Blizzard"]
+const TAGLINES: Array[String] = ["Équilibré, facile à prendre en main", "Kart-fusée rapide, lent à relancer", "Électrique, léger et très vif",
+	"Lourd et rapide, tourne large", "Faite pour le dérapage", "Tout-terrain qui se relance bien",
+	"Agile et souple dans les virages", "Rapide, mord dans les dérapages", "Massif, ne se laisse pas pousser",
+	"Léger et précis, file en silence", "Lourd, mais démarre et dérape bien", "Très rapide une fois lancée",
+	"Élégant, généreux en mini-turbo"]
 const STATS: Array[String] = ["Vitesse", "Accélération", "Poids", "Maniabilité", "Mini-turbo"]
 const LEVELS: Array[Array] = [
 	[10, 10, 10, 10, 10],
-	[15, 5, 11, 6, 6],
-	[6, 18, 3, 17, 14],
-	[15, 8, 19, 5, 8],
-	[9, 9, 8, 13, 17],
-	[10, 15, 14, 11, 9],
+	[14, 8, 11, 8, 8],
+	[7, 17, 3, 15, 13],
+	[13, 10, 19, 8, 9],
+	[9, 10, 8, 13, 16],
+	[11, 13, 12, 11, 10],
+	[10, 10, 8, 14, 11],
+	[13, 8, 9, 10, 13],
+	[12, 10, 18, 8, 10],
+	[11, 11, 6, 14, 8],
+	[11, 12, 16, 10, 11],
+	[15, 8, 20, 7, 9],
+	[11, 12, 9, 10, 13],
 ]
 
 ## Couleur du joueur, celle de la planche ; les adversaires gardent chacun la leur.
-const LIVERIES: Dictionary[int, Color] = {1: Color(0.96, 0.43, 0.34), 2: Color(0.42, 0.21, 0.68), 4: Color(0.82, 0.19, 0.12)}
+const LIVERIES: Dictionary[int, Color] = {1: Color(0.96, 0.43, 0.34), 2: Color(0.42, 0.21, 0.68), 3: Color(0.85, 0.46, 0.25), 4: Color(0.82, 0.19, 0.12),
+	5: Color(0.96, 0.68, 0.1), 6: Color(0.05, 0.6, 0.5), 7: Color(0.1, 0.45, 0.22), 8: Color(0.6, 0.12, 0.15), 9: Color(0.38, 0.22, 0.6),
+	10: Color(0.9, 0.2, 0.12), 11: Color(0.78, 0.34, 0.14), 12: Color(0.35, 0.6, 0.76)}
+
+## [E] Échelle du kart et de son pilote aux niveaux de poids 1, 10 et 20 : du poids plume au poids lourd.
+const SIZES := Vector3(0.8, 1.0, 1.16)
 
 static var _cache: Dictionary[int, KartStats] = {}
 
@@ -36,6 +54,11 @@ static func stats(model: int) -> KartStats:
 	return _cache[model]
 
 
+## Échelle du kart et de son pilote, selon son poids.
+static func size(model: int) -> float:
+	return ratio(LEVELS[model][2], SIZES.x, SIZES.y, SIZES.z)
+
+
 ## Valeur d'une table au niveau donné, rapportée à celle du niveau 10.
 static func ratio(level: float, low: float, middle: float, high: float) -> float:
 	var value := remap(level, 1.0, 10.0, low, middle) if level < 10.0 else remap(level, 10.0, 20.0, middle, high)
@@ -48,6 +71,7 @@ static func _derive(base: KartStats, levels: Array) -> KartStats:
 	result.acceleration_response *= ratio(levels[1], 0.0055, 0.01, 0.016)
 	result.acceleration_limit *= ratio(levels[1], 0.035, 0.08, 0.13)
 	result.weight *= ratio(levels[2], 10.0, 29.0, 80.0)
+	result.size = ratio(levels[2], SIZES.x, SIZES.y, SIZES.z)
 	var steering := ratio(levels[3], 0.0065, 0.011, 0.014)
 	result.steer_rate_low *= steering
 	result.steer_rate_high *= steering

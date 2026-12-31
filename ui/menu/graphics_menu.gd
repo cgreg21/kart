@@ -6,7 +6,7 @@ signal closed
 
 const LABELS: Dictionary[String, String] = {"resolution": "Résolution", "quality": "Netteté de la 3D", "adaptive": "Résolution adaptative", "antialiasing": "Anticrénelage",
 	"shadows": "Ombres", "glow": "Halo lumineux", "motion_blur": "Flou de mouvement", "depth_blur": "Flou du lointain",
-	"look": "Rendu", "colors": "Couleurs", "vsync": "Synchro verticale", "show_fps": "Afficher les images/s"}
+	"look": "Rendu", "colors": "Couleurs", "details": "Détails", "vsync": "Synchro verticale", "show_fps": "Afficher les images/s"}
 
 var _preset: MenuChoice
 var _rows: Dictionary[String, MenuChoice] = {}
@@ -18,8 +18,10 @@ func _init() -> void:
 		Graphics.use_preset(index)
 		_apply())
 	for key: String in LABELS:
-		_rows[key] = add_choice(LABELS[key], PackedStringArray(Graphics.CHOICES[key]), GameSettings.values[key], func(value: int) -> void:
-			GameSettings.values[key] = value
+		var order := _order(key)
+		var names := PackedStringArray(order.map(func(value: int) -> String: return Graphics.CHOICES[key][value]))
+		_rows[key] = add_choice(LABELS[key], names, order.find(GameSettings.values[key]), func(place: int) -> void:
+			GameSettings.values[key] = order[place]
 			_apply())
 	add_action("Retour", close)
 
@@ -45,5 +47,10 @@ func _refresh() -> void:
 	_preset.value = Graphics.preset()
 	_preset.queue_redraw()
 	for key: String in _rows:
-		_rows[key].value = GameSettings.values[key]
+		_rows[key].value = _order(key).find(GameSettings.values[key])
 		_rows[key].queue_redraw()
+
+
+## Valeurs d'un réglage, dans l'ordre où le menu les propose.
+func _order(key: String) -> Array:
+	return Graphics.ORDER.get(key, range(Graphics.CHOICES[key].size()))

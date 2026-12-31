@@ -10,10 +10,15 @@ config_version=5
 
 [application]
 
-config/name="Kart"
+config/name="Wild Rush"
 run/main_scene="res://ui/menu/main_menu.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://assets/icone.png"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="godot/app_userdata/Kart"
+boot_splash/bg_color=Color(0.05, 0.07, 0.16, 1)
+boot_splash/stretch_mode=1
+boot_splash/image="res://assets/demarrage.png"
 
 [autoload]
 
@@ -837,7 +842,7 @@ mute={
 [physics]
 
 common/physics_ticks_per_second=120
-common/max_physics_steps_per_frame=16
+common/max_physics_steps_per_frame=8
 3d/physics_engine="Jolt Physics"
 common/physics_interpolation=true
 
@@ -853,4 +858,36 @@ anti_aliasing/quality/msaa_3d=1
 caustic_map={
 "type": "sampler2D",
 "value": "res://assets/eau/caustiques.png"
+}
+sun_map={
+"type": "sampler2D",
+"value": ""
+}
+sun_space={
+"type": "mat4",
+"value": Projection(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
+}
+sun_map_size={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 0)
+}
+sun_lamps_first={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+sun_lamps_next={
+"type": "mat4",
+"value": Projection(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+}
+sun_room_first={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sun_room_next={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+sun_lamp_color={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 1)
 }

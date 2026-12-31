@@ -19,13 +19,22 @@ const vec2 TILE = vec2(6.6, 6.0);
 varying vec3 world;
 
 #include "res://tracks/caustics.gdshaderinc"
+#ifdef SUN_MAP
+#include "res://tracks/sun_shade.gdshaderinc"
+#endif
 #include "res://tracks/turf.gdshaderinc"
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SUN_MAP
+	sun_lamp = lamps_at(world, normalize(MODEL_NORMAL_MATRIX * NORMAL));
+#endif
 }
 
 void fragment() {
+#ifdef SUN_MAP
+	vec3 plain = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; // Avant le relief de la matière.
+#endif
 	vec2 cell = UV / vec2(1.7, 0.85);
 	cell.x += 0.5 * mod(floor(cell.y), 2.0);
 	vec2 soft = fwidth(cell);
@@ -63,4 +72,11 @@ void fragment() {
 		EMISSION = caustics(world, (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y, TIME) * (ALBEDO * 1.3 + 0.12);
 		ALBEDO *= dimmed(world);
 	}
+#ifdef SUN_MAP
+	float sun = sunlight(world, plain, -VERTEX.z);
+	EMISSION += ALBEDO * lamplight(sun);
+	vec2 shade = sun_shaded(vec2(1.0, 0.0), sun);
+	AO = shade.x;
+	AO_LIGHT_AFFECT = shade.y;
+#endif
 }

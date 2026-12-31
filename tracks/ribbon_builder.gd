@@ -782,12 +782,17 @@ func _blend_with(main: RibbonBuilder) -> PackedVector2Array:
 	const FLARE := 16.0
 	var found: PackedVector2Array = []
 	for i: int in samples.size():
-		var best := 0
-		for k: int in main.samples.size():
-			if main.samples[k].origin.distance_squared_to(samples[i].origin) < main.samples[best].origin.distance_squared_to(samples[i].origin):
-				best = k
-		found.append(Vector2(best, 14.0 * smoothstep(0.0, 1.0, minf(i, samples.size() - 1 - i) / FLARE)))
+		found.append(Vector2(main._nearest(samples[i].origin), 14.0 * smoothstep(0.0, 1.0, minf(i, samples.size() - 1 - i) / FLARE)))
 	return found
+
+
+## Échantillon du tracé le plus proche d'un point.
+func _nearest(point: Vector3) -> int:
+	var best := 0
+	for k: int in samples.size():
+		if samples[k].origin.distance_squared_to(point) < samples[best].origin.distance_squared_to(point):
+			best = k
+	return best
 
 
 ## Seuil de pierre là où la route change de couleur, avec un filet lumineux avant et après une section antigravité.
@@ -930,6 +935,29 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 	_index_grid(tool, segment.last - segment.first, columns)
 	var mesh := tool.commit()
 
+	var body := _surface(segment, style)
+	var road := _add_mesh(body, mesh, _road_material(style))
+	if not shapes.is_empty():
+		(road.material_override as ShaderMaterial).set_shader_parameter("flared", 1.0)
+	if style.shoulder > 0.0:
+		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # Posé au sol : ombre invisible.
+	var laps := _laps(segment, from, to, main) if main and style.antigravity else Vector2i.ZERO
+	if laps == Vector2i.ZERO:
+		_add_collision(body, mesh)
+	else:
+		var faces := mesh.get_faces()
+		var row := columns * 6
+		_add_faces(body, faces.slice(laps.x * row, faces.size() - laps.y * row))
+		var joint := _surface(segment, style)
+		joint.name = "%s_raccord" % segment.name.validate_node_name()
+		joint.antigravity = false
+		_add_faces(joint, faces.slice(0, laps.x * row) + faces.slice(faces.size() - laps.y * row))
+		parent.add_child(joint, true)
+	parent.add_child(body, true)
+	return road
+
+
+func _surface(segment: Segment, style: Style) -> TrackSurface:
 	var body := TrackSurface.new()
 	body.name = "%s_%s" % [segment.name.validate_node_name(), style.surface_name]
 	body.surface_name = style.surface_name
@@ -941,14 +969,26 @@ func _strip(parent: Node3D, segment: Segment, from: float, to: float, style: Sty
 	body.blades = style.blades
 	body.collision_layer = KartController.LAYER_TRACK
 	body.collision_mask = 0
-	var road := _add_mesh(body, mesh, _road_material(style))
-	if not shapes.is_empty():
-		(road.material_override as ShaderMaterial).set_shader_parameter("flared", 1.0)
-	if style.shoulder > 0.0:
-		road.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # Posé au sol : ombre invisible.
-	_add_collision(body, mesh)
-	parent.add_child(body, true)
-	return road
+	return body
+
+
+## Rangées d'une autre route posées sur une partie ordinaire du tracé, au début et à la fin : l'antigravité n'y prend pas,
+## sinon elle s'allumerait un instant sous les karts restés sur le tracé.
+func _laps(segment: Segment, from: float, to: float, main: RibbonBuilder) -> Vector2i:
+	const PROBES := 8
+	const FLAT := 0.94 # Penchée de plus de 20°, il lui faut l'antigravité.
+	var rows := segment.last - segment.first
+	var laps := Vector2i.ZERO
+	for tip: int in 2:
+		for k: int in rows / 2:
+			var sample := samples[segment.first + k if tip == 0 else segment.last - k]
+			var lapped := false
+			for probe: int in PROBES + 1:
+				lapped = lapped or main.covers(sample * Vector3(lerpf(from, to, float(probe) / PROBES), 0, 0), 0.0)
+			if not lapped or sample.basis.y.y < FLAT or main._segment_of(main._nearest(sample.origin)).style.antigravity:
+				break
+			laps[tip] = k + 1
+	return laps
 
 
 func _wall(parent: Node3D, segment: Segment, x: float, is_open: Callable) -> void:
@@ -1077,7 +1117,12 @@ func _add_mesh(body: Node3D, mesh: Mesh, material: Material) -> MeshInstance3D:
 
 
 func _add_collision(body: Node3D, mesh: Mesh) -> void:
-	var shape := mesh.create_trimesh_shape()
+	_add_faces(body, mesh.get_faces())
+
+
+func _add_faces(body: Node3D, faces: PackedVector3Array) -> void:
+	var shape := ConcavePolygonShape3D.new()
+	shape.set_faces(faces)
 	shape.backface_collision = true
 	var collision := CollisionShape3D.new()
 	collision.shape = shape

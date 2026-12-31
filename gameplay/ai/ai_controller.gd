@@ -14,6 +14,10 @@ const SIGHT := Vector2(4.0, 45.0)
 const LOOK_INTERVAL := 0.1
 ## Une boîte trop décalée de la trajectoire ne vaut pas l'écart (m).
 const BOX_REACH := 5.0
+const DOUBLE_WORTH := 2.0
+## Encre dans les yeux : ampleur des zigzags et part de l'accélérateur.
+const INK_SWAY := 0.3
+const INK_PACE := 0.93
 ## Marge laissée au centre d'un piège (m), et vitesse de changement de voie (m/s).
 const TRAP_MARGIN := 2.8
 const SWERVE_SPEED := 9.0
@@ -36,6 +40,9 @@ var detour: RibbonBuilder.Cut
 ## Voie suivie en ce moment : `lane`, une boîte à prendre ou un écart devant un piège.
 var line: float = 0.0
 var _goal: float = 0.0
+## Il décide un pas de physique sur deux, chacun son tour : temps écoulé depuis la dernière décision (s).
+var _waited: float = 0.0
+var _resting: bool = false
 var _look_time: float = 0.0
 ## Pièges déjà aperçus -> vu à temps ou non.
 var _noticed: Dictionary[int, bool] = {}
@@ -47,6 +54,12 @@ var _decided: Array[RibbonBuilder.Cut] = []
 
 
 func fill(command: KartCommand, delta: float) -> void:
+	_waited += delta
+	_resting = not _resting
+	if not _resting:
+		return
+	delta = _waited
+	_waited = 0.0
 	_update_detour()
 	_look_time -= delta
 	if _look_time <= 0.0:
@@ -74,10 +87,14 @@ func fill(command: KartCommand, delta: float) -> void:
 	elif kart.drift.state != DriftController.State.HOP and kart.command.drift:
 		_drifting = false
 	command.drift = _drifting
+	if kart.items.inked > 0.0 or kart.items.dizzy > 0.0: # L'encre dans les yeux ou pris de vertige, il zigzague et lève un peu le pied.
+		command.steer = clampf(command.steer + INK_SWAY * sin((kart.items.inked + kart.items.dizzy) * 5.0), -1.0, 1.0)
+		command.throttle *= INK_PACE
 	_use_items(command, delta, absf(far))
 
 
 func reset() -> void:
+	_resting = false # Les commandes viennent d'être effacées : il décide dès le prochain pas.
 	_drifting = false
 	detour = null
 	_decided.clear()
@@ -94,8 +111,13 @@ func _choose_line() -> float:
 		var closest := BOX_REACH
 		for box: Node in get_tree().get_nodes_in_group("item_boxes"):
 			var place := _on_track(box as Node3D)
-			if (box as Node3D).visible and is_finite(place) and absf(place - line) < closest:
-				closest = absf(place - line)
+			if not (box as Node3D).visible or not is_finite(place):
+				continue
+			var effort := absf(place - line)
+			if (box as ItemBox).double and kart.items.held.is_empty(): # Elle vaut un plus grand écart.
+				effort -= DOUBLE_WORTH
+			if effort < closest:
+				closest = effort
 				wanted = place
 	for trap: Node in get_tree().get_nodes_in_group("traps") + get_tree().get_nodes_in_group("hazards"):
 		var place := _on_track(trap as Node3D)
@@ -157,7 +179,7 @@ func _update_detour() -> void:
 
 
 func _has_turbine() -> bool:
-	return not kart.items.held.is_empty() and kart.items.held[0] == ItemCatalog.Kind.TURBINE
+	return kart.items.next() == ItemCatalog.Kind.TURBINE
 
 
 ## Raccourci dont l'entrée se trouve devant, entre `least` et `reach` échantillons.
@@ -173,13 +195,14 @@ func _shortcut_within(reach: int, least: int = 1) -> RibbonBuilder.Cut:
 func _use_items(command: KartCommand, delta: float, curve: float) -> void:
 	command.use_item = false
 	command.look_back = false
-	if kart.items.held.is_empty():
+	var ready := kart.items.next()
+	if ready < 0:
 		_item_delay = random.randf_range(skill.item_delay.x, skill.item_delay.y)
 		return
 	_item_delay -= delta
 	if _item_delay > 0.0:
 		return
-	match kart.items.held[0]:
+	match ready:
 		ItemCatalog.Kind.TURBINE:
 			if detour: # Au début du chemin, là où la terre freine le plus.
 				command.use_item = tracker.index > detour.first + 3
@@ -191,16 +214,72 @@ func _use_items(command: KartCommand, delta: float, curve: float) -> void:
 			var behind := _rival_near(-18.0, -3.0, 2.0)
 			command.use_item = behind or _rival_near(4.0, 25.0, 2.0)
 			command.look_back = behind
-		ItemCatalog.Kind.JELLY:
+		ItemCatalog.Kind.JELLY, ItemCatalog.Kind.MIMIC:
 			command.use_item = _rival_near(-20.0, -3.0, 4.0)
 		ItemCatalog.Kind.WAVE:
 			command.use_item = _rival_near(-7.0, 7.0, 7.0)
+		ItemCatalog.Kind.BOMB:
+			var chased := _rival_near(-16.0, -4.0, 3.0)
+			command.use_item = chased or _rival_near(12.0, 40.0, 5.0)
+			command.look_back = chased
+		ItemCatalog.Kind.MAGNET:
+			var ahead := kart.items.target_ahead
+			command.use_item = ahead != null and curve < deg_to_rad(20.0) and ahead.global_position.distance_to(kart.global_position) < 60.0
+		ItemCatalog.Kind.STORM, ItemCatalog.Kind.INK, ItemCatalog.Kind.TORNADO:
+			command.use_item = kart.items.standing > 0.3
+		ItemCatalog.Kind.SHARK: # Le grand rattrapage : pas la peine d'attendre.
+			command.use_item = kart.grounded and kart.items.standing > 0.3
+		ItemCatalog.Kind.ANVIL:
+			if kart.items.leader() == null:
+				return
+			command.use_item = true
+		ItemCatalog.Kind.DIZZY:
+			command.use_item = _rival_near(-20.0, 20.0, 8.0)
+		ItemCatalog.Kind.ICE:
+			command.use_item = _rival_near(-22.0, -3.0, 5.0)
+		ItemCatalog.Kind.CHILI: # Un turbo d'abord, et tant mieux si quelqu'un suit.
+			command.use_item = curve < deg_to_rad(12.0) and kart.grounded
+		ItemCatalog.Kind.SNOWBALL:
+			command.use_item = kart.grounded and _rival_near(-60.0, -6.0, 9.0)
+		ItemCatalog.Kind.HOURGLASS:
+			command.use_item = kart.grounded and _rival_near(-28.0, -5.0, 9.0)
+		ItemCatalog.Kind.SWAP:
+			if not kart.items.can_swap():
+				return
+			command.use_item = kart.items.target_ahead.global_position.distance_to(kart.global_position) > 12.0
+		ItemCatalog.Kind.BOOMERANG:
+			command.use_item = _rival_near(4.0, 30.0, 3.0)
+		ItemCatalog.Kind.SPRING: # Jamais là où un bond le jetterait hors de la route.
+			if not kart.grounded or curve > deg_to_rad(15.0) or kart.gravity.antigravity or kart.in_water() or not _flat_ahead():
+				return
+			command.use_item = _rival_near(1.5, 7.0, 1.6) or _trap_near(12.0)
 		_:
 			command.use_item = true
 	# Rien ne se présente : on finit par libérer l'emplacement.
 	command.use_item = command.use_item or _item_delay < -8.0
 	if command.use_item:
 		_item_delay = random.randf_range(skill.item_delay.x, skill.item_delay.y)
+
+
+## La route reste-t-elle plane et d'un seul tenant sur la longueur d'un bond ? Ni boucle, ni vrille, ni vide.
+func _flat_ahead() -> bool:
+	var before := _road_ahead(0.0)
+	for step: int in range(1, 10):
+		var point := _road_ahead(step * 5.0)
+		if point.basis.y.dot(kart.up()) < 0.94 or absf((point.origin - before.origin).dot(kart.up())) > 1.6:
+			return false
+		before = point
+	return true
+
+
+## Un piège se trouve-t-il droit devant, à moins de `reach` mètres ?
+func _trap_near(reach: float) -> bool:
+	for trap: Node in get_tree().get_nodes_in_group("traps"):
+		var offset := (trap as Node3D).global_position - kart.global_position
+		var along := offset.dot(kart.forward())
+		if along > 3.0 and along < reach and (offset - kart.forward() * along).length() < 2.0:
+			return true
+	return false
 
 
 ## Un autre kart se trouve-t-il entre ces distances devant (ou derrière, en négatif) ?

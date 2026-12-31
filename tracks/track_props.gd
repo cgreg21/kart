@@ -12,6 +12,8 @@ const PANEL := 3
 
 var _parent: Node3D
 var _builder: RibbonBuilder
+## Rangées de boîtes déjà posées.
+var _item_rows: int = 0
 
 
 func _init(parent: Node3D, builder: RibbonBuilder) -> void:
@@ -296,10 +298,13 @@ func add_ground(center: Vector3, size: Vector2, visible: bool = true) -> void:
 	_parent.add_child(body)
 
 
-## Rangée de boîtes à objets en travers de la piste.
+## Rangée de boîtes à objets en travers de la piste. L'une est double : à gauche, à droite, puis au milieu, d'une rangée à l'autre.
 func add_item_row(section: String, along: float, count: int = 5, spacing: float = 3.2) -> void:
+	var double: int = [0, count - 1, count / 2][_item_rows % 3]
+	_item_rows += 1
 	for i: int in count:
 		var box := ItemBox.new()
+		box.double = i == double
 		box.transform = spot(section, along, (i - (count - 1) / 2.0) * spacing)
 		_parent.add_child(box)
 

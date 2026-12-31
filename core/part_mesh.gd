@@ -165,6 +165,10 @@ static func with_lods(mesh: Mesh) -> ArrayMesh:
 	return importer.get_mesh()
 
 
+## Aspect, vernis et lueur de chaque Finish, partagés par tous les matériaux : une colonne de pixels par matière, désignée par l'UV.
+static var _finishes: Array[ImageTexture] = []
+
+
 ## `finishes` : applique la matière de chaque pièce au lieu d'un aspect mat uniforme.
 static func material(finishes: bool = false) -> StandardMaterial3D:
 	var result := StandardMaterial3D.new()
@@ -172,33 +176,37 @@ static func material(finishes: bool = false) -> StandardMaterial3D:
 	result.vertex_color_is_srgb = true
 	result.roughness = 0.8
 	if finishes:
-		# Une colonne de pixels par matière, désignée par l'UV : un seul matériau pour tout le kart.
-		var surface := Image.create_empty(Finish.size(), 1, false, Image.FORMAT_RGB8)
-		var varnish := Image.create_empty(Finish.size(), 1, false, Image.FORMAT_RGB8)
-		var glow := Image.create_empty(Finish.size(), 1, false, Image.FORMAT_RGB8)
-		for i: int in Finish.size():
-			surface.set_pixel(i, 0, Color(0, ROUGHNESS[i], METALLIC[i]))
-			varnish.set_pixel(i, 0, Color(VARNISH[i], 1.0, 0))
-			glow.set_pixel(i, 0, GLOW[i])
-		var texture := ImageTexture.create_from_image(surface)
+		if _finishes.is_empty():
+			_finishes = _finish_textures()
 		result.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		result.roughness = 1.0
-		result.roughness_texture = texture
+		result.roughness_texture = _finishes[0]
 		result.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 		result.metallic = 1.0
-		result.metallic_texture = texture
+		result.metallic_texture = _finishes[0]
 		result.metallic_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_BLUE
 		result.clearcoat_enabled = true
 		result.clearcoat = 1.0
 		result.clearcoat_roughness = 0.06
-		result.clearcoat_texture = ImageTexture.create_from_image(varnish)
+		result.clearcoat_texture = _finishes[1]
 		# Liseré clair : détache les karts du bitume.
 		result.rim_enabled = true
 		result.rim = 0.15
 		result.rim_tint = 0.4
 		result.emission_enabled = true
-		result.emission_texture = ImageTexture.create_from_image(glow)
+		result.emission_texture = _finishes[2]
 	return result
+
+
+static func _finish_textures() -> Array[ImageTexture]:
+	var surface := Image.create_empty(Finish.size(), 1, false, Image.FORMAT_RGB8)
+	var varnish := Image.create_empty(Finish.size(), 1, false, Image.FORMAT_RGB8)
+	var glow := Image.create_empty(Finish.size(), 1, false, Image.FORMAT_RGB8)
+	for i: int in Finish.size():
+		surface.set_pixel(i, 0, Color(0, ROUGHNESS[i], METALLIC[i]))
+		varnish.set_pixel(i, 0, Color(VARNISH[i], 1.0, 0))
+		glow.set_pixel(i, 0, GLOW[i])
+	return [ImageTexture.create_from_image(surface), ImageTexture.create_from_image(varnish), ImageTexture.create_from_image(glow)]
 
 
 static func _oval(angle: float, half_width: float, half_height: float, square: float) -> Vector2:

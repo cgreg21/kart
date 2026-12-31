@@ -7,11 +7,20 @@ extends Node3D
 ## Au-delà de cette distance de la caméra, ni fumée ni poussière.
 const SMOKE_RANGE := 80.0
 const MARK_STEP := 0.7
+## Bouffées gardées par kart, et semées par seconde : pneus qui glissent, herbe, sable. Moitié moins au-delà de FAR (m).
+const PUFFS := 52
+const SKID_PUFFS := 56.0
+const GRASS_PUFFS := 34.0
+const DUST_PUFFS := 72.0
+const FAR := 16.0
+## Chute à partir de laquelle l'atterrissage soulève un anneau de poussière (m/s).
+const HARD_LANDING := 5.0
 ## En dessous, freiner n'arrache pas de gomme (m/s).
 const SKID_SPEED := 6.0
 ## Ornière laissée en roulant sur un sol meuble.
 const RUT := 0.3
 const SMOKE := Color(0.95, 0.95, 0.98)
+const LANDING := Color(0.86, 0.83, 0.78)
 const RUBBER := Color(0.03, 0.03, 0.035)
 const SCRATCH := Color(0.85, 0.95, 1.0)
 ## Vitesse à partir de laquelle un sol meuble vole sous les roues (m/s).
@@ -20,12 +29,18 @@ const LOOSE_SPEED := 3.0
 const HEAD := 1.5
 
 var _kart: KartController
+## Temps (s) et images passés depuis la dernière mise à jour (RacingCameraRig.rhythm).
+var _waited: float = 0.0
+var _skipped: int = 0
 var _wheels: Array[Vector3] = []
 var _tyre_width: float
-var _sparks: Array[CPUParticles3D] = []
-var _flames: Array[CPUParticles3D] = []
-var _smoke: CPUParticles3D
-var _boost_puff: CPUParticles3D
+## Échelle du kart : les traces, posées sur la route, ne suivent pas celle des visuels.
+var _size: float
+var _sparks: DriftSparks
+var _jets: Array[ExhaustJet] = []
+var _puffs: PuffTrail
+## Éclats jetés par une figure, dans une couleur différente à chaque fois.
+var _stars: CPUParticles3D
 var _bubbles: CPUParticles3D
 ## Nuage d'air entraîné par le kart qui plonge.
 var _plunge: CPUParticles3D
@@ -33,7 +48,7 @@ var _was_immersed: bool = false
 var _wake: WaterTrail
 var _spray: CPUParticles3D
 var _debris: CPUParticles3D
-var _wind: CPUParticles3D
+var _wind := Slipstream.new()
 var _hover: CPUParticles3D
 var _blade := QuadMesh.new()
 var _grain := QuadMesh.new()
@@ -46,36 +61,31 @@ var _contacts: Dictionary[int, Vector3] = {}
 var _spin: float = 0.0
 
 
-func _init(kart: KartController, body: KartBody, chassis: Node3D) -> void:
+func _init(kart: KartController, body: KartBody, chassis: Node3D, size: float) -> void:
 	_kart = kart
-	_tyre_width = body.rear[3]
+	_size = size
+	_tyre_width = body.rear[3] * size
 	_wheels = [Vector3(-body.rear[0], 0, body.rear[1]), Vector3(body.rear[0], 0, body.rear[1])]
 	_all_wheels = [Vector3(-body.front[0], 0, body.front[1]), Vector3(body.front[0], 0, body.front[1]), _wheels[0], _wheels[1]]
-	for wheel: Vector3 in _wheels:
-		var side := signf(wheel.x)
-		_sparks.append(_jet(self, wheel + Vector3(0, 0.1, 0.2), Vector3(side * 0.5, 0.75, 1), 0.34, 26, 5.0, 0.32))
+	_sparks = DriftSparks.new(_wheels)
+	add_child(_sparks)
 	for exhaust: Vector3 in body.exhausts:
-		_flames.append(_jet(chassis, exhaust + Vector3(0, 0, 0.15), Vector3(0, 0.05, 1), 0.62, 34, 8.0, 0.2))
-	_smoke = Puffs.emitter(Puffs.smoke_material(), 56, 0.8, 0.55, 2.8, Puffs.gradient(
-			[0.0, 0.12, 0.5, 1.0], [Color(1, 1, 1, 0), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0.22), Color(1, 1, 1, 0)]))
-	_smoke.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
-	_smoke.emission_points = PackedVector3Array(_wheels)
-	_smoke.position.y = 0.15
-	_smoke.direction = Vector3(0, 0.8, 1)
-	_smoke.spread = 35.0
-	_smoke.initial_velocity_min = 0.8
-	_smoke.initial_velocity_max = 2.4
-	add_child(_smoke)
-	_boost_puff = Puffs.emitter(Puffs.smoke_material(), 12, 0.6, 0.6, 2.6, Puffs.gradient(
-			[0.0, 0.3, 1.0], [Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)]))
-	_boost_puff.one_shot = true
-	_boost_puff.explosiveness = 0.9
-	_boost_puff.position = Vector3(0, 0.35, 1.1)
-	_boost_puff.direction = Vector3(0, 0.3, 1)
-	_boost_puff.spread = 70.0
-	_boost_puff.initial_velocity_min = 2.0
-	_boost_puff.initial_velocity_max = 5.0
-	add_child(_boost_puff)
+		_jets.append(ExhaustJet.new(exhaust, 0.27 / pow(body.exhausts.size(), 0.25)))
+		chassis.add_child(_jets[-1])
+	_puffs = PuffTrail.new(PUFFS)
+	add_child(_puffs)
+	_stars = Puffs.emitter(Puffs.glow_material(), 26, 0.55, 0.3, 0.1, Puffs.gradient(
+			[0.0, 0.4, 1.0], [Color(1.7, 1.7, 1.7), Color(1.3, 1.3, 1.3, 0.9), Color(1, 1, 1, 0)]))
+	_stars.one_shot = true
+	_stars.local_coords = true # Ils accompagnent le saut.
+	_stars.explosiveness = 0.6
+	_stars.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_stars.emission_sphere_radius = 0.6
+	_stars.position.y = 0.6
+	_stars.spread = 180.0
+	_stars.initial_velocity_min = 2.0
+	_stars.initial_velocity_max = 6.0
+	add_child(_stars)
 	_build_water()
 	_debris = Puffs.emitter(Puffs.solid_material(), 90, 0.7, 1.0, 0.6, Puffs.gradient([0.0, 1.0], [Color.WHITE, Color.WHITE]))
 	_debris.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
@@ -91,35 +101,47 @@ func _init(kart: KartController, body: KartBody, chassis: Node3D) -> void:
 		mesh.material = Puffs.solid_material()
 	_blade.size = Vector2(0.055, 0.24)
 	_grain.size = Vector2(0.07, 0.055)
-	_build_wind()
-	_build_hover()
+	add_child(_wind)
+	_build_hover([body.front[2], body.front[2], body.rear[2], body.rear[2]])
 
 
 func _ready() -> void:
 	if not _kart.is_node_ready():
 		await _kart.ready
-	_kart.drift.charge_level_changed.connect(_on_level_changed)
+	_kart.drift.charge_level_changed.connect(_sparks.set_level)
 	_kart.boost.boost_started.connect(_on_boost_started)
-	_kart.boost.boost_ended.connect(_set_flames.bind(false))
+	_kart.boost.boost_ended.connect(_feed_jets)
 	_kart.spun_out.connect(func() -> void: _spin = _kart.stats.hit_spin_time)
+	_kart.trick_performed.connect(func() -> void:
+		_stars.color = Color.from_hsv(randf(), 0.65, 1.0)
+		_stars.restart())
 	_kart.teleported.connect(_on_teleported)
-	_on_level_changed(0)
+	_kart.landed.connect(_on_landed)
 
 
 func _process(delta: float) -> void:
-	for spark: CPUParticles3D in _sparks:
-		spark.emitting = _kart.drift.is_drifting() and _kart.grounded
-	var near := _near_camera()
-	_update_ground(near)
+	_waited += delta
+	_skipped += 1
+	if _skipped < RacingCameraRig.rhythm(_kart):
+		return
+	delta = _waited
+	_waited = 0.0
+	_skipped = 0
+	var distance := RacingCameraRig.nearest_squared(self)
+	var near := distance >= 0.0 and distance < SMOKE_RANGE * SMOKE_RANGE
+	_sparks.animate(delta, near and _kart.drift.is_drifting() and _kart.grounded, _kart.velocity, sqrt(maxf(distance, 0.0)))
+	for jet: ExhaustJet in _jets:
+		jet.animate(delta, _kart.yaw_rate)
+	_update_ground(near, delta * (0.5 if distance > FAR * FAR else 1.0))
+	_puffs.animate(delta)
 	_update_water(near, delta)
 	var boosted := _kart.boost.is_active() and _kart.boost.current.kind == BoostSpec.Kind.SLIPSTREAM
-	_wind.emitting = near and (boosted or _kart.draft > 0.15)
-	_wind.color.a = 1.0 if boosted else _kart.draft * 0.8
+	_wind.animate(delta, _kart.draft if near else 0.0, boosted and near)
 	_hover.emitting = near and _kart.gravity.antigravity and _kart.grounded
 
 
 ## Fumée sur sol dur ; poussière et débris sous les seules roues qui touchent un sol meuble.
-func _update_ground(near: bool) -> void:
+func _update_ground(near: bool, delta: float) -> void:
 	var active := near and _kart.grounded and not _kart.in_water()
 	var points: PackedVector3Array = []
 	var ground: TrackSurface = null
@@ -129,20 +151,38 @@ func _update_ground(near: bool) -> void:
 				points.append(_all_wheels[i])
 				ground = _kart.probe.wheels[i]
 	_debris.emitting = ground != null
-	_smoke.emitting = ground != null or active and skid() > 0.0
 	if ground == null:
-		points = PackedVector3Array(_wheels)
-	if points != _smoke.emission_points:
-		_smoke.emission_points = points
-		_debris.emission_points = points
-	if ground == null:
-		_smoke.color = SMOKE
+		if active and skid() > 0.0:
+			for i: int in _puffs.due(SKID_PUFFS, delta):
+				_puff_from(_wheels[randi() % _wheels.size()], 0.42, 0.6, SMOKE)
 		return
+	if points != _debris.emission_points:
+		_debris.emission_points = points
 	var grassy := ground.blades.a > 0.0
-	_smoke.color = Color(ground.dust.lightened(0.4), 0.7 if grassy else 1.6)
+	for i: int in _puffs.due(GRASS_PUFFS if grassy else DUST_PUFFS, delta):
+		_puff_from(points[randi() % points.size()], 0.34 if grassy else 0.6, 0.5 if grassy else 0.8, ground.dust.lightened(0.3))
 	_debris.mesh = _blade if grassy else _grain
 	_debris.color = ground.blades if grassy else ground.dust.lightened(0.25)
 	_debris.gravity = -_kart.up() * 14.0
+
+
+## Une bouffée part d'une roue, vers l'arrière et l'extérieur. Elle garde un peu de l'élan du kart : sans lui, la caméra la dépasserait aussitôt.
+func _puff_from(wheel: Vector3, radius: float, life: float, color: Color) -> void:
+	var frame := global_basis.orthonormalized()
+	var way := frame * Vector3(signf(wheel.x) * randf_range(0.1, 0.9), randf_range(0.15, 0.6), randf_range(0.3, 1.2)) + _kart.velocity * life * 0.4
+	_puffs.puff(global_transform * (wheel + Vector3(0, 0.1, 0.15)), frame.y, way, radius * randf_range(0.65, 1.15), life * randf_range(0.75, 1.1), color)
+
+
+func _on_landed(impact_speed: float) -> void:
+	if impact_speed < HARD_LANDING or not _near_camera() or _kart.in_water():
+		return
+	var frame := global_basis.orthonormalized()
+	var ground := _kart.probe.wheels[2]
+	var color := ground.dust.lightened(0.3) if ground and ground.is_loose() else LANDING
+	var force := clampf(impact_speed / 14.0, 0.45, 1.0)
+	for i: int in 16:
+		var way := frame * Vector3(cos(TAU * i / 16.0), 0.08, sin(TAU * i / 16.0))
+		_puffs.puff(global_position + way * 0.7 + frame.y * 0.12, frame.y, way * 1.9 * force + _kart.velocity * 0.22, 0.55 * force * randf_range(0.8, 1.2), 0.55, color)
 
 
 ## Gerbe quand le kart traverse la surface, bulles et sillage une fois entièrement immergé.
@@ -176,7 +216,7 @@ func _physics_process(delta: float) -> void:
 		if strength <= 0.0:
 			_contacts.erase(i)
 			continue
-		var point := frame * _wheels[i]
+		var point := frame * (_wheels[i] * _size)
 		if i not in _contacts:
 			_contacts[i] = point
 		elif point.distance_to(_contacts[i]) >= MARK_STEP:
@@ -209,34 +249,28 @@ func _near_camera() -> bool:
 	return distance >= 0.0 and distance < SMOKE_RANGE * SMOKE_RANGE
 
 
-func _on_level_changed(level: int) -> void:
-	for spark: CPUParticles3D in _sparks:
-		spark.color = KartVisuals.LEVEL_COLORS[level]
-		spark.scale_amount_max = 1.2 + level * 0.4
-		spark.initial_velocity_max = 5.0 + level * 1.5
-
-
 func _on_boost_started(spec: BoostSpec) -> void:
-	for flame: CPUParticles3D in _flames:
-		flame.color = spec.color
-	_set_flames(true)
+	_feed_jets()
 	if _near_camera():
-		_boost_puff.color = spec.color.lerp(Color.WHITE, 0.6)
-		_boost_puff.restart()
+		var frame := global_basis.orthonormalized()
+		for i: int in 10:
+			var way := frame * Vector3(randf_range(-0.9, 0.9), randf_range(0.0, 0.7), randf_range(0.5, 1.6))
+			_puffs.puff(global_transform * Vector3(0, 0.35, 1.1), frame.y, way + _kart.velocity * 0.2, randf_range(0.3, 0.55), 0.5, spec.color.lerp(Color.WHITE, 0.65))
 
 
-func _set_flames(active: bool) -> void:
-	for flame: CPUParticles3D in _flames:
-		flame.emitting = active
+func _feed_jets() -> void:
+	for jet: ExhaustJet in _jets:
+		jet.feed(_kart.boost.current)
 
 
 func _on_teleported() -> void:
 	_spin = 0.0
 	_contacts.clear()
 	_wake.clear()
-	for particles: CPUParticles3D in _sparks + _flames:
-		particles.restart()
-		particles.emitting = false
+	_sparks.clear()
+	_puffs.clear()
+	for jet: ExhaustJet in _jets:
+		jet.snuff()
 
 
 func _build_water() -> void:
@@ -286,50 +320,22 @@ func _build_water() -> void:
 	add_child(_spray)
 
 
-## Filets d'air étirés dans le sens de la marche, en couronne autour du kart.
-func _build_wind() -> void:
-	var streak := BoxMesh.new()
-	streak.size = Vector3(0.035, 0.035, 1.7)
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.vertex_color_use_as_albedo = true
-	streak.material = material
-	_wind = Puffs.emitter(material, 22, 0.32, 1.0, 1.0, Puffs.gradient(
-			[0.0, 0.3, 1.0], [Color(1, 1, 1, 0), Color(1, 1, 1, 0.85), Color(1, 1, 1, 0)]))
-	_wind.mesh = streak
-	_wind.local_coords = true
-	_wind.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
-	_wind.emission_ring_axis = Vector3.BACK
-	_wind.emission_ring_radius = 1.7
-	_wind.emission_ring_inner_radius = 1.05
-	_wind.emission_ring_height = 0.6
-	_wind.position = Vector3(0, 0.8, -1.9)
-	_wind.direction = Vector3.BACK
-	_wind.spread = 2.0
-	_wind.initial_velocity_min = 13.0
-	_wind.initial_velocity_max = 18.0
-	_wind.color = Color(0.9, 0.98, 1.0)
-	add_child(_wind)
-
-
-## Antigravité : des éclats bleus filent sous les quatre roues repliées.
-func _build_hover() -> void:
-	_hover = _jet(self, Vector3(0, 0.12, 0), Vector3(0, 0.05, 1), 0.2, 36, 7.0, 0.28)
+## Antigravité : des étincelles montent en couronne autour des roues repliées, puis filent vers l'arrière.
+func _build_hover(radii: Array[float]) -> void:
+	_hover = Puffs.emitter(Puffs.glow_material(), 44, 0.5, 0.13, 0.1, Puffs.gradient(
+			[0.0, 0.5, 1.0], [Color(1.8, 1.8, 1.8), Color(1.2, 1.2, 1.2, 0.9), Color(1, 1, 1, 0)]))
+	_hover.color_initial_ramp = Puffs.gradient([0.0, 0.55, 1.0], [KartVisuals.HOVER, Color(0.75, 0.95, 1.0), Color(0.62, 0.35, 1.0)])
 	_hover.emission_shape = CPUParticles3D.EMISSION_SHAPE_POINTS
-	_hover.emission_points = _all_wheels
-	_hover.color = KartVisuals.HOVER
-
-
-## Jet lumineux attaché au kart, blanc au départ puis teinté par `color`.
-func _jet(parent: Node3D, at: Vector3, direction: Vector3, size: float, amount: int, speed: float, life: float) -> CPUParticles3D:
-	var particles := Puffs.emitter(Puffs.glow_material(), amount, life, size, 0.15, Puffs.gradient(
-			[0.0, 0.7, 1.0], [Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)]))
-	particles.position = at
-	particles.direction = direction
-	particles.spread = 16.0
-	particles.initial_velocity_min = speed * 0.5
-	particles.initial_velocity_max = speed
-	particles.local_coords = true
-	parent.add_child(particles)
-	return particles
+	var crown: PackedVector3Array = []
+	for i: int in _all_wheels.size():
+		for k: int in 10:
+			var angle := TAU * k / 10.0
+			crown.append(_all_wheels[i] + Vector3(cos(angle), 0.0, sin(angle)) * radii[i] * 1.1)
+	_hover.emission_points = crown
+	_hover.position.y = 0.06
+	_hover.direction = Vector3(0, 0.7, 1)
+	_hover.spread = 18.0
+	_hover.initial_velocity_min = 1.0
+	_hover.initial_velocity_max = 3.6
+	_hover.local_coords = true
+	add_child(_hover)

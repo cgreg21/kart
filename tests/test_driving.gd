@@ -95,6 +95,37 @@ func test_wall_frontal_and_glancing() -> void:
 	check(slowest > glancing.stats.max_speed * 0.7, "choc rasant : minimum %.1f m/s" % slowest)
 
 
+## Repliées en antigravité, les roues débordent davantage : le kart s'arrête plus loin du mur.
+func test_wheels_stay_inside_walls() -> void:
+	var gaps: Array[float] = []
+	for floating: bool in [false, true]:
+		var ground := add_floor(floating)
+		add_wall(Vector3(6, 2, 0), 90.0)
+		var kart: KartController = await add_fast_kart()
+		controls(kart).steer = 0.3
+		await seconds(1.5)
+		gaps.append(5.5 - kart.global_position.x)
+		kart.queue_free()
+		ground.queue_free()
+		await ticks(2)
+	check(gaps[0] > 0.7 and gaps[0] < 1.3, "roues droites : centre à %.2f m du mur" % gaps[0])
+	check(gaps[1] > gaps[0] + 0.1 and gaps[1] < 1.6, "roues repliées : %.2f m" % gaps[1])
+
+
+func test_wall_empties_drift_charge() -> void:
+	add_floor()
+	var kart: KartController = await add_fast_kart()
+	controls(kart).steer = 1.0
+	controls(kart).drift = true
+	await seconds(1.2)
+	check(kart.drift.level >= 1, "charge bleue")
+	kart._hit_wall(-kart.velocity.normalized().rotated(kart.up(), 1.35), 1.0 / 120.0) # Choc rasant.
+	check(kart.drift.is_drifting() and kart.drift.level == 0 and kart.drift.charge == 0.0, "le dérapage continue, la charge repart de zéro")
+	controls(kart).drift = false
+	await ticks(5)
+	check(not kart.boost.is_active(), "aucun mini-turbo")
+
+
 func test_ice_slides_more() -> void:
 	var slides: Array[float] = []
 	for grip: float in [1.0, 0.3]:

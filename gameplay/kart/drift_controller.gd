@@ -79,13 +79,13 @@ func cancel() -> void:
 	if state == State.HOP:
 		_enter(State.NORMAL)
 	elif is_drifting():
-		_clear_charge()
+		clear_charge()
 		_enter(State.RECOVER)
 		drift_cancelled.emit()
 
 
 func reset() -> void:
-	_clear_charge()
+	clear_charge()
 	_enter(State.NORMAL)
 	direction = 0
 	slip_angle = 0.0
@@ -102,7 +102,7 @@ func _step_hop(steer: float, held: bool, grounded: bool, speed_ratio: float) -> 
 	if not grounded or _time < HOP_MIN_TIME:
 		return
 	if direction != 0 and speed_ratio >= stats.drift_min_speed_ratio:
-		_clear_charge()
+		clear_charge()
 		_enter(State.ENGAGE)
 		drift_started.emit(direction)
 	elif _time >= stats.drift_direction_window:
@@ -124,12 +124,13 @@ func _step_charge(delta: float, steer: float) -> void:
 
 func _release() -> void:
 	var released_level := level
-	_clear_charge()
+	clear_charge()
 	_enter(State.RECOVER)
 	drift_released.emit(released_level)
 
 
-func _clear_charge() -> void:
+## Vide la charge du mini-turbo sans arrêter le dérapage : elle se refait depuis le début.
+func clear_charge() -> void:
 	charge = 0.0
 	if level != 0:
 		level = 0

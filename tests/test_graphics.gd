@@ -38,6 +38,38 @@ func test_presets() -> void:
 	_reset()
 
 
+func test_first_launch_suits_the_adapter() -> void:
+	check(Graphics.suggested(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU) == Graphics.PRESETS.find("Bas"), "GPU intégré : Bas")
+	check(Graphics.suggested(RenderingDevice.DEVICE_TYPE_CPU) == Graphics.PRESETS.find("Très bas"), "sans GPU : Très bas")
+	check(Graphics.suggested(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU) == Graphics.PRESETS.find("Élevé"), "carte dédiée : Élevé")
+
+
+func test_menu_order_covers_every_value() -> void:
+	for key: String in Graphics.ORDER:
+		var sorted := Graphics.ORDER[key].duplicate()
+		sorted.sort()
+		check(sorted == range(Graphics.CHOICES[key].size()), "%s : chaque valeur une fois" % key)
+	var heights := Graphics.ORDER["quality"].map(func(value: int) -> int: return Graphics.HEIGHTS[value])
+	check(range(1, heights.size()).all(func(i: int) -> bool: return heights[i] > heights[i - 1]), "nettetés de la plus basse à la plus haute")
+
+
+func test_light_details() -> void:
+	var race := (load("res://gameplay/race/race.tscn") as PackedScene).instantiate() as Race
+	race.random_seed = 1
+	race.kart_count = 2
+	add_child(race)
+	await ticks(5)
+	Graphics.use_preset(0)
+	Graphics.apply_all(get_tree())
+	await seconds(0.2)
+	var sun := race.get_node("Daylight/Sun") as DirectionalLight3D
+	check(sun.shadow_enabled != SunShade.is_active(), "ombres basses : celles calculées d'avance suffisent")
+	check(not (race.find_children("*", "SpeedBlur", true, false)[0] as SpeedBlur)._veil.visible, "aucune passe plein écran")
+	_reset()
+	check(sun.shadow_enabled, "retour aux réglages d'origine")
+	race.free()
+
+
 func test_every_choice_applies() -> void:
 	var race := (load("res://gameplay/race/race.tscn") as PackedScene).instantiate() as Race
 	race.random_seed = 1
@@ -58,7 +90,7 @@ func test_every_choice_applies() -> void:
 	GameSettings.values.shadows = 0
 	Graphics.apply_all(get_tree())
 	check(not sun.shadow_enabled and not environment.glow_enabled and race.camera_rig.camera.attributes == null, "tout coupé")
-	Graphics.use_preset(3)
+	Graphics.use_preset(Graphics.PRESETS.size() - 1)
 	Graphics.apply_all(get_tree())
 	check(sun.shadow_enabled and environment.glow_enabled and race.camera_rig.camera.attributes != null, "tout actif")
 	check(race.camera_rig.underwater.glow_enabled, "aussi sous l'eau")

@@ -1,18 +1,33 @@
 class_name HudWidget
 extends Control
-## Base des éléments du HUD : palette, police et formes communes. Tout est dessiné par le code.
+## Base des éléments du HUD : palette, police et formes communes, aussi reprises par les menus. Tout est dessiné par le code.
+## Les couleurs sont relevées sur le logo : lettres crème et or cernées de pétrole, route turquoise, damier rouge.
 
-const INK := Color(0.05, 0.07, 0.14, 0.78)
-const PAPER := Color(0.98, 0.97, 0.93)
-const FADED := Color(0.98, 0.97, 0.93, 0.55)
-const ACCENT := Color(1.0, 0.62, 0.12)
-const GOOD := Color(0.4, 1.0, 0.55)
-const BAD := Color(1.0, 0.5, 0.42)
-const MEDALS: Array[Color] = [Color(1.0, 0.82, 0.25), Color(0.82, 0.88, 0.95), Color(0.93, 0.6, 0.35)]
+const NIGHT := Color(0.012, 0.157, 0.188)
+const INK := Color(NIGHT, 0.82)
+const PAPER := Color(1.0, 0.95, 0.85)
+const FADED := Color(PAPER, 0.62)
+## Liseré crème des autocollants, et ombre des lettres crème.
+const RIM := Color(0.99, 0.91, 0.765)
+const TAN := Color(0.85, 0.69, 0.5)
+const GOLD := Color(1.0, 0.78, 0.05)
+const ACCENT := Color(0.98, 0.53, 0.03)
+const TEAL := Color(0.03, 0.68, 0.71)
+const ROAD := Color(0.015, 0.4, 0.44)
+const RED := Color(0.87, 0.13, 0.08)
+const WINE := Color(0.6, 0.02, 0.02)
+const GOOD := Color(0.62, 0.92, 0.3)
+const BAD := Color(1.0, 0.44, 0.32)
+const MEDALS: Array[Color] = [GOLD, Color(0.86, 0.93, 0.92), Color(0.93, 0.58, 0.3)]
 ## Décalage horizontal par unité de hauteur : donne l'inclinaison des panneaux.
 const SLANT := 0.2
 
-static var _shared_font: SystemFont
+## Image de dot() : côté, et marge pour le bord lissé (pixels).
+const DOT_SIZE := 64
+const DOT_MARGIN := 4.0
+
+static var _dot: ImageTexture
+static var _shared_font: FontVariation
 ## Largeurs déjà mesurées, par taille puis par texte : les mêmes chiffres reviennent sans cesse.
 static var _widths: Dictionary[int, Dictionary] = {}
 
@@ -53,12 +68,12 @@ func _state() -> Array:
 	return [Engine.get_process_frames()]
 
 
-static func font() -> SystemFont:
+## Grandstander (licence OFL, assets/polices), dans sa graisse la plus forte : la plus proche des lettres du logo.
+static func font() -> Font:
 	if _shared_font == null:
-		_shared_font = SystemFont.new()
-		_shared_font.font_names = PackedStringArray(["Montserrat", "Inter", "Segoe UI", "Helvetica Neue", "Adwaita Sans", "DejaVu Sans", "sans-serif"])
-		_shared_font.font_weight = 800
-		_shared_font.font_italic = true
+		_shared_font = FontVariation.new()
+		_shared_font.base_font = preload("res://assets/polices/Grandstander-Italic.ttf")
+		_shared_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 900}
 	return _shared_font
 
 
@@ -86,7 +101,7 @@ func text(at: Vector2, value: String, font_size: int, color: Color = PAPER, alig
 	at.x -= text_width(value, font_size) * align
 	var border := outline if outline >= 0 else maxi(font_size / 5, 4)
 	if border > 0:
-		draw_string_outline(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, border, Color(0.04, 0.05, 0.1, color.a))
+		draw_string_outline(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, border, Color(NIGHT, color.a))
 	draw_string(font(), at, value, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
@@ -99,9 +114,16 @@ func digits(at: Vector2, value: String, font_size: int, color: Color = PAPER, al
 		widths.append(cell if character.is_valid_int() else cell * 0.52)
 		total += widths[-1]
 	at.x -= total * align
-	for i: int in value.length():
-		text(at + Vector2(widths[i] / 2.0, 0), value[i], font_size, color, 0.5)
-		at.x += widths[i]
+	# Tous les contours, puis tous les chiffres : deux appels de rendu au lieu de deux par chiffre.
+	for border: int in [maxi(font_size / 5, 4), 0]:
+		var left := at
+		for i: int in value.length():
+			var place := left + Vector2((widths[i] - text_width(value[i], font_size)) / 2.0, 0)
+			if border > 0:
+				draw_string_outline(font(), place, value[i], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, border, Color(NIGHT, color.a))
+			else:
+				draw_string(font(), place, value[i], HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+			left.x += widths[i]
 
 
 ## Panneau incliné, avec un filet coloré facultatif sur le bord gauche.
@@ -112,6 +134,22 @@ func slab(rect: Rect2, color: Color = INK, stripe: Color = Color.TRANSPARENT) ->
 	if stripe.a > 0.0:
 		shape([rect.position + Vector2(lean - 3, 0), rect.position + Vector2(lean + 4, 0),
 			rect.position + Vector2(4, rect.size.y), rect.position + Vector2(-3, rect.size.y)], stripe)
+
+
+## Panneau du HUD : comme `slab`, mais arrondi et cerné comme le logo. `stripe` colore le bord gauche.
+func plate(rect: Rect2, stripe: Color = Color.TRANSPARENT, fill: Color = INK) -> void:
+	var points := MenuArt.rounded(rect, minf(12.0, rect.size.y * 0.3))
+	for i: int in points.size():
+		points[i].x += (rect.end.y - points[i].y - rect.size.y / 2.0) * SLANT
+	draw_colored_polygon(points, fill)
+	if stripe.a > 0.0:
+		var lean := rect.size.y * SLANT / 2.0
+		shape([rect.position + Vector2(lean + 8, 7), rect.position + Vector2(lean + 14, 7),
+			rect.position + Vector2(14 - lean, rect.size.y - 7), rect.position + Vector2(8 - lean, rect.size.y - 7)], stripe)
+	points.append(points[0])
+	points.append(points[1])
+	draw_polyline(points, NIGHT, 8.0, true)
+	draw_polyline(points, RIM, 3.0, true)
 
 
 ## Polygone aux bords lissés.
@@ -129,6 +167,25 @@ func stat_bars(at: Vector2, model: int) -> void:
 		for step: int in 10:
 			var filled: bool = step < roundi(KartCatalog.LEVELS[model][i] / 2.0)
 			slab(Rect2(row + Vector2(122 + step * 17, -8), Vector2(17, 14)), ACCENT if filled else Color(1, 1, 1, 0.14))
+
+
+## Petit disque aux bords lissés. Une même image pour tous : dessinés à la suite, ils ne font qu'un appel de rendu.
+func dot(center: Vector2, radius: float, color: Color) -> void:
+	if _dot == null:
+		_dot = _dot_texture()
+	var half := radius * DOT_SIZE / (DOT_SIZE - 2.0 * DOT_MARGIN)
+	draw_texture_rect(_dot, Rect2(center - Vector2.ONE * half, Vector2.ONE * half * 2.0), false, color)
+
+
+static func _dot_texture() -> ImageTexture:
+	var image := Image.create_empty(DOT_SIZE, DOT_SIZE, true, Image.FORMAT_RGBA8)
+	var radius := DOT_SIZE / 2.0 - DOT_MARGIN
+	for y: int in DOT_SIZE:
+		for x: int in DOT_SIZE:
+			var out := Vector2(x + 0.5, y + 0.5).distance_to(Vector2.ONE * DOT_SIZE / 2.0) - radius
+			image.set_pixel(x, y, Color(1, 1, 1, clampf(0.5 - out / 2.0, 0.0, 1.0)))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 
 func disc(center: Vector2, radius: float, color: Color) -> void:

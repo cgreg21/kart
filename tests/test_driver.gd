@@ -12,7 +12,7 @@ func _point(driver: KartDriver, bone: KartDriver.Bone, rest: Vector3) -> Vector3
 
 
 func _hand(driver: KartDriver, side: int) -> Vector3:
-	return _point(driver, KartDriver.Bone.LEFT if side < 0 else KartDriver.Bone.RIGHT, driver._joints[KartDriver.Bone.WHEEL] + KartDriver.GRIP * Vector3(side, 1, 1))
+	return _point(driver, KartDriver.Bone.ELBOW_LEFT if side < 0 else KartDriver.Bone.ELBOW_RIGHT, driver._joints[KartDriver.Bone.WHEEL] + KartDriver.GRIP * Vector3(side, 1, 1))
 
 
 func _animate(driver: KartDriver, seconds: float) -> void:
@@ -38,7 +38,7 @@ func test_modelled_wheels_turn_in_hands() -> void:
 	add_floor()
 	var kart := add_kart()
 	await ticks(30)
-	for model: int in [1, 4]:
+	for model: int in KartCatalog.NAMES.size():
 		var body := KartBody.build(model, PartMesh.new(), Color.RED, Color.BLUE)
 		var driver := KartDriver.new(kart, body, null)
 		add_child(driver)
@@ -81,17 +81,70 @@ func test_reactions() -> void:
 	var driver := _driver(kart)
 	var resting := _hand(driver, 1).y
 	victim.take_hit(kart)
-	check(driver._raise_time > 0.0 and driver._pumping, "le lanceur se réjouit")
+	check(driver._act == DriverStyle.Act.JOY, "le lanceur se réjouit")
 	check(_driver(victim)._dizzy > 0.0, "la victime est secouée")
 	_animate(driver, 0.4)
 	check(_hand(driver, 1).y > resting + 0.25, "bras levés")
 	_animate(driver, 1.5)
 	check(absf(_hand(driver, 1).y - resting) < 0.03, "puis mains sur le volant")
 	victim.take_hit(victim)
-	check(_driver(victim)._raise_time == 0.0, "pas de joie en se touchant soi-même")
+	check(_driver(victim)._act != DriverStyle.Act.JOY, "pas de joie en se touchant soi-même")
 	kart.bump(Vector3.ZERO, victim)
 	_animate(driver, 0.3)
 	check(driver._glance < -0.4, "regarde le kart qui l'a heurté, à droite")
+
+
+## Chaque pilote a ses gestes : ils finissent tous les mains sur le volant, et aucun ne ressemble à celui d'un autre.
+func test_every_driver_has_its_own_gestures() -> void:
+	add_floor()
+	var kart := add_kart()
+	await ticks(30)
+	var seen: Array[Vector3] = []
+	for model: int in KartCatalog.NAMES.size():
+		var body := KartBody.build(model, PartMesh.new(), Color.RED, Color.BLUE)
+		var driver := KartDriver.new(kart, body, null)
+		add_child(driver)
+		check(driver._style.get_script() != DriverStyle, "%s : pilote sans caractère" % KartCatalog.NAMES[model])
+		for act: DriverStyle.Act in [DriverStyle.Act.TIC, DriverStyle.Act.JOY, DriverStyle.Act.TRICK, DriverStyle.Act.SULK, DriverStyle.Act.ANGER, DriverStyle.Act.ATTACK]:
+			driver.play(act, 1.6)
+			_animate(driver, 0.5)
+			if act == DriverStyle.Act.JOY:
+				var pose := driver._shown.hands[1] + driver._shown.torso + driver._shown.head
+				check(seen.all(func(other: Vector3) -> bool: return other.distance_to(pose) > 0.02), "%s : geste déjà vu" % KartCatalog.NAMES[model])
+				seen.append(pose)
+			_animate(driver, 2.2)
+			for side: int in [-1, 1]:
+				var grip := driver._joints[KartDriver.Bone.WHEEL] + KartDriver.GRIP * Vector3(side, 1, 1)
+				check(_hand(driver, side).distance_to(grip) < 0.03, "%s, geste %d : main %d revenue à %.3f m du volant" % [KartCatalog.NAMES[model], act, side, _hand(driver, side).distance_to(grip)])
+		driver.queue_free()
+
+
+## Figures et culbutes tournent le kart entier et le reposent exactement comme avant ; deux sauts de suite diffèrent.
+func test_figures_and_crashes_end_upright() -> void:
+	add_floor()
+	var kart := add_kart()
+	await ticks(30)
+	var visuals := kart.find_children("*", "KartVisuals", true, false)[0] as KartVisuals
+	visuals.set_process(false)
+	kart.set_physics_process(false)
+	kart.grounded = false
+	var seen: Array[DriverStyle.Figure] = []
+	for i: int in 3:
+		kart.trick_performed.emit()
+		check(visuals._figure not in seen, "figure %d différente des précédentes" % i)
+		seen.append(visuals._figure)
+		for k: int in 15:
+			visuals._process(1.0 / 60.0)
+		check(visuals.basis.get_rotation_quaternion().get_angle() > 0.5, "figure %d bien visible" % i)
+		for k: int in 25:
+			visuals._process(1.0 / 60.0)
+		check(visuals.position.length() < 0.001 and visuals.basis.get_rotation_quaternion().get_angle() < 0.001, "figure %d : kart revenu droit" % i)
+	kart.grounded = true
+	for i: int in 4:
+		kart.spun_out.emit()
+		for k: int in 100:
+			visuals._process(1.0 / 60.0)
+		check(visuals.position.length() < 0.001 and visuals.basis.get_rotation_quaternion().get_angle() < 0.001, "culbute %d : kart reposé sur ses roues" % i)
 
 
 func _open(driver: KartDriver, bone: KartDriver.Bone) -> float:
@@ -106,7 +159,7 @@ func test_face_shows_feelings() -> void:
 	check(driver._face != null, "le premier pilote a un visage animé")
 	_animate(driver, 0.5)
 	var calm := _open(driver, KartDriver.Bone.JAW)
-	driver.raise(KartDriver.LEFT_ARM, 1.0, true)
+	driver.play(DriverStyle.Act.JOY, 1.0)
 	_animate(driver, 0.5)
 	check(_open(driver, KartDriver.Bone.JAW) < calm - 0.02, "joie : bouche grande ouverte")
 	check(_open(driver, KartDriver.Bone.BROW_LEFT) > 0.008, "joie : sourcils levés")

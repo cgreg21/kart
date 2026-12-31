@@ -167,11 +167,11 @@ func test_lobby() -> void:
 	DirAccess.make_dir_recursive_absolute(GameSettings.path.get_base_dir())
 	GameSettings.values = GameSettings.DEFAULTS.duplicate()
 	Race.party.clear()
+	MainMenu._greeted = true
 	var menu := (load("res://ui/menu/main_menu.tscn") as PackedScene).instantiate() as MainMenu
 	add_child(menu)
 	await ticks(3)
-	for i: int in 3:
-		await _type(KEY_DOWN)
+	await _type(KEY_DOWN)
 	await _type(KEY_ENTER)
 	check(menu.screen == MainMenu.Screen.LOBBY and menu._lobby.seats.is_empty(), "salon vide : %d" % menu.screen)
 	await _type(KEY_ENTER)
@@ -190,9 +190,10 @@ func test_lobby() -> void:
 	check(menu._lobby.seats.size() == 2 and not menu._lobby.is_complete(), "B annule d'abord son choix")
 	await _tap(3, JOY_BUTTON_A)
 	await _tap(3, JOY_BUTTON_A)
-	check(menu.screen == MainMenu.Screen.RULES, "règles : %d" % menu.screen)
-	for i: int in 2:
-		await _type(KEY_DOWN)
+	check(menu.screen == MainMenu.Screen.MODE and not menu._pages[MainMenu.Screen.MODE].tiles[2].visible, "épreuve, sans contre-la-montre : %d" % menu.screen)
+	await _type(KEY_RIGHT)
+	await _type(KEY_ENTER)
+	check(menu.screen == MainMenu.Screen.ENGINE, "cylindrée : %d" % menu.screen)
 	await _type(KEY_ENTER)
 	check(menu.screen == MainMenu.Screen.TRACK, "circuit : %d" % menu.screen)
 	await _type(KEY_ENTER)
@@ -206,6 +207,8 @@ func test_lobby() -> void:
 		race.free()
 	Race.party.clear()
 	Race.chosen_track = -1
+	Race.chosen_engine = EngineClass.Level.CC150
+	Race.chosen_difficulty = Difficulty.Level.NORMAL
 	GameSettings.values = GameSettings.DEFAULTS.duplicate()
 	DirAccess.remove_absolute(GameSettings.path)
 

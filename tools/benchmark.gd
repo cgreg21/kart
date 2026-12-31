@@ -89,7 +89,7 @@ func _measure_graphics(race: Race) -> void:
 	var reference := GameSettings.values.duplicate()
 	for change: Array in [["motion_blur", 1], ["glow", 1], ["depth_blur", 1], ["colors", 1], ["shadows", 3],
 			["antialiasing", 0], ["antialiasing", 4], ["quality", 0], ["quality", 1], ["quality", 3],
-			["resolution", 0], ["resolution", 3], ["motion_blur", 2], ["depth_blur", 2], ["preset", 0], ["preset", 1], ["preset", 2], ["preset", 3]]:
+			["resolution", 0], ["resolution", 3], ["motion_blur", 2], ["depth_blur", 2], ["details", 0], ["preset", 0], ["preset", 1], ["preset", 2], ["preset", 3], ["preset", 4]]:
 		var key: String = change[0]
 		if OS.has_environment("BENCH_ONLY") and key != OS.get_environment("BENCH_ONLY"):
 			continue

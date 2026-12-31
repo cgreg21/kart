@@ -38,3 +38,10 @@ func sun_strength() -> float:
 func _sky_value(key: String) -> Variant:
 	var sky := ($Environment as WorldEnvironment).environment.sky
 	return (sky.sky_material as ShaderMaterial).get_shader_parameter(key) if sky else null
+
+
+## Ombres du décor calculées d'avance : il ne reste que les karts et ce qui bouge, dont l'ombre peut partir du pied des roues sans moirer le terrain.
+func tighten_shadows() -> void:
+	Graphics.apply_light($Sun as DirectionalLight3D) # En ombres basses, celles du décor suffisent.
+	($Sun as DirectionalLight3D).shadow_normal_bias = 1.6
+	($Sun as DirectionalLight3D).shadow_bias = 0.06

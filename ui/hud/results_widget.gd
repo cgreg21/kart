@@ -91,12 +91,12 @@ func _ordinal(rank: int) -> String:
 func _frame(title: String, badge: String, rows: int, action: String) -> float:
 	var height := 74.0 + rows * ROW + 44.0
 	var corner := ((size - Vector2(WIDTH, height)) / 2.0).round()
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.1, 0.35))
+	draw_rect(Rect2(Vector2.ZERO, size), Color(NIGHT, 0.45))
 	draw_style_box(_card(), Rect2(corner, Vector2(WIDTH, height)))
-	slab(Rect2(corner + Vector2(-14, 12), Vector2(WIDTH + 28, 50)), ACCENT)
-	text(corner + Vector2(28, 49), title, 32, PAPER)
+	plate(Rect2(corner + Vector2(-14, -6), Vector2(WIDTH + 28, 64)), Color.TRANSPARENT, RED.darkened(0.08))
+	MenuArt.headline(self, corner + Vector2(28, 39), title, 35)
 	if not badge.is_empty():
-		text(corner + Vector2(WIDTH - 24, 50), badge, 36, PAPER, 1.0)
+		MenuArt.title(self, corner + Vector2(WIDTH - 24, 40), badge, 38, GOLD, ACCENT, 1.0, false)
 	text(corner + Vector2(WIDTH / 2.0, height - 16), "Entrée ou A : %s   ·   Échap ou Start : menu" % action, 17, FADED, 0.5, 0)
 	return corner.y + 72.0
 
@@ -114,6 +114,10 @@ func _row(y: float, index: int, racer_name: String, color: Color, is_viewed: boo
 
 func _card() -> StyleBoxFlat:
 	var card := StyleBoxFlat.new()
-	card.bg_color = Color(0.06, 0.08, 0.16, 0.93)
-	card.set_corner_radius_all(16)
+	card.bg_color = Color(NIGHT, 0.95)
+	card.set_corner_radius_all(18)
+	card.border_color = RIM
+	card.set_border_width_all(4)
+	card.shadow_color = Color(NIGHT, 0.8)
+	card.shadow_size = 5
 	return card

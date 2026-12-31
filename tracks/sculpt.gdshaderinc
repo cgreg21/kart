@@ -10,6 +10,9 @@ uniform vec3 tint : source_color = vec3(1.0); // Couleur des zones teintées : a
 varying vec3 world;
 #include "res://tracks/sculpt_motion.gdshaderinc"
 #include "res://tracks/caustics.gdshaderinc"
+#ifdef SUN_MAP
+#include "res://tracks/sun_shade.gdshaderinc"
+#endif
 
 void vertex() {
 #ifdef FEUILLES
@@ -25,9 +28,20 @@ void vertex() {
 		VERTEX = at / unit;
 	}
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SUN_MAP
+	sun_lamp = lamps_at(world, normalize(MODEL_NORMAL_MATRIX * NORMAL));
+#endif
 }
 
 void fragment() {
+#ifdef SUN_MAP
+#ifdef FEUILLES
+	vec3 plain = vec3(0.0);
+#else
+	vec3 plain = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+#endif
+#endif
+	vec2 contact = vec2(1.0, 0.0);
 	vec4 paint = texture(couleur, UV);
 	ALBEDO = paint.rgb * COLOR.rgb * mix(tint, vec3(1.0), smoothstep(0.55, 0.95, paint.a));
 	SPECULAR = 0.35;
@@ -40,8 +54,7 @@ void fragment() {
 	EMISSION = texture(lueur, UV).rgb * 1.6 * lamps;
 #else
 	vec3 surface = texture(matiere, UV).rgb;
-	AO = surface.r;
-	AO_LIGHT_AFFECT = 0.25;
+	contact = vec2(surface.r, 0.25);
 	ROUGHNESS = surface.g;
 	METALLIC = surface.b;
 	CLEARCOAT = 0.7 * smoothstep(0.5, 0.3, surface.g) * (1.0 - surface.b);
@@ -63,4 +76,15 @@ void fragment() {
 		NORMAL = -NORMAL;
 	}
 #endif
+#ifdef SUN_MAP
+#ifdef LOIN
+	float sun = sunlight_point(world + plain * 0.4, 0.8) * smoothstep(0.0, 0.1, -(mat3(sun_space) * plain).z);
+#else
+	float sun = sunlight(world, plain, -VERTEX.z);
+#endif
+	EMISSION += ALBEDO * lamplight(sun);
+	contact = sun_shaded(contact, sun);
+#endif
+	AO = contact.x;
+	AO_LIGHT_AFFECT = contact.y;
 }

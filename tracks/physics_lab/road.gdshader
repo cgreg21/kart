@@ -31,6 +31,9 @@ uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 world;
 
 #include "res://tracks/caustics.gdshaderinc"
+#ifdef SUN_MAP
+#include "res://tracks/sun_shade.gdshaderinc"
+#endif
 
 // Étoile à huit branches au trait : deux carrés croisés. Rend la distance au contour (m).
 float star(vec2 p, float size) {
@@ -90,9 +93,15 @@ float band(float value, float low, float high) {
 
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#ifdef SUN_MAP
+	sun_lamp = lamps_at(world, normalize(MODEL_NORMAL_MATRIX * NORMAL));
+#endif
 }
 
 void fragment() {
+#ifdef SUN_MAP
+	vec3 plain = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; // Avant le relief de la matière.
+#endif
 	float across = abs(UV.x);
 	float edge = half_width - across;
 	if (flared > 0.5 && min(UV2.x, UV2.y) < 0.0) discard;
@@ -208,4 +217,11 @@ void fragment() {
 			ALBEDO *= dimmed(world);
 		}
 	}
+#ifdef SUN_MAP
+	float sun = sunlight(world, plain, -VERTEX.z);
+	EMISSION += ALBEDO * lamplight(sun);
+	vec2 shade = sun_shaded(vec2(1.0, 0.0), sun);
+	AO = shade.x;
+	AO_LIGHT_AFFECT = shade.y;
+#endif
 }

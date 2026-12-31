@@ -189,9 +189,12 @@ func _listen() -> void:
 			_shot(&"ready"))
 	_kart.items.shield_changed.connect(func(active: bool) -> void: _shot(&"shield" if active else &"pop"))
 	_kart.items.used.connect(_on_item_used)
+	_kart.items.struck_down.connect(func(_blocked: bool) -> void: _shot(&"wave", 1.0, 1.6))
+	_kart.items.swapped.connect(func() -> void: _shot(&"trick", 1.0, 0.8))
+	_kart.items.splashed.connect(func() -> void: _shot(&"splash", 1.0, 0.8))
 
 
-## La Turbine et la Bulle s'entendent déjà par le boost et le bouclier.
+## La Turbine, la Comète, l'Aimant et la Bulle s'entendent déjà par le boost et le bouclier.
 func _on_item_used(kind: ItemCatalog.Kind) -> void:
 	match kind:
 		ItemCatalog.Kind.PUCK, ItemCatalog.Kind.HORNET:
@@ -200,6 +203,42 @@ func _on_item_used(kind: ItemCatalog.Kind) -> void:
 			_shot(&"drop")
 		ItemCatalog.Kind.WAVE:
 			_shot(&"wave")
+		ItemCatalog.Kind.BOMB:
+			_shot(&"launch", 1.0, 0.75)
+		ItemCatalog.Kind.TRIO:
+			_shot(&"shield", 1.0, 1.35)
+		ItemCatalog.Kind.STORM:
+			_shot(&"wave", 0.8, 0.7)
+		ItemCatalog.Kind.GHOST:
+			_shot(&"glide", 1.0, 0.7)
+		ItemCatalog.Kind.BOOMERANG:
+			_shot(&"launch", 1.0, 1.3)
+		ItemCatalog.Kind.SPRING:
+			_shot(&"hop", 1.0, 0.7)
+		ItemCatalog.Kind.INK:
+			_shot(&"splash", 0.8, 1.3)
+		ItemCatalog.Kind.MIMIC:
+			_shot(&"drop", 1.0, 0.75)
+		ItemCatalog.Kind.GIANT:
+			_shot(&"shield", 1.0, 0.6)
+		ItemCatalog.Kind.TORNADO:
+			_shot(&"wave", 0.8, 1.3)
+		ItemCatalog.Kind.ICE:
+			_shot(&"ready", 1.0, 1.6)
+		ItemCatalog.Kind.SWAP:
+			_shot(&"glide", 1.0, 1.4)
+		ItemCatalog.Kind.SHARK:
+			_shot(&"boost", 1.0, 0.7)
+		ItemCatalog.Kind.ANVIL:
+			_shot(&"launch", 1.0, 0.55)
+		ItemCatalog.Kind.DIZZY:
+			_shot(&"trick", 1.0, 1.4)
+		ItemCatalog.Kind.CHILI:
+			_shot(&"launch", 1.0, 0.65)
+		ItemCatalog.Kind.SNOWBALL:
+			_shot(&"drop", 1.0, 0.6)
+		ItemCatalog.Kind.HOURGLASS:
+			_shot(&"glide", 1.0, 0.45)
 
 
 ## Un Frelon vise ce kart : signaux de plus en plus serrés. Appelé par le projectile à chaque pas.

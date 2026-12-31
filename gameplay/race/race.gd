@@ -25,6 +25,8 @@ const RESULTS_PATH := "user://results.jsonl"
 
 ## Circuit choisi dans le menu ; survit au rechargement de la scène.
 static var chosen_track: int = -1
+## Cylindrée, choisie dans le menu. Sans menu, 150cc : les réglages de base.
+static var chosen_engine: EngineClass.Level = EngineClass.Level.CC150
 ## Niveau des adversaires.
 static var chosen_difficulty: Difficulty.Level = Difficulty.Level.NORMAL
 ## Kart du joueur, indice dans KartCatalog.
@@ -65,13 +67,17 @@ func _ready() -> void:
 	elif chosen_track >= 0:
 		track = chosen_track
 	if ghost_path.is_empty():
-		ghost_path = TrackCatalog.ghost_path(track)
+		ghost_path = TrackCatalog.ghost_path(track, chosen_engine)
 	builder = TrackCatalog.build(track, self, not time_trial)
+	if SunShade.apply(TrackCatalog.IDS[track], self, builder):
+		($Daylight as Daylight).tighten_shadows()
 	manager.builder = builder
 	manager.laps = laps
+	manager.air_limit /= EngineClass.RATIOS[chosen_engine]
 	manager.skill = Difficulty.level(chosen_difficulty)
 	add_child(manager)
 	manager.prepare(_create_racers(), random_seed if random_seed != 0 else randi_range(1, 1000000))
+	SunShade.dress(self)
 	viewed = manager.player() if with_player else manager.racers[-1]
 	if is_split():
 		_share_screen()
@@ -86,7 +92,7 @@ func _ready() -> void:
 		trial = TimeTrial.new()
 		trial.race = self
 		add_child(trial)
-	manager.racer_finished.connect(func(racer: Racer) -> void: (racer.kart.get_node("Visuals") as KartVisuals).celebrate())
+	manager.racer_finished.connect(func(racer: Racer) -> void: (racer.kart.get_node("Visuals") as KartVisuals).celebrate(racer.rank <= ceili(manager.racers.size() / 2.0)))
 	if with_player and not is_split():
 		viewed.kart.spun_out.connect(func() -> void: _hits += 1)
 		manager.racer_finished.connect(func(racer: Racer) -> void:
@@ -109,6 +115,7 @@ func _share_screen() -> void:
 
 ## Quitter une course entamée enregistre aussi où l'on en était.
 func _exit_tree() -> void:
+	SunShade.clear()
 	if with_player and not is_split() and manager.state == RaceManager.State.RACING and manager.time > 10.0:
 		_save_result()
 
@@ -120,7 +127,7 @@ func _save_result() -> void:
 	var file := FileAccess.open(RESULTS_PATH, FileAccess.READ_WRITE if FileAccess.file_exists(RESULTS_PATH) else FileAccess.WRITE)
 	file.seek_end()
 	file.store_line(JSON.stringify({"mode": "contre-la-montre" if time_trial else "grand prix" if grand_prix else "course",
-		"difficulty": Difficulty.NAMES[chosen_difficulty], "track": TrackCatalog.IDS[track], "kart": KartCatalog.NAMES[viewed.model], "date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
+		"engine": EngineClass.NAMES[chosen_engine], "difficulty": Difficulty.NAMES[chosen_difficulty], "track": TrackCatalog.IDS[track], "kart": KartCatalog.NAMES[viewed.model], "date": Time.get_datetime_string_from_system(), "finished": viewed.has_finished(),
 		"rank": viewed.rank, "lap": viewed.tracker.lap + 1, "time": snappedf(manager.time, 0.01),
 		"best_time": snappedf(manager.racers.map(func(r: Racer) -> float: return r.finish_time if r.has_finished() else INF).min(), 0.01) if viewed.has_finished() else null,
 		"hits": _hits, "respawns": viewed.respawns, "fps": Engine.get_frames_per_second()}))
@@ -165,6 +172,7 @@ func _create_racers() -> Array[Racer]:
 	var humans: Array[Racer] = []
 	var racers: Array[Racer] = []
 	var players := maxi(seats.size(), 1) if with_player else 0
+	var rivals := _rival_models(players)
 	for i: int in maxi(kart_count, players):
 		var racer := Racer.new()
 		racer.is_player = i < players
@@ -172,10 +180,10 @@ func _create_racers() -> Array[Racer]:
 		racer.name = "Joueur %d" % (i + 1) if racer.is_player and players > 1 else NAMES[i % NAMES.size()]
 		racer.kart = (preload("res://gameplay/kart/kart.tscn") as PackedScene).instantiate() as KartController
 		var visuals := racer.kart.get_node("Visuals") as KartVisuals
-		racer.model = i % KartCatalog.NAMES.size()
+		racer.model = rivals[posmod(i - players, rivals.size())]
 		if racer.is_player:
 			racer.model = seats[i].model if players > 1 else chosen_kart
-		racer.kart.stats = KartCatalog.stats(racer.model)
+		racer.kart.stats = EngineClass.tune(KartCatalog.stats(racer.model), chosen_engine)
 		visuals.model = racer.model
 		racer.color = COLORS[i % COLORS.size()]
 		if racer.is_player and players == 1: # À plusieurs, la couleur sert à se reconnaître.
@@ -195,6 +203,21 @@ func _create_racers() -> Array[Racer]:
 		var grid := cup.grid
 		racers.sort_custom(func(a: Racer, b: Racer) -> bool: return grid.find(a.name) < grid.find(b.name))
 	return racers
+
+
+## Karts des adversaires, dans l'ordre : ceux que personne n'a choisis, à partir de celui qui suit le kart du premier joueur.
+## Sans hasard : chacun garde le sien d'une manche à l'autre du Grand Prix.
+func _rival_models(players: int) -> Array[int]:
+	var taken: Array[int] = []
+	for i: int in players:
+		taken.append(seats[i].model if players > 1 else chosen_kart)
+	var first := taken[0] + 1 if players > 0 else 0
+	var result: Array[int] = []
+	for i: int in KartCatalog.NAMES.size():
+		var model := (first + i) % KartCatalog.NAMES.size()
+		if model not in taken:
+			result.append(model)
+	return result
 
 
 func _input_for(player: int) -> PlayerInput:

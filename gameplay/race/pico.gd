@@ -195,7 +195,7 @@ func _move(delta: float) -> void:
 			_carry(Transform3D(_from.basis, _from.origin + _speed * (1.0 - exp(-CATCH_BRAKE * _time)) / CATCH_BRAKE), delta)
 			var down := smoothstep(0.0, 0.6, t)
 			# Le crochet descend jusqu'au kart, puis le treuil tire.
-			var ring := lerpf(LONG + 2.5, RING, down)
+			var ring := lerpf(LONG + 2.5, _ring(), down)
 			_hang(lerpf(LONG, SHORT, smoothstep(0.65, 1.0, t)) if down >= 1.0 else lerpf(SHORT, LONG, down), ring, down >= 1.0)
 			if t >= 1.0:
 				_next(Step.CARRY)
@@ -209,13 +209,13 @@ func _move(delta: float) -> void:
 			if _arched:
 				at.y = lerpf(lerpf(start.y, top, t), lerpf(top, goal.y, t), t) # Monte d'abord, redescend sur la route.
 			_carry(Transform3D(_from.basis.slerp(_to.basis, t), at), delta)
-			_hang(SHORT, RING, true)
+			_hang(SHORT, _ring(), true)
 			if _time >= _carry_time:
 				_next(Step.LOWER)
 		Step.LOWER:
 			var t := 1.0 - pow(1.0 - minf(_time / _lower_time, 1.0), 1.8) # Freine jusqu'au sol.
 			_carry(_to.translated_local(Vector3.UP * DROP * (1.0 - t)), delta)
-			_hang(SHORT + DROP * t, RING, true)
+			_hang(SHORT + DROP * t, _ring(), true)
 			if _time >= _lower_time:
 				_kart.release(_to)
 				_say(&"pop")
@@ -225,7 +225,7 @@ func _move(delta: float) -> void:
 			var t := _time / LEAVE_TIME
 			var out := smoothstep(0.0, 0.45, t) # Il s'écarte devant le kart, bien en vue, salue, puis file vers le haut.
 			var away := maxf(t - 0.55, 0.0) / 0.45
-			var goal := _to * (Vector3.UP * (RING + SHORT + DROP) + BYE * out + Vector3(0.0, 14.0, -4.0) * away * away)
+			var goal := _to * (Vector3.UP * (_ring() + SHORT + DROP) + BYE * out + Vector3(0.0, 14.0, -4.0) * away * away)
 			_last_velocity = (goal - global_position) / delta if delta > 0.0 else Vector3.ZERO
 			global_transform = Transform3D(_facing(_to.basis), goal)
 			_reel(lerpf(SHORT + DROP, SHORT, minf(t * 2.5, 1.0)), Vector3.ZERO, false)
@@ -313,6 +313,11 @@ func _act(delta: float) -> void:
 			_figure.spin = smoothstep(0.55, 1.0, _time / PART_TIME)
 
 
+## Hauteur de l'anneau du crochet au-dessus du kart, selon sa taille.
+func _ring() -> float:
+	return RING * _kart.stats.size
+
+
 ## Place le kart, balancé autour du crochet par ses accélérations.
 func _carry(target: Transform3D, delta: float) -> void:
 	if delta > 0.0:
@@ -329,7 +334,7 @@ func _carry(target: Transform3D, delta: float) -> void:
 		share = 1.0 - smoothstep(0.0, 0.8, _time / _lower_time)
 	elif step == Step.CATCH:
 		share = smoothstep(0.5, 1.0, _time / CATCH_TIME)
-	var pivot := Vector3.UP * RING
+	var pivot := Vector3.UP * _ring()
 	var swing := Transform3D(Basis.from_euler(Vector3(_sway.x, 0, _sway.y) * share), Vector3.ZERO)
 	_kart.carry_to(target * Transform3D(Basis.IDENTITY, pivot) * swing * Transform3D(Basis.IDENTITY, -pivot))
 	global_transform = target
@@ -351,7 +356,7 @@ func _reel(length: float, up: Vector3, tied: bool) -> void:
 		_hook.basis = KartMath.align_up(Basis.IDENTITY, global_basis.inverse() * up)
 	for i: int in _straps.size():
 		if tied:
-			_stretch(_straps[i], _hook.transform * (Vector3.DOWN * HOOK_DEPTH), to_local(_kart.global_transform * STRAPS[i]))
+			_stretch(_straps[i], _hook.transform * (Vector3.DOWN * HOOK_DEPTH), to_local(_kart.global_transform * (STRAPS[i] * _kart.stats.size)))
 			if not _straps[i].visible: # Sinon elle glisserait depuis sa place du sauvetage précédent.
 				_straps[i].reset_physics_interpolation()
 		_straps[i].visible = tied

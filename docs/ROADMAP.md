@@ -10,9 +10,9 @@
 | 6 | Antigravité | Mur, plafond, boucle et torsions roulables ; boost de collision entre karts |
 | 7 | Vol et conduite aquatique | Première version, à calibrer |
 | 8 | Système de course et IA | Première version : départ, 3 tours, classement, 12 karts, contacts, aspiration |
-| 9 | Objets et gameplay avancé | Première version : six objets, contre-la-montre avec fantôme, quatorze circuits décorés aux ambiances distinctes, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix en quatre coupes, six karts. Karts aux carrosseries galbées, pilotes animés, premier kart, pilote au visage animé et roues sculptés dans Blender d'après planches (K-01 et Niko), premier circuit refait (côte méditerranéenne), Oasis refaite d'après sa fiche (AG02), herbe en relief, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
-| 10 | Assets définitifs | Commencé : K-01 et Niko ; Flèche, K-03 Volt et Rafale avec leurs pilotes, Pico le secouriste et son treuil (modèles déposés, retopologisés). Reste : retopologie du K-01 et de Niko, Mastoc et Dune et leurs pilotes |
-| 11 | Menus et interface | HUD de course, menu principal, choix du kart, de la difficulté, du circuit et de la coupe, options, graphismes avancés, pause. Reste : touches configurables |
+| 9 | Objets et gameplay avancé | Première version : vingt-six objets, doubles caisses, contre-la-montre avec fantôme, quatorze circuits décorés aux ambiances distinctes, plongées, ponts, tunnels, sauts, boucles et vrilles, Grand Prix en quatre coupes, treize karts et pilotes animés, premier circuit refait (côte méditerranéenne), Oasis refaite d'après sa fiche (AG02), herbe en relief, décors détaillés et animés, matières et lumière retravaillées, traces de pneus, fumée, flammes et explosions, sons synthétisés. Reste : personnalisation par pièces |
+| 10 | Assets définitifs | Commencé : les treize karts et leurs pilotes, Pico le secouriste et son treuil, la caisse, le Frelon et la Turbine (modèles déposés, retopologisés). Reste : Palet et Gelée, visages animés des nouveaux pilotes |
+| 11 | Menus et interface | HUD de course, menus en tuiles illustrées, choix de l'épreuve, de la cylindrée (50 à 200cc), du pilote, du circuit et de la coupe, options, graphismes avancés, pause. Reste : touches configurables |
 | 12 | Multijoueur et optimisation | Multijoueur local de 2 à 4 joueurs et première passe d'optimisation faits. Reste : essai avec plusieurs vraies manettes ; pas de jeu en ligne |
 
 
@@ -74,6 +74,12 @@ Quatre courses simulées de 3 tours (graines 1 à 4), joueur remplacé par l'IA 
 | Place du joueur simulé | 10e, 10e, 2e, 8e, à 0,4 à 5,6 s du premier |
 | Réapparitions | 0 |
 
+Avec douze objets et une double caisse par rangée (2026-12-30, Riviera, 2 tours entre IA, graines 1 et 2) : 84 et 104 objets utilisés, 3,5 et 2,5 chocs par kart
+(8 et 6 au plus), 11 et 18 s entre le premier et le dernier, 0 et 1 réapparition. Avec seize objets : 90 et 90 objets, 2,8 et 3,4 chocs par kart
+(7 et 8 au plus), 15 et 18 s d'écart, 0 et 1 réapparition. Avec vingt objets, graines 2 et 3 : 89 et 81 objets, 3,5 et 2,2 chocs par kart (5 au plus), 10 et 11 s d'écart, aucune réapparition.
+Avec vingt-trois objets, graines 2 et 3 : 76 et 98 objets, 3,4 et 3,7 chocs par kart (7 et 6 au plus), 10 et 15 s d'écart, 0 et 1 réapparition.
+Avec vingt-six objets, graines 2 et 3 : 65 et 98 objets, 4,0 et 3,1 chocs par kart (7 au plus), 11 et 21 s d'écart, aucune réapparition.
+
 Les boîtes reviennent en 1,5 s : à 4 s, le peloton les vidait avant le passage du dernier.
 
 ## Niveaux de difficulté
@@ -112,6 +118,17 @@ Mesures de `tests/test_shortcuts.gd`, pilotage automatique, même tronçon par l
 | Lagune, dernier virage | 9,43 s | 9,45 s | 8,85 s | 8,57 s |
 
 Autre route de l'Oasis du soleil, « Mirage des palmes » (`tests/test_forks.gd`) : 8,52 s par la paroi contre 8,81 s par la route.
+
+## Équilibre des karts
+
+Mesuré le 2026-12-30 sur Riviera, un tour, pilotage automatique, moyenne de quatre voies, seul en piste :
+
+- écart entre le plus lent et le plus rapide des treize karts : 1,8 s avant révision des niveaux, 0,8 s après (tour de 91 s) ;
+- un niveau de vitesse vaut environ 0,3 s, un d'accélération 0,13 s, un de maniabilité ou de mini-turbo 0,08 s ;
+- huit courses à treize avec chocs et objets, avant une dernière retouche de Mastoc et Blizzard (+1 en accélération) : places moyennes de 4,9 à 8,9,
+  ce que le hasard suffit à expliquer sur si peu de courses.
+
+L'IA dérape moins bien qu'un joueur : maniabilité et mini-turbo valent sans doute plus entre ses mains. Autres circuits non mesurés.
 
 ## Limites connues
 

@@ -1,5 +1,5 @@
 extends TestCase
-## Chaque circuit : route dégagée, décor à sa place, figures réussies, tours propres avec les six karts.
+## Chaque circuit : route dégagée, décor à sa place, figures réussies, tours propres avec les treize karts.
 ## tools/test.sh lance ce fichier une fois par circuit, en parallèle (variable CIRCUIT).
 
 ## Passages tête en bas par tour : boucles et vrilles.

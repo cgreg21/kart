@@ -21,7 +21,7 @@ func test_braking_leaves_marks() -> void:
 	controls(kart).brake = 1.0
 	await ticks(30)
 	check(_marks() != null and _marks().multimesh.visible_instance_count >= 4, "le freinage marque la piste")
-	check(_effects(kart)._smoke.emitting or get_viewport().get_camera_3d() == null, "et fume")
+	check(_effects(kart)._puffs._next > 0 or get_viewport().get_camera_3d() == null, "et fume")
 	await ticks(240)
 	check(_effects(kart).skid() == 0.0, "rien à l'arrêt ni en marche arrière")
 
@@ -53,16 +53,49 @@ func test_boost_lights_flames() -> void:
 	var kart := add_kart()
 	await ticks(10)
 	kart.boost.trigger(ItemController.TURBINE)
-	check(_effects(kart)._flames.all(func(flame: CPUParticles3D) -> bool: return flame.emitting), "flammes au départ du boost")
+	check(_effects(kart)._jets.all(func(jet: ExhaustJet) -> bool: return jet.lit), "flammes au départ du boost")
 	kart.boost.reset()
-	check(not _effects(kart)._flames.any(func(flame: CPUParticles3D) -> bool: return flame.emitting), "éteintes à la fin")
+	check(not _effects(kart)._jets.any(func(jet: ExhaustJet) -> bool: return jet.lit), "éteintes à la fin")
+
+
+func test_puffs_are_recycled() -> void:
+	var puffs := PuffTrail.new(8)
+	add_child(puffs)
+	check(puffs.due(10.0, 0.25) == 2 and puffs.due(10.0, 0.05) == 1, "le reste est gardé pour l'image suivante")
+	for i: int in 11:
+		puffs.puff(Vector3(i, 0, 0), Vector3.UP, Vector3.BACK, 0.3, 0.5, Color.WHITE)
+	check(puffs.multimesh.instance_count == 8 and puffs._next == 3, "les plus anciennes sont remplacées")
+	puffs.animate(0.1)
+	check(puffs.visible, "visible tant qu'une bouffée vit")
+	for i: int in 4:
+		puffs.animate(0.2)
+	check(not puffs.visible, "caché ensuite")
+	puffs.queue_free()
+
+
+func test_drift_throws_sparks() -> void:
+	add_floor()
+	var kart := add_kart()
+	await ticks(10)
+	var sparks := _effects(kart)._sparks
+	sparks.clear()
+	sparks.animate(0.1, false, Vector3.ZERO, 5.0)
+	check(sparks._next == 0, "aucune étincelle sans dérapage")
+	sparks.animate(0.1, true, Vector3.ZERO, 5.0)
+	check(sparks._next > 0, "elles jaillissent en dérapage")
+	var before := sparks._next
+	sparks.set_level(1)
+	check(sparks._next == before + 2 * DriftSparks.BURST, "chaque cran de charge jette une gerbe")
+	before = sparks._next
+	sparks.set_level(0)
+	check(sparks._next == before, "la charge perdue n'en jette pas")
 
 
 func test_explosion_cleans_up() -> void:
-	Explosion.blast(self, Vector3.ZERO, Vector3.UP)
-	Explosion.pop(self, Vector3.ONE, Vector3.RIGHT, Color.RED)
-	check(find_children("*", "Explosion", true, false).size() == 2, "deux effets créés")
-	await ticks(roundi(Explosion.LIFE * 120.0) + 60)
+	for style: Explosion.Style in Explosion.Style.values():
+		Explosion.burst(self, style, Vector3.ONE * style, Vector3.UP)
+	check(find_children("*", "Explosion", true, false).size() == Explosion.Style.size(), "un effet par genre")
+	await ticks(roundi(Explosion.LONGEST * 120.0) + 60)
 	check(find_children("*", "Explosion", true, false).is_empty(), "puis supprimés")
 
 
@@ -132,3 +165,41 @@ func test_wheels_glow_in_antigravity() -> void:
 	for i: int in 30:
 		visuals._process(1.0 / 60.0)
 	check(kart.gravity.antigravity and visuals._halos.all(func(halo: MeshInstance3D) -> bool: return halo.visible), "quatre halos allumés")
+	check(visuals._field.visible and visuals._folds.min() > 0.9, "roues repliées, champ allumé : %s" % [visuals._folds])
+	kart.gravity.antigravity = false
+	for i: int in 90:
+		visuals._process(1.0 / 60.0)
+	check(not visuals._field.visible and visuals._folds.max() < 0.03, "roues redescendues, champ éteint : %s" % [visuals._folds])
+
+
+## Posé sur la route, à peine décollé en antigravité.
+func test_wheels_sit_on_the_road() -> void:
+	add_floor(true)
+	var kart: KartController = await add_fast_kart()
+	var visuals := kart.get_node("Visuals") as KartVisuals
+	for floating: bool in [false, true]:
+		kart.gravity.antigravity = floating
+		for i: int in 90:
+			visuals._process(1.0 / 60.0)
+		for i: int in 4:
+			var half := visuals._wheel_radii[i] - visuals._wheel_drops[i] - KartVisuals.FOLDED_GAP
+			var gap := visuals._wheels[i].position.y - (half if floating else visuals._wheel_radii[i]) + visuals._hover_lift()
+			if floating:
+				check(gap > 0.27 and gap < 0.4, "roue %d à %.3f m de la route" % [i, gap])
+			else:
+				check(absf(gap) < 0.03, "roue %d posée : %.3f m" % [i, gap])
+	check(visuals._contact.visible, "ombre de contact")
+
+
+func test_front_wheels_fold_first() -> void:
+	add_floor(true)
+	var kart: KartController = await add_fast_kart()
+	var visuals := kart.get_node("Visuals") as KartVisuals
+	kart.gravity.antigravity = false
+	for i: int in 90:
+		visuals._process(1.0 / 60.0)
+	kart.gravity.antigravity = true
+	for i: int in 4:
+		visuals._process(1.0 / 60.0)
+	check(visuals._folds[0] > 0.2 and visuals._folds[2] < 0.05, "l'avant se replie avant l'arrière : %s" % [visuals._folds])
+	check(visuals._field._shock > 0.0, "onde de choc à l'entrée")

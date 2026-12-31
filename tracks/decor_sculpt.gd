@@ -228,6 +228,7 @@ func swaying(name: String, place: Transform3D, angle: float, seconds: float) -> 
 	instance.material_override = material(name)
 	pivot.add_child(instance)
 	var swing := deg_to_rad(angle)
+	SunShade.moves(instance)
 	var tween := instance.create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_property(instance, "rotation:x", swing, seconds / 2.0).from(-swing)
 	tween.tween_property(instance, "rotation:x", -swing, seconds / 2.0)

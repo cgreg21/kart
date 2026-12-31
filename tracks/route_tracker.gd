@@ -145,9 +145,15 @@ func step_back() -> Transform3D:
 	return samples[here]
 
 
+## Un vide à franchir d'un bond arrive-t-il, à moins de RUNWAY échantillons ? Freiné là, un kart y tomberait.
+func nears_gap() -> bool:
+	var samples := route.path.samples if route else builder.samples
+	return _gap_after(samples, route_index if route else index, RUNWAY) >= 0
+
+
 ## Dernier échantillon avant un vide trop proche de `from` pour prendre de l'élan ; -1 sans vide.
-func _gap_after(samples: Array[Transform3D], from: int) -> int:
-	for i: int in range(from, mini(from + RUN_UP, samples.size() - 1)):
+func _gap_after(samples: Array[Transform3D], from: int, reach: int = RUN_UP) -> int:
+	for i: int in range(from, mini(from + reach, samples.size() - 1)):
 		if _is_gap(samples, i):
 			return i
 	return -1
@@ -181,6 +187,16 @@ func jump_to(sample_index: int) -> void:
 	_until_wide = 0
 	_furthest = sample_index
 	lap_time = 0.0
+
+
+## Échange : chacun reprend la progression de l'autre ; le chrono du tour, lui, reste à son kart.
+func trade(other: RouteTracker) -> void:
+	for field: StringName in [&"index", &"lap", &"offset", &"route", &"route_index", &"_furthest", &"_safe_route", &"_safe_index", &"_failed_route", &"_failed_gap"]:
+		var mine: Variant = get(field)
+		set(field, other.get(field))
+		other.set(field, mine)
+	_until_wide = 0
+	other._until_wide = 0
 
 
 func segment_index() -> int:

@@ -16,7 +16,7 @@ func _init(humans: Array[Racer]) -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS # Un réglage changé en pause se voit aussitôt.
 	add_to_group("split_screens")
 	var ground := ColorRect.new()
-	ground.color = Color(0.03, 0.04, 0.08)
+	ground.color = HudWidget.NIGHT
 	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(ground)
 	var areas := Seat.areas(humans.size())

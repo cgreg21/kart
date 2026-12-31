@@ -3,6 +3,8 @@ extends Node3D
 ## Décor du menu : le kart choisi tourne sur un podium, dans une clairière ; en multijoueur, un kart par joueur.
 
 const TURN_SPEED := 0.45
+## Cap de départ : de trois quarts, visage vers nous.
+const FACING := 2.6
 const PAINT := Color(0.9, 0.16, 0.14)
 
 var model: int = -1:
@@ -49,6 +51,8 @@ func _process(delta: float) -> void:
 
 ## Un kart par joueur, côte à côte, chacun à sa couleur.
 func line_up(seats: Array[Seat]) -> void:
+	if not is_lined_up():
+		_table.rotation.y = FACING
 	_table.hide()
 	_podium.hide()
 	_camera.h_offset = 0.0
@@ -65,7 +69,7 @@ func line_up(seats: Array[Seat]) -> void:
 		place.position = Vector3((i - (Seat.MAX - 1) / 2.0) * LINE_SPACING, -0.3, 0)
 		place.scale = Vector3.ONE * LINE_SCALE
 		add_child(place)
-		place.add_child(_display(seats[i].model, Race.COLORS[i]))
+		place.add_child(display(seats[i].model, Race.COLORS[i]))
 		_line.insert(i, place)
 		_line_models.insert(i, seats[i].model)
 
@@ -87,11 +91,12 @@ func stand_alone() -> void:
 func _show_model() -> void:
 	if _kart:
 		_kart.queue_free()
-	_kart = _display(model, KartCatalog.livery(model, PAINT))
+	_kart = display(model, KartCatalog.livery(model, PAINT))
 	_table.add_child(_kart)
+	_table.rotation.y = FACING
 
 
-func _display(shown: int, color: Color) -> KartController:
+static func display(shown: int, color: Color) -> KartController:
 	var kart := (preload("res://gameplay/kart/kart.tscn") as PackedScene).instantiate() as KartController
 	kart.process_mode = Node.PROCESS_MODE_DISABLED
 	var visuals := kart.get_node("Visuals") as KartVisuals
@@ -100,6 +105,7 @@ func _display(shown: int, color: Color) -> KartController:
 	visuals.body_color = color
 	visuals.suit_color = Race.COLORS[4]
 	kart.ready.connect(kart.remove_from_group.bind("karts"))
+	kart.ready.connect(visuals.greet)
 	return kart
 
 
@@ -115,12 +121,12 @@ func _build_ground() -> void:
 
 func _build_podium() -> void:
 	var parts := PartMesh.new()
-	parts.cylinder(2.15, 2.05, 0.3, Vector3(0, -0.15, 0), HudWidget.PAPER, Vector3.ZERO, 48)
-	parts.cylinder(1.9, 1.9, 0.02, Vector3(0, 0.0, 0), Color(0.16, 0.19, 0.3), Vector3.ZERO, 48)
-	for i: int in 24: # Damier sur le bord.
+	parts.cylinder(2.15, 2.05, 0.3, Vector3(0, -0.15, 0), HudWidget.TEAL, Vector3.ZERO, 48)
+	parts.cylinder(1.9, 1.9, 0.02, Vector3(0, 0.0, 0), HudWidget.ROAD.darkened(0.35), Vector3.ZERO, 48)
+	for i: int in 24: # Tirets de la route du logo sur le bord.
 		var angle := TAU * i / 24.0
 		if i % 2 == 0:
-			parts.box(Vector3(0.5, 0.13, 0.04), Vector3(sin(angle), 0, cos(angle)) * 2.1 + Vector3(0, -0.13, 0), HudWidget.ACCENT, Vector3(0, angle, 0))
+			parts.box(Vector3(0.5, 0.13, 0.04), Vector3(sin(angle), 0, cos(angle)) * 2.1 + Vector3(0, -0.13, 0), HudWidget.RIM, Vector3(0, angle, 0))
 	_podium = _place(parts.commit(), Transform3D.IDENTITY, PartMesh.material(true))
 
 

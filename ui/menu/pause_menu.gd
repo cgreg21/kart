@@ -62,9 +62,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.04, 0.1, 0.55))
-	var font := HudWidget.font()
-	var width := font.get_string_size("PAUSE", HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
-	var at := Vector2((size.x - width) / 2.0, size.y * 0.2)
-	draw_string_outline(font, at, "PAUSE", HORIZONTAL_ALIGNMENT_LEFT, -1, 64, 12, Color(0.04, 0.05, 0.1))
-	draw_string(font, at, "PAUSE", HORIZONTAL_ALIGNMENT_LEFT, -1, 64, HudWidget.PAPER)
+	draw_rect(Rect2(Vector2.ZERO, size), Color(MenuArt.NIGHT, 0.62))
+	var sign := Rect2(size.x / 2.0 - 190.0, size.y * 0.11, 380, 82)
+	MenuArt.sticker(self, sign, 20.0, HudWidget.RED, HudWidget.WINE)
+	MenuArt.checkers(self, Rect2(sign.position + Vector2(14, 62), Vector2(352, 16)), 8.0, HudWidget.RIM)
+	MenuArt.title(self, Vector2(size.x / 2.0, sign.position.y + 50.0), "PAUSE", 58, HudWidget.GOLD, HudWidget.ACCENT, 0.5)
